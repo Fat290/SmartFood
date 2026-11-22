@@ -37,3 +37,7 @@ Thumbs.db
 /.claude/skills/caveman-commit/
 /.claude/skills/design-taste-frontend/
 /.claude/skills/gsap-*/
+
+# Working notes for Claude Code sessions (progress and research log): local only (user decision 2026-11-22)
+/PLAN.md
+/MEMORY.md
