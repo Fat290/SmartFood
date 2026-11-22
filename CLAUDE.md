@@ -3,7 +3,7 @@
 ## 1. Project Overview
 AI-powered household fridge & food management web application:
 - **AI Pipeline**: Input Image -> YOLO11 (detect bbox + food type) -> Crop ROI -> Freshness Classifier (`Fresh`, `Semi-Fresh`, `Rotten`) -> Rule-based Remaining Shelf-Life (USDA FoodKeeper) & RAG Advisory.
-- **Monorepo Structure**: `/ml` (CV training & ONNX export), `/backend` (FastAPI DDD), `/frontend` (Next.js App Router, Three.js, GSAP, PWA).
+- **Monorepo Structure**: `/ml` (CV training & ONNX export; local only, git-ignored since 2026-11-22), `/backend` (FastAPI DDD), `/frontend` (Next.js App Router, Three.js, GSAP, PWA). The git repository holds backend, frontend and the root docs.
 
 ## 2. Context & Memory Routing (Read ONLY when relevant)
 Do NOT load all files at once. Read only the files matching your current task:

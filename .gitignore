@@ -1,9 +1,9 @@
 # Monorepo root: backend/ and frontend/ keep their own .gitignore for their tooling
 
-# Datasets and training outputs: far too big for git (data/ holds FoodClass2, 85k photos; Kaggle outputs ~440 MB)
+# Datasets: far too big for git (data/ holds FoodClass2, 85k photos)
 /data/
-/ml/kaggle_outputs*/
-/ml/datasets/
+# The ML work (notebooks, Kaggle outputs) stays on this machine only, outside the repository (user decision 2026-11-22)
+/ml/
 *.pt
 # Downloaded again by `uv run python -m scripts.ingest_fooddata`
 /backend/data/fooddata/*.zip
