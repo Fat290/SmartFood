@@ -1,0 +1,5 @@
+allowBuilds:
+  '@parcel/watcher': false  # next-intl message extractor only, not used
+  '@swc/core': false  # next-intl message extractor only, not used
+  sharp: false
+  unrs-resolver: false

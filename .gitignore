@@ -1,0 +1,39 @@
+# Monorepo root: backend/ and frontend/ keep their own .gitignore for their tooling
+
+# Datasets and training outputs: far too big for git (data/ holds FoodClass2, 85k photos; Kaggle outputs ~440 MB)
+/data/
+/ml/kaggle_outputs*/
+/ml/datasets/
+*.pt
+# Downloaded again by `uv run python -m scripts.ingest_fooddata`
+/backend/data/fooddata/*.zip
+# Local photo storage of the dev server
+/backend/media/
+
+# Secrets: settings come from the environment; only the examples are committed
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Dependencies, builds and caches
+node_modules/
+.venv/
+.next/
+__pycache__/
+*.py[oc]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+# Blender autosave backups
+*.blend1
+
+# Third-party Claude Code skills: reinstalled from skills-lock.json (design-taste-frontend alone is 38 MB of assets).
+# The project's own skills and agents (.claude/skills/vercel-react-best-practices, .claude/agents) are committed
+/.claude/skills/caveman/
+/.claude/skills/caveman-commit/
+/.claude/skills/design-taste-frontend/
+/.claude/skills/gsap-*/

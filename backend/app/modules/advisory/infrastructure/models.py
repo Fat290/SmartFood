@@ -1,0 +1,131 @@
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base, UUIDPk, created_at, one_of
+from app.modules.inventory.infrastructure.models import UNITS
+
+PREDICTION_METHODS = ("foodkeeper_rule", "catalog_default", "manual")
+DIFFICULTIES = ("easy", "medium", "hard")
+# shortcut: 768 fits base-size multilingual embedding models; the RAG embedding model is not chosen yet (MEMORY.md).
+# Changing it means a migration that rebuilds this column.
+EMBEDDING_DIM = 768
+
+
+class ShelfLifePrediction(UUIDPk, Base):
+    __tablename__ = "shelf_life_predictions"
+    __table_args__ = (CheckConstraint(one_of("prediction_method", PREDICTION_METHODS), name="prediction_method"),)
+
+    inventory_entry_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("inventory_entries.id", ondelete="CASCADE"), index=True)
+    # Food-safety rule 1: Semi-Fresh and Rotten never get a day count, so both stay NULL for them
+    predicted_remaining_days: Mapped[Decimal | None] = mapped_column(Numeric(6, 1))
+    predicted_use_by_date: Mapped[date | None] = mapped_column(Date)
+    prediction_method: Mapped[str] = mapped_column(String(20))
+    input_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    confidence: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
+    created_at: Mapped[datetime] = created_at()
+
+
+class Recipe(UUIDPk, Base):
+    __tablename__ = "recipes"
+    __table_args__ = (CheckConstraint(one_of("difficulty", DIFFICULTIES), name="difficulty"),)
+
+    name: Mapped[str] = mapped_column(String(160), unique=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    prep_time_minutes: Mapped[int]
+    difficulty: Mapped[str] = mapped_column(String(10))
+    required_equipment: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    instructions: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    # Meal styles of the Recipe Wizard (quick, light, soup, stirfry, snack) and the servings the quantities are for
+    styles: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    base_servings: Mapped[int] = mapped_column(server_default=text("2"))
+
+
+class RecipeIngredient(UUIDPk, Base):
+    __tablename__ = "recipe_ingredients"
+    __table_args__ = (
+        UniqueConstraint("recipe_id", "food_item_id", name="uq_recipe_ingredients_recipe_food"),
+        CheckConstraint(one_of("unit", UNITS), name="unit"),
+    )
+
+    recipe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("recipes.id", ondelete="CASCADE"), index=True)
+    food_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("food_items.id", ondelete="RESTRICT"), index=True)
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    unit: Mapped[str | None] = mapped_column(String(20))
+
+
+class FoodKnowledgeChunk(UUIDPk, Base):
+    """RAG source passages (FoodKeeper); answers may only cite these (backend/CLAUDE.md, RAG guardrail)."""
+
+    __tablename__ = "food_knowledge_chunks"
+
+    food_item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("food_items.id", ondelete="SET NULL"), index=True)
+    # Citation shown with a RAG answer: the FoodKeeper product name and record id
+    title: Mapped[str] = mapped_column(String(200), server_default=text("''"))
+    source_ref: Mapped[str] = mapped_column(String(80), server_default=text("''"), index=True)
+    content: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM))
+
+
+class NutritionFood(Base):
+    """USDA FoodData Central (Foundation Foods + SR Legacy, public domain), loaded by scripts.ingest_fooddata. The
+    assistant may state a nutrient amount only when it cites one of these rows."""
+
+    __tablename__ = "nutrition_foods"
+    # Fuzzy name search (pg_trgm word_similarity): the model sends a short English name, rows are long descriptions
+    __table_args__ = (
+        Index("ix_nutrition_foods_description_trgm", "description", postgresql_using="gin", postgresql_ops={"description": "gin_trgm_ops"}),
+    )
+
+    fdc_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    description: Mapped[str] = mapped_column(Text)  # e.g. "Chicken, broilers or fryers, breast, meat only, raw"
+    data_type: Mapped[str] = mapped_column(String(30))  # foundation_food / sr_legacy_food
+    category: Mapped[str | None] = mapped_column(String(120))
+    # Per 100 g: {"energy_kcal": [165.0, "kcal"], "protein": [31.0, "g"], ...}; only the nutrients the assistant shows
+    nutrients: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+
+
+CHAT_ROLES = ("user", "assistant")
+
+
+class ChatConversation(UUIDPk, Base):
+    """One conversation with the kitchen assistant; private to its user (not the household)."""
+
+    __tablename__ = "chat_conversations"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    # Before created_at: inside the class body that name is the column, not the helper any more
+    updated_at: Mapped[datetime] = created_at()  # set on every new message; the list is newest first
+    created_at: Mapped[datetime] = created_at()
+
+
+class ChatMessage(UUIDPk, Base):
+    __tablename__ = "chat_messages"
+    __table_args__ = (CheckConstraint(one_of("role", CHAT_ROLES), name="role"),)
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_conversations.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(10))
+    content: Mapped[str] = mapped_column(Text)
+    # Assistant replies only: the cited sources, the proposed actions (profile, shopping) and the fixed food-safety
+    # notices, as the API sends them
+    sources: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    actions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    notices: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    created_at: Mapped[datetime] = created_at()

@@ -1,0 +1,13 @@
+# Secrets and local state must never be baked into the image: settings come from the environment at run time
+.env
+.env.*
+!.env.example
+.venv
+.git
+media/
+data/fooddata/*.zip
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
+tests/

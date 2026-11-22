@@ -1,0 +1,130 @@
+import asyncio
+import logging
+import uuid
+from datetime import date
+from decimal import Decimal
+
+from app.core.config import settings
+from app.core.exceptions import Conflict, InvalidInput, NotFound
+from app.core.gemini import is_overloaded, is_rate_limited
+from app.modules.inventory.application.use_cases import NewEntry, create_entry
+from app.modules.inventory.domain.entities import Entry
+from app.modules.inventory.domain.repositories import (
+    CatalogRepository,
+    EntryRepository,
+    StorageRepository,
+)
+from app.modules.recognition.domain import rules
+from app.modules.recognition.domain.entities import Box, ReviewedItem, Scan, ScanSummary
+from app.modules.recognition.domain.ports import ImageStorage, VisionInference
+from app.modules.recognition.domain.repositories import ScanRepository
+
+log = logging.getLogger(__name__)
+
+# At most INFERENCE_CONCURRENCY analyses at once: later scans queue here instead of all loading the model (or the
+# model server) at the same time; each gets INFERENCE_TIMEOUT_SECONDS once it is its turn
+_SLOTS = asyncio.Semaphore(settings.inference_concurrency)
+
+
+async def start_scan(scans: ScanRepository, storage: ImageStorage, user_id: uuid.UUID, image: bytes, mime_type: str) -> uuid.UUID:
+    """Store the (already EXIF-stripped) photo and open a pending scan. The analysis runs after the response."""
+    url = await storage.save(image, f"{uuid.uuid4().hex}.jpg", mime_type)
+    scan_id = await scans.create(user_id, url)
+    await scans.commit()
+    return scan_id
+
+
+async def run_scan(scans: ScanRepository, inference: VisionInference, scan_id: uuid.UUID, image: bytes, mime_type: str) -> None:
+    """Background job: pending -> processing -> done (with detections and assessments) or failed (with a reason)."""
+    await scans.set_status(scan_id, "processing")
+    await scans.commit()
+    try:
+        async with _SLOTS:
+            found = await asyncio.wait_for(inference.analyse(image, mime_type), timeout=settings.inference_timeout_seconds)
+    except Exception as exc:  # any model or network failure ends the job as `failed`, never silently
+        log.exception("Scan %s failed in %s", scan_id, inference.model)
+        reason = (
+            "The AI model has reached its usage limit. Try again later, or add billing to the Gemini key"
+            if is_rate_limited(exc)
+            else "The AI model is overloaded right now. Try again in a minute"
+            if is_overloaded(exc)
+            else "The analysis took too long. Try again, or with a smaller photo"
+            if isinstance(exc, TimeoutError)
+            else f"The model could not read this photo ({type(exc).__name__}). Try again"
+        )
+        await scans.set_status(scan_id, "failed", reason)
+        await scans.commit()
+        return
+    version = await scans.model_version(inference.model, inference.task_type)
+    await scans.save_results(scan_id, version, found)
+    await scans.set_status(scan_id, "done")
+    await scans.commit()
+
+
+async def get_scan(scans: ScanRepository, user_id: uuid.UUID, scan_id: uuid.UUID) -> Scan:
+    scan = await scans.get(user_id, scan_id)
+    if scan is None:
+        raise NotFound("Scan not found")
+    return scan
+
+
+async def list_scans(scans: ScanRepository, user_id: uuid.UUID, limit: int = 20, offset: int = 0) -> list[ScanSummary]:
+    return await scans.list(user_id, limit, offset)
+
+
+async def store_crops(scans: ScanRepository, storage: ImageStorage, crops: list[tuple[uuid.UUID, bytes]]) -> None:
+    """UC14, background job, only for users who consented: keep the crop of each corrected item for retraining."""
+    for detection_id, jpeg in crops:
+        url = await storage.save(jpeg, f"{detection_id.hex}.jpg", "image/jpeg", folder="crops")
+        await scans.set_crop(detection_id, url)
+    await scans.commit()
+
+
+async def confirm_scan(
+    scans: ScanRepository,
+    entries: EntryRepository,
+    storage: StorageRepository,
+    catalog: CatalogRepository,
+    household_id: uuid.UUID,
+    user_id: uuid.UUID,
+    scan_id: uuid.UUID,
+    reviewed: list[ReviewedItem],
+) -> tuple[list[Entry], list[tuple[uuid.UUID, Box]]]:
+    """Store what the user approved, in one transaction. Each AI item is marked confirmed (human-in-the-loop) and a
+    changed name or state is logged as a correction (UC11). Spoiled food is never stored (rule 1: advise discard).
+    Returns the new entries and the (detection, box) of every corrected item, for the UC14 crops."""
+    scan = await get_scan(scans, user_id, scan_id)
+    if scan.status != "done":
+        raise InvalidInput(f"The scan is {scan.status}; wait until it is done")
+    if not reviewed:
+        raise InvalidInput("Nothing to store")
+    predicted = {item.assessment_id: item for item in scan.items}
+    created = []
+    corrected: list[tuple[uuid.UUID, Box]] = []
+    for item in reviewed:
+        if item.freshness == "Rotten":
+            raise InvalidInput(f"{item.name} is spoiled: discard it, do not store it")
+        if item.assessment_id is not None:
+            ai = predicted.get(item.assessment_id)
+            if ai is None:
+                raise NotFound("That detection is not part of this scan")
+            if ai.is_confirmed:
+                raise Conflict(f"{ai.name} from this scan is already stored")
+            await scans.confirm(user_id, ai.assessment_id, (ai.name, ai.freshness), (item.name, item.freshness))
+            if rules.is_correction(ai.name, ai.freshness, item.name, item.freshness):
+                corrected.append((ai.detection_id, ai.box))
+        new = NewEntry(
+            storage_section_id=item.storage_section_id,
+            quantity=Decimal(str(item.quantity)),
+            food_item_id=item.food_item_id,
+            custom_name=None if item.food_item_id else item.name,
+            custom_category=item.category,
+            unit=item.unit,
+            expiry_date=date.fromisoformat(item.expiry_date) if item.expiry_date else None,
+            freshness_state=item.freshness,
+            image_url=scan.image_url,
+            source_assessment_id=item.assessment_id,
+        )
+        created.append(await create_entry(entries, storage, catalog, household_id, user_id, new, commit=False))
+    await scans.commit()
+    return created, corrected

@@ -1,0 +1,39 @@
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import CheckConstraint, ForeignKey, String, false, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base, UUIDPk, created_at, one_of
+
+HOUSEHOLD_ROLES = ("owner", "member")
+
+
+class Household(UUIDPk, Base):
+    """UC10: the people who share one kitchen. Storage and stock belong to the household, not to one user."""
+
+    __tablename__ = "households"
+
+    name: Mapped[str] = mapped_column(String(80))
+    invite_code: Mapped[str] = mapped_column(String(12), unique=True)
+    created_at: Mapped[datetime] = created_at()
+
+
+class User(UUIDPk, Base):
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint(one_of("household_role", HOUSEHOLD_ROLES), name="household_role"),)
+
+    full_name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255))  # None: the account only signs in with Google
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)  # Google's stable account id
+    # Exactly one household per user (decided 2026-11-20); RESTRICT: a household is deleted only once it is empty
+    household_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("households.id", ondelete="RESTRICT"), index=True)
+    household_role: Mapped[str] = mapped_column(String(10), server_default=text("'owner'"))
+    # Equipment, household size, diet: read by the recipe advisor
+    kitchen_profile: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    # UC14: a user-corrected crop is kept for retraining only when this is true
+    consent_store_crops: Mapped[bool] = mapped_column(server_default=false())
+    created_at: Mapped[datetime] = created_at()

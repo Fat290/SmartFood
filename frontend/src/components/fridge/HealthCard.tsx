@@ -1,0 +1,46 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useLabels } from "@/lib/i18n";
+import { BANDS, Ticks } from "@/components/ui/OverviewBento";
+import { FRESHNESS, freshnessScore, type FoodItem } from "@/store/useFoodStore";
+
+/** Fridge Health Score: the Overview score formula over the fridge and freezer only (Fresh 100, Use soon 50,
+ * Spoiled 0), on the mesh of its band. An aggregate of states, never a day count. Text follows the mesh bands
+ * (DESIGN.md rule 4): ink on the light top, the white figure in the saturated middle, white counts at the bottom. */
+export function HealthCard({ items }: { items: FoodItem[] }) {
+  const t = useTranslations("fridge");
+  const o = useTranslations("overview");
+  const L = useLabels();
+  const assessed = items.filter((i) => i.freshness !== "Unchecked");
+  const score = assessed.length ? freshnessScore(items) : null;
+  const band = BANDS.find((b) => (score ?? 100) >= b.from)!;
+  return (
+    <section aria-label={t("health")} className={`bento-card card ${band.mesh} sheen flex min-h-56 flex-col justify-between gap-4 p-5`}>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-[15px] font-medium leading-5">{t("health")}</h2>
+        <span className="rounded-full bg-lime px-2.5 py-1 text-[12px] font-medium leading-4">{t("items", { count: items.length })}</span>
+      </div>
+      <div className="flex items-end justify-between gap-3 text-white">
+        <p className="flex items-baseline gap-1.5">
+          <span className="text-[44px] font-light leading-none tracking-[-0.03em] tabular-nums">{score ?? "--"}%</span>
+          <span className="text-[15px] font-medium">{t("fresh")}</span>
+        </p>
+        <span role="status" className="rounded-full bg-white px-3 py-1 text-[12px] font-medium leading-4 text-ink">
+          {score === null ? t("nothingAssessed") : o(band.label)}
+        </span>
+      </div>
+      <div className="flex flex-col gap-2.5 text-white">
+        <Ticks value={score ?? 0} filled="bg-white" empty="bg-white/30" />
+        <dl className="flex justify-between">
+          {FRESHNESS.map((state) => (
+            <div key={state} className="flex items-baseline gap-1.5">
+              <dd className="text-[17px] font-medium leading-5 tabular-nums">{items.filter((i) => i.freshness === state).length}</dd>
+              <dt className="text-[12px] font-medium leading-4">{L.state(state)}</dt>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}

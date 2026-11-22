@@ -1,0 +1,156 @@
+import asyncio
+import uuid
+from dataclasses import asdict
+
+from fastapi import APIRouter, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import settings
+from app.core.deps import CurrentUserId, SessionDep
+from app.core.rate_limit import Limit
+from app.modules.identity.application import use_cases
+from app.modules.identity.domain.entities import Household, UserAccount
+from app.modules.identity.infrastructure import google
+from app.modules.identity.infrastructure.repository import (
+    SqlHouseholdRepository,
+    SqlUserRepository,
+)
+from app.modules.identity.interfaces.schemas import (
+    AuthResponse,
+    GoogleLoginRequest,
+    HouseholdRead,
+    HouseholdUpdate,
+    JoinRequest,
+    KitchenProfile,
+    KitchenProfileUpdate,
+    LoginRequest,
+    RegisterRequest,
+    UserRead,
+    UserUpdate,
+)
+
+# Identity -> inventory is the only direction: inventory never imports identity, so there is no import cycle
+from app.modules.inventory.infrastructure.repository import SqlStorageRepository
+
+# Keyed by email / user, not IP: behind the reverse proxy every request comes from the proxy's address
+LOGINS = Limit(10, 15 * 60, "Too many sign-in attempts for this email; wait 15 minutes")
+JOINS = Limit(10, 60 * 60, "Too many invite codes tried; wait an hour")
+# Keyed by client IP: uvicorn takes it from X-Forwarded-For only when the proxy's address is in FORWARDED_ALLOW_IPS
+REGISTRATIONS = Limit(settings.register_hourly_limit, 60 * 60, "Too many new accounts from this network; wait an hour")
+
+auth_router = APIRouter(prefix="/auth", tags=["auth"])
+users_router = APIRouter(prefix="/users", tags=["users"])
+households_router = APIRouter(prefix="/households", tags=["households"])
+
+
+def _repos(session: AsyncSession) -> tuple[SqlUserRepository, SqlHouseholdRepository, SqlStorageRepository]:
+    return SqlUserRepository(session), SqlHouseholdRepository(session), SqlStorageRepository(session)
+
+
+def _user(user: UserAccount) -> UserRead:
+    return UserRead(
+        **{k: v for k, v in asdict(user).items() if k not in ("password_hash", "google_sub", "kitchen_profile")},
+        has_password=user.password_hash is not None,
+        google_linked=user.google_sub is not None,
+    )
+
+
+def _household(h: Household) -> HouseholdRead:
+    return HouseholdRead.model_validate(asdict(h))
+
+
+@auth_router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
+async def register(body: RegisterRequest, request: Request, session: SessionDep) -> AuthResponse:
+    """Create an account with its own household (default Refrigerator and Pantry), and sign in.
+    At most REGISTER_HOURLY_LIMIT new accounts per client IP an hour."""
+    REGISTRATIONS.hit(request.client.host if request.client else "unknown")
+    users, households, storage = _repos(session)
+    user, token = await use_cases.register(users, households, storage.create_default, body.full_name, body.email, body.password)
+    return AuthResponse(access_token=token, user=_user(user))
+
+
+@auth_router.post("/login", response_model=AuthResponse)
+async def login(body: LoginRequest, session: SessionDep) -> AuthResponse:
+    """Exchange email and password for a JWT. At most 10 attempts per email in 15 minutes."""
+    LOGINS.hit(body.email.lower())
+    user, token = await use_cases.login(SqlUserRepository(session), body.email, body.password)
+    return AuthResponse(access_token=token, user=_user(user))
+
+
+@auth_router.post("/google", response_model=AuthResponse)
+async def google_login(body: GoogleLoginRequest, session: SessionDep) -> AuthResponse:
+    """Sign in with Google: verify the ID token, link it to the account with the same verified email or create one."""
+    identity = await asyncio.to_thread(google.verify_token, body.id_token)
+    users, households, storage = _repos(session)
+    user, token = await use_cases.google_login(users, households, storage.create_default, identity)
+    return AuthResponse(access_token=token, user=_user(user))
+
+
+@users_router.get("/me", response_model=UserRead)
+async def read_me(session: SessionDep, user_id: CurrentUserId) -> UserRead:
+    """The signed-in user (the demo user under the dev fallback)."""
+    return _user(await use_cases.get_me(SqlUserRepository(session), user_id))
+
+
+@users_router.patch("/me", response_model=UserRead)
+async def update_me(body: UserUpdate, session: SessionDep, user_id: CurrentUserId) -> UserRead:
+    """Change the display name or the UC14 consent to keep corrected crops for retraining."""
+    changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    return _user(await use_cases.update_me(SqlUserRepository(session), user_id, changes))
+
+
+@users_router.get("/me/kitchen-profile", response_model=KitchenProfile)
+async def read_kitchen_profile(session: SessionDep, user_id: CurrentUserId) -> KitchenProfile:
+    """Kitchen tools, diet and tastes used by the recipe advisor."""
+    user = await use_cases.get_me(SqlUserRepository(session), user_id)
+    return KitchenProfile.model_validate(user.kitchen_profile)
+
+
+@users_router.patch("/me/kitchen-profile", response_model=KitchenProfile)
+async def update_kitchen_profile(body: KitchenProfileUpdate, session: SessionDep, user_id: CurrentUserId) -> KitchenProfile:
+    """Change only the fields sent."""
+    profile = await use_cases.update_kitchen_profile(SqlUserRepository(session), user_id, body.model_dump(exclude_unset=True))
+    return KitchenProfile.model_validate(profile)
+
+
+@households_router.get("/me", response_model=HouseholdRead)
+async def read_household(session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
+    """The caller's household, its invite code and members (UC10)."""
+    users, households, _ = _repos(session)
+    return _household(await use_cases.get_household(users, households, user_id))
+
+
+@households_router.patch("/me", response_model=HouseholdRead)
+async def rename_household(body: HouseholdUpdate, session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
+    """Owner only."""
+    users, households, _ = _repos(session)
+    return _household(await use_cases.rename_household(users, households, user_id, body.name))
+
+
+@households_router.post("/me/invite-code", response_model=HouseholdRead)
+async def regenerate_invite_code(session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
+    """Owner only: issue a new invite code; the old one stops working."""
+    users, households, _ = _repos(session)
+    return _household(await use_cases.regenerate_invite_code(users, households, user_id))
+
+
+@households_router.post("/join", response_model=HouseholdRead)
+async def join_household(body: JoinRequest, session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
+    """Join a household by invite code. If you were alone, your stock comes with you. At most 10 codes an hour."""
+    JOINS.hit(str(user_id))
+    users, households, storage = _repos(session)
+    return _household(await use_cases.join_household(users, households, storage.move_stock, user_id, body.code))
+
+
+@households_router.post("/me/leave", response_model=HouseholdRead)
+async def leave_household(session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
+    """Leave for a new, empty household of your own. The stock stays with the members left behind."""
+    users, households, storage = _repos(session)
+    return _household(await use_cases.leave_household(users, households, storage.create_default, user_id))
+
+
+@households_router.delete("/me/members/{member_id}", response_model=HouseholdRead)
+async def remove_member(member_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
+    """Owner only: move a member out into a household of their own."""
+    users, households, storage = _repos(session)
+    return _household(await use_cases.remove_member(users, households, storage.create_default, user_id, member_id))

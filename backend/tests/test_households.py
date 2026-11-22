@@ -1,0 +1,117 @@
+"""UC10 households, Google sign-in and the UC14 consent flag, over HTTP against the dev database."""
+
+import uuid
+
+import httpx
+import pytest
+
+from app.modules.identity.domain.entities import GoogleIdentity
+from app.modules.identity.infrastructure import google
+from tests.accounts import delete_accounts
+from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
+
+
+async def _account(http: httpx.AsyncClient, email: str, name: str) -> dict[str, str]:
+    r = await http.post("/auth/register", json={"full_name": name, "email": email, "password": "secret123"})
+    assert r.status_code == 201, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+async def _add(http: httpx.AsyncClient, auth: dict[str, str], name: str, section: str = "Freezer") -> None:
+    sections = {s["name"]: s["id"] for loc in (await http.get("/storage/locations", headers=auth)).json() for s in loc["sections"]}
+    body = {"storage_section_id": sections[section], "quantity": 1, "custom_name": name, "unit": "pcs"}
+    assert (await http.post("/inventory/entries", headers=auth, json=body)).status_code == 201
+
+
+async def _names(http: httpx.AsyncClient, auth: dict[str, str]) -> set[str]:
+    return {e["name"] for e in (await http.get("/inventory/entries", headers=auth)).json()}
+
+
+async def test_join_share_and_remove(client: httpx.AsyncClient) -> None:  # noqa: F811
+    tag = uuid.uuid4().hex[:8]
+    a_email, b_email = f"a-{tag}@example.com", f"b-{tag}@example.com"
+    try:
+        a, b = await _account(client, a_email, "Anna"), await _account(client, b_email, "Binh")
+        await _add(client, a, "Soup")
+        await _add(client, b, "Dumplings")
+        assert (await client.post("/shopping/items", headers=b, json={"name": "Rice"})).status_code == 201
+        home =(await client.get("/households/me", headers=a)).json()
+        assert home["name"] == "Anna's kitchen" and [m["role"] for m in home["members"]] == ["owner"]
+
+        # Join with a sloppy code: B was alone, so B's stock moves into the same zone of A's kitchen
+        code = home["invite_code"]
+        r = await client.post("/households/join", headers=b, json={"code": f"{code[:3].lower()}-{code[3:]}"})
+        assert r.status_code == 200, r.text
+        assert [(m["full_name"], m["role"]) for m in r.json()["members"]] == [("Anna", "owner"), ("Binh", "member")]
+        assert await _names(client, a) == await _names(client, b) == {"Soup", "Dumplings"}
+        dumplings = next(e for e in (await client.get("/inventory/entries", headers=a)).json() if e["name"] == "Dumplings")
+        assert dumplings["zone"] == "Freezer"
+        # B's shopping list comes along instead of being deleted with B's old household
+        assert [i["name"] for i in (await client.get("/shopping/items", headers=a)).json()] == ["Rice"]
+        assert (await client.post("/households/join", headers=b, json={"code": code})).status_code == 409
+
+        # Owner-only actions
+        assert (await client.patch("/households/me", headers=b, json={"name": "Mine"})).status_code == 403
+        assert (await client.patch("/households/me", headers=a, json={"name": "Home"})).json()["name"] == "Home"
+        new_code = (await client.post("/households/me/invite-code", headers=a)).json()["invite_code"]
+        assert new_code != code
+        assert (await client.post("/households/join", headers=a, json={"code": code})).status_code == 404
+
+        # The owner removes B: B gets an empty kitchen of their own, the shared stock stays
+        r = await client.delete(f"/households/me/members/{(await client.get('/users/me', headers=b)).json()['id']}", headers=a)
+        assert [m["full_name"] for m in r.json()["members"]] == ["Anna"]
+        assert await _names(client, b) == set() and await _names(client, a) == {"Soup", "Dumplings"}
+        assert (await client.get("/households/me", headers=b)).json()["members"][0]["role"] == "owner"
+        assert (await client.post("/households/me/leave", headers=a)).status_code == 422  # alone: nothing to leave
+
+        # UC14 consent
+        assert (await client.get("/users/me", headers=a)).json()["consent_store_crops"] is False
+        r = await client.patch("/users/me", headers=a, json={"consent_store_crops": True, "full_name": "Anna K"})
+        assert r.json()["consent_store_crops"] is True and r.json()["full_name"] == "Anna K"
+    finally:
+        await delete_accounts(a_email, b_email)
+
+
+async def test_google_sign_in(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    tag = uuid.uuid4().hex[:8]
+    known, fresh = f"g-{tag}@example.com", f"new-{tag}@example.com"
+    who: dict[str, GoogleIdentity] = {}
+    monkeypatch.setattr(google, "verify_token", lambda token: who[token])
+    try:
+        await _account(client, known, "Chi")
+        who["t1" * 10] = GoogleIdentity(sub=f"sub-{tag}", email=known, name="Chi G")
+        r = await client.post("/auth/google", json={"id_token": "t1" * 10})
+        assert r.status_code == 200, r.text
+        assert r.json()["user"]["google_linked"] and not r.json()["user"]["has_password"] and r.json()["user"]["full_name"] == "Chi"
+        # Whoever registered the email first (unverified) can no longer sign in with that password
+        assert (await client.post("/auth/login", json={"email": known, "password": "secret123"})).status_code == 401
+
+        who["t2" * 10] = GoogleIdentity(sub=f"sub2-{tag}", email=fresh, name="Dung")
+        r = await client.post("/auth/google", json={"id_token": "t2" * 10})
+        user = r.json()["user"]
+        assert user["email"] == fresh and not user["has_password"] and user["household_role"] == "owner"
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        assert len((await client.get("/storage/locations", headers=auth)).json()) == 2  # default fridge and pantry
+        # A Google-only account has no password to guess
+        assert (await client.post("/auth/login", json={"email": fresh, "password": "anything1"})).status_code == 401
+
+        # Same email, different Google account: refused rather than taken over
+        who["t3" * 10] = GoogleIdentity(sub=f"other-{tag}", email=known, name="X")
+        assert (await client.post("/auth/google", json={"id_token": "t3" * 10})).status_code == 409
+    finally:
+        await delete_accounts(known, fresh)
+
+
+async def test_register_is_limited_per_client_ip(client: httpx.AsyncClient) -> None:  # noqa: F811
+    from app.modules.identity.interfaces import router
+
+    tag = uuid.uuid4().hex[:8]
+    saved = router.REGISTRATIONS.max_hits, router.REGISTRATIONS._hits
+    router.REGISTRATIONS.max_hits, router.REGISTRATIONS._hits = 1, {}
+    try:
+        await _account(client, f"r1-{tag}@example.com", "Ray")
+        r = await client.post("/auth/register", json={"full_name": "Ray", "email": f"r2-{tag}@example.com", "password": "secret123"})
+        assert r.status_code == 429 and r.json()["code"] == "rate_limited"
+    finally:
+        router.REGISTRATIONS.max_hits, router.REGISTRATIONS._hits = saved
+        await delete_accounts(f"r1-{tag}@example.com", f"r2-{tag}@example.com")

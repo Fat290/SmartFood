@@ -1,0 +1,51 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Fat290", email = "quangphat057@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "apscheduler>=3.11.3",
+    "asyncpg>=0.32.0",
+    "cloudinary>=1.47.0",
+    "fastapi[standard]>=0.162.2",
+    "google-genai>=3.6.1",
+    "pgvector>=0.5.1",
+    "pillow>=13.0.0",
+    "psycopg2-binary>=2.9.13",
+    "pwdlib[argon2]>=0.4.2",
+    "pydantic-settings>=2.16.2",
+    "pyjwt>=2.15.1",
+    "pywebpush>=2.5.0",
+    "sqlalchemy[asyncio]>=2.1.8",
+]
+
+# An application, not a library: uv only manages the environment, the code runs from app/
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]  # so tests import app.* from backend/
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+exclude = ["^\\.venv/"]
+
+[[tool.mypy.overrides]]
+module = ["cloudinary", "cloudinary.*", "apscheduler.*", "pywebpush", "py_vapid"]  # ship no type stubs
+ignore_missing_imports = true
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.4.1.post1",
+    "ruff>=0.17.4",
+]

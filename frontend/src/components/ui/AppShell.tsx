@@ -1,0 +1,444 @@
+"use client";
+
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  advisoryListNotificationsOptions,
+  usersReadMeOptions,
+} from "@/lib/api/generated/@tanstack/react-query.gen";
+import { Bell, CalendarDays, ChefHat, House, Leaf, List, MessagesSquare, ScanLine, Settings, type LucideIcon } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
+import { useLabels } from "@/lib/i18n";
+import { KitchenCanvas } from "@/components/canvas/KitchenCanvas";
+import { AIScanner } from "@/components/ui/AIScanner";
+import { BarcodeAdd } from "@/components/ui/BarcodeAdd";
+import { ShoppingList } from "@/components/ui/ShoppingList";
+import { ExpiryCalendar } from "@/components/ui/ExpiryCalendar";
+import { CardHead, OverviewBento } from "@/components/ui/OverviewBento";
+import { MealPlan } from "@/components/ui/MealPlan";
+import { RecipeWizard } from "@/components/ui/RecipeWizard";
+import { ScanHistory } from "@/components/ui/ScanHistory";
+import { CompartmentBar } from "@/components/fridge/CompartmentBar";
+import { FridgeStudio } from "@/components/fridge/FridgeStudio";
+import { NotificationsSheet } from "@/components/ui/NotificationsSheet";
+import { SettingsSheet } from "@/components/ui/SettingsSheet";
+import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
+import { errorText } from "@/lib/auth";
+import { gsap, motionDuration, useGSAP } from "@/lib/motion";
+import { useFoodStore } from "@/store/useFoodStore";
+import {
+  ANGLES,
+  COMPARTMENTS,
+  HOTSPOTS,
+  TABS,
+  TAB_IDS,
+  useSceneStore,
+  viewOf,
+  type Angle,
+  type Hotspot,
+  type Tab,
+} from "@/store/useSceneStore";
+
+// Segmented control and pill nav share the reference look: a grey track, the chosen segment a lifted white pill
+const TRACK = "flex gap-0.5 rounded-full bg-ink/6 p-1";
+const SEGMENT =
+  "h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-white/60 aria-pressed:bg-white aria-pressed:shadow-lift";
+const ICON_BTN = "flex size-11 cursor-pointer items-center justify-center rounded-full transition-[transform,background-color] hover:bg-white active:scale-[0.94]";
+
+
+/** Loading and failure of the API, in one place: a list that cannot load, or the last action that failed. */
+function ApiStatus() {
+  const t = useTranslations("shell");
+  const queryClient = useQueryClient();
+  const error = useFoodStore((s) => s.error);
+  const failed = useMutationState({ filters: { status: "error" }, select: (m) => m.state.error });
+  const last = failed.at(-1);
+  if (!error && !last) return null;
+  const detail = (e: unknown) => (e && typeof e === "object" && "detail" in e ? errorText(e) : e instanceof Error ? e.message : t("requestFailed"));
+  return (
+    <div role="alert" className="card flex items-center gap-3 border-rotten/30 px-4 py-3 text-[13px] font-medium leading-5 text-rotten-ink">
+      <span className="min-w-0 flex-1">
+        {error
+          ? t("unreachable", { url: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000" })
+          : detail(last)}
+      </span>
+      <button
+        type="button"
+        onClick={() => {
+          queryClient.getMutationCache().clear();
+          queryClient.invalidateQueries();
+        }}
+        className="h-9 shrink-0 cursor-pointer rounded-full bg-ink px-4 text-white transition-[transform,background-color] hover:bg-ink/85 active:scale-[0.97]"
+      >
+        {error ? t("retry") : t("dismiss")}
+      </button>
+    </div>
+  );
+}
+
+/** The bell: how many foods have an unread reminder (GET /advisory/notifications); opens the notifications sheet. */
+function NotifyButton({ onOpen }: { onOpen: () => void }) {
+  const t = useTranslations("shell");
+  const notes = useQuery({ ...advisoryListNotificationsOptions(), refetchInterval: 5 * 60_000 });
+  // One per food and kind, as the sheet shows them: the hourly job raises a new reminder every day
+  const unread = new Set((notes.data ?? []).filter((n) => !n.is_read).map((n) => `${n.inventory_entry_id ?? n.id}:${n.type}`)).size;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      aria-label={unread ? t("notificationsUnread", { count: unread }) : t("notifications")}
+      className={`${ICON_BTN} relative`}
+    >
+      <Bell size={20} strokeWidth={1.5} aria-hidden />
+      {unread ? (
+        <span aria-hidden className="absolute right-1 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-canvas bg-rotten px-1 text-[10px] font-medium leading-none tabular-nums text-white">
+          {unread > 9 ? "9+" : unread}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/** Initials of the signed-in user; opens Settings. */
+function ProfileButton({ onOpen }: { onOpen: () => void }) {
+  const t = useTranslations("shell");
+  const me = useQuery(usersReadMeOptions());
+  const initials = (me.data?.full_name ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={me.data ? t("accountOf", { name: me.data.full_name }) : t("account")}
+      className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-lime text-[12px] font-medium transition-transform active:scale-[0.94]"
+    >
+      {initials || "·"}
+    </button>
+  );
+}
+
+/** The 3D studio card: the canvas, its caption and the one control the current view needs. */
+function StudioCard() {
+  const t = useTranslations("shell");
+  const L = useLabels();
+  const view = useSceneStore(viewOf);
+  const tab = useSceneStore((s) => s.tab);
+  const angle = useSceneStore((s) => s.angle);
+  const setAngle = useSceneStore((s) => s.setAngle);
+  const setTab = useSceneStore((s) => s.setTab);
+  // Pinned views are numbered like their pins ("01 Fridge"); the rest have a caption of their own
+  const pin = view in HOTSPOTS ? HOTSPOTS[view as Hotspot] : null;
+  const picked = useSceneStore((st) => st.compartment);
+  const compartment = tab === "inventory" ? picked : null; // the compartment the studio is filtered to
+  const title = compartment
+    ? `${COMPARTMENTS[compartment].n} ${L.compartment(compartment)}`
+    : tab === "inventory"
+      ? t("caption.studio")
+      : pin
+        ? `${pin.n} ${L.hotspot(view as Hotspot)}`
+        : t(`caption.${view}`);
+  const lead = t(compartment ? "captionLead.compartment" : tab === "inventory" ? "captionLead.studio" : `captionLead.${view}`);
+  const home = tab === "overview";
+
+  return (
+    // Phone: the hero of Home (a tap opens the fridge studio) and the fridge of the Inventory tab; hidden elsewhere
+    <div className="card studio-glow relative h-[52dvh] overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1">
+      <KitchenCanvas />
+      <p className="pointer-events-none absolute left-3 top-3 rounded-2xl bg-white/90 px-3.5 py-2.5">
+        <span className="block text-[15px] font-medium leading-5">{title}</span>
+        <span className="block text-[12px] font-medium leading-4 text-body">
+          {home ? (
+            <>
+              <span className="lg:hidden">{t("tapToExplore")}</span>
+              <span className="max-lg:hidden">{lead}</span>
+            </>
+          ) : (
+            lead
+          )}
+        </span>
+      </p>
+      {home ? (
+        // Phone preview: one big target over the canvas, so a swipe here scrolls the page instead of orbiting
+        <button type="button" onClick={() => setTab("inventory")} aria-label={t("open3d")} className="absolute inset-0 z-20 cursor-pointer lg:hidden" />
+      ) : null}
+      {tab === "inventory" ? (
+        // Fridge studio: the compartments with their set temperature and contents
+        <CompartmentBar />
+      ) : home ? (
+        <div role="group" aria-label={t("viewAngle")} className={`${TRACK} absolute bottom-4 left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 overflow-x-auto scrollbar-none max-lg:hidden`}>
+          {(Object.keys(ANGLES) as Angle[]).map((a) => (
+            <button key={a} type="button" aria-pressed={angle === a} onClick={() => setAngle(a)} className={SEGMENT}>
+              {L.angle(a)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// Phone tab bar (DESIGN.md, Mobile): five destinations in the thumb zone, Scan raised in the middle.
+// 3D Kitchen has no slot: it opens from the Home preview, and Home stays lit while it is open
+const BAR: { tab: Tab; Icon: LucideIcon }[] = [
+  { tab: "overview", Icon: House },
+  { tab: "inventory", Icon: List },
+  { tab: "scanner", Icon: ScanLine },
+  { tab: "calendar", Icon: CalendarDays },
+  { tab: "recipes", Icon: ChefHat },
+];
+
+function BottomBar() {
+  const t = useTranslations("shell");
+  const tab = useSceneStore((s) => s.tab);
+  const setTab = useSceneStore((s) => s.setTab);
+  return (
+    <nav aria-label={t("sections")} className="fixed inset-x-0 bottom-0 z-30 border-t border-white/70 bg-white/92 pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <ul className="grid h-16 grid-cols-5">
+        {BAR.map(({ tab: id, Icon }) => {
+          const active = tab === id;
+          const scan = id === "scanner";
+          return (
+            <li key={id} className="flex">
+              <button
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={() => setTab(id)}
+                className={`flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[12px] font-medium leading-4 transition-[color,transform] active:scale-[0.94] ${
+                  active ? "text-ink" : "text-body"
+                }`}
+              >
+                {scan ? (
+                  <span className={`-mt-7 flex size-14 items-center justify-center rounded-full bg-[radial-gradient(circle_at_50%_42%,#e2457e,#f08bb0_80%)] text-white shadow-lift ring-4 ring-canvas ${active ? "" : "saturate-75"}`}>
+                    <Icon size={24} strokeWidth={1.5} aria-hidden />
+                  </span>
+                ) : (
+                  <Icon size={22} strokeWidth={active ? 2 : 1.5} aria-hidden />
+                )}
+                {t(`bar.${id}`)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function Panel({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="bento-card card flex flex-col gap-4 p-5 lg:h-full">
+      <CardHead title={title} lead={lead} />
+      {/* Desktop only: the card scrolls inside the fixed-height row. On a phone the page scrolls; a scroll box here
+          (with overscroll-contain) would swallow the swipe and the page would never move */}
+      <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:masked-edges">{children}</div>
+    </section>
+  );
+}
+
+/** A two-way switch in the panel head: the chosen side is a lifted white pill. */
+function Switch<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className={`${TRACK} mb-3 w-fit max-w-full`}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={SEGMENT}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function InventoryPanel() {
+  const t = useTranslations("shell");
+  const [view, setView] = useState<"stock" | "shopping">("stock");
+  const switcher = <Switch label={t("inventoryView")} value={view} onChange={setView} options={[["stock", t("inStock")], ["shopping", t("shoppingTitle")]]} />;
+  if (view === "shopping")
+    return (
+      <Panel title={t("shoppingTitle")} lead={t("shoppingLead")}>
+        {switcher}
+        <ShoppingList />
+      </Panel>
+    );
+  // Fridge Preservation Studio (2026-11-21), in place of the plain list; the shopping list stays one switch away
+  return <FridgeStudio switcher={switcher} />;
+}
+
+function RecipesPanel() {
+  const t = useTranslations("shell");
+  const [view, setView] = useState<"today" | "week">("today");
+  return (
+    <Panel title={view === "today" ? t("recipesTitle") : t("weekTitle")} lead={view === "today" ? t("recipesLead") : t("weekLead")}>
+      <Switch label={t("recipesView")} value={view} onChange={setView} options={[["today", t("recipesToday")], ["week", t("weekTitle")]]} />
+      {view === "today" ? <RecipeWizard /> : <MealPlan />}
+    </Panel>
+  );
+}
+
+function ScannerPanel() {
+  const t = useTranslations("shell");
+  const [mode, setMode] = useState<"photo" | "barcode">("photo");
+  return (
+    <Panel
+      title={mode === "photo" ? t("scannerTitle") : t("barcodeTitle")}
+      lead={mode === "photo" ? t("scannerLead") : t("barcodeLead")}
+    >
+      <Switch label={t("scanMode")} value={mode} onChange={setMode} options={[["photo", t("photo")], ["barcode", t("barcodeTitle")]]} />
+      {mode === "photo" ? (
+        <div className="flex flex-col gap-6">
+          <AIScanner />
+          <ScanHistory />
+        </div>
+      ) : (
+        <BarcodeAdd />
+      )}
+    </Panel>
+  );
+}
+
+function TabContent() {
+  const t = useTranslations("shell");
+  const tab = useSceneStore((s) => s.tab);
+  switch (tab) {
+    case "overview":
+      return <OverviewBento />;
+    case "inventory":
+      return <InventoryPanel />;
+    case "calendar":
+      return (
+        <Panel title={t("calendarTitle")} lead={t("calendarLead")}>
+          <ExpiryCalendar />
+        </Panel>
+      );
+    case "scanner":
+      return <ScannerPanel />;
+    case "recipes":
+      return <RecipesPanel />;
+  }
+}
+
+/** "/", the only route: left rail, pill nav, the 3D studio card and the active tab (DESIGN.md, Layout). */
+export function AppShell() {
+  const t = useTranslations("shell");
+  const L = useLabels();
+  const format = useFormatter();
+  const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const tab = useSceneStore((s) => s.tab);
+  const setTab = useSceneStore((s) => s.setTab);
+  const prevTab = useRef(tab);
+  const [settings, setSettings] = useState(false);
+  const [notes, setNotes] = useState(false);
+  const [chat, setChat] = useState(false);
+  const c = useTranslations("chat");
+  const today = format.dateTime(new Date(), { weekday: "long", day: "numeric", month: "long" });
+
+  // Opening: the top bar, then the cards fade up 12 px, 60 ms apart; the camera flies in on its own once the model loads
+  useGSAP(
+    () => {
+      gsap.from(".shell-in, .bento-card", { autoAlpha: 0, y: 12, duration: motionDuration(0.5), stagger: 0.06, ease: "power3.out" });
+    },
+    { scope: root },
+  );
+
+  // Horizontal spatial slide: the new content comes in from the side of the tab you moved towards
+  useGSAP(
+    () => {
+      const dir = Math.sign(TAB_IDS.indexOf(tab) - TAB_IDS.indexOf(prevTab.current));
+      prevTab.current = tab;
+      if (!dir) return;
+      const duration = motionDuration(0.32);
+      gsap.fromTo(panel.current, { x: 32 * dir, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration, ease: "power3.out", clearProps: "transform" });
+      gsap.fromTo(".bento-card", { autoAlpha: 0, x: 16 * dir }, { autoAlpha: 1, x: 0, duration, stagger: 0.04, ease: "power3.out" });
+    },
+    { dependencies: [tab], scope: panel },
+  );
+
+  return (
+    <div ref={root} className="flex min-h-dvh lg:h-dvh lg:overflow-hidden">
+      <aside aria-label={t("tools")} className="shell-in relative z-30 hidden w-14 shrink-0 flex-col items-center gap-2 py-4 lg:flex">
+        <span aria-hidden className="mb-4 flex size-10 items-center justify-center rounded-full bg-ink text-white">
+          <Leaf size={20} strokeWidth={1.5} />
+        </span>
+        <NotifyButton onOpen={() => setNotes(true)} />
+        <button type="button" onClick={() => setSettings(true)} aria-label={t("settings")} className={ICON_BTN}>
+          <Settings size={20} strokeWidth={1.5} aria-hidden />
+        </button>
+        {/* The assistant lives in the rail (2026-11-22): a floating button covered the end of every list */}
+        <span className="group relative">
+          <button type="button" onClick={() => setChat(true)} aria-label={c("open")} aria-pressed={chat} className={`${ICON_BTN} aria-pressed:bg-ink aria-pressed:text-white`}>
+            <MessagesSquare size={20} strokeWidth={1.5} aria-hidden />
+          </button>
+          <span aria-hidden className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-[12px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100">
+            {c("title")}
+          </span>
+        </span>
+        <span className="mt-auto">
+          <ProfileButton onOpen={() => setSettings(true)} />
+        </span>
+      </aside>
+
+      {/* Phone: room at the bottom for the tab bar and the home indicator, at the top for the notch */}
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] lg:p-4 lg:pl-0">
+        {/* z-30 with the rail: GSAP leaves a transform on both (a stacking context), the bell panel must sit above the cards */}
+        <header className="shell-in relative z-30 flex items-center gap-3 lg:h-14 lg:justify-between">
+          <div className="mr-auto min-w-0 lg:mr-0 lg:w-56">
+            <h1 className="truncate text-[15px] font-medium leading-5">Smart Food Guardian</h1>
+            <p className="text-[12px] font-medium leading-4 text-body">{today}</p>
+          </div>
+          <span className="flex items-center gap-1 lg:hidden">
+            <button type="button" onClick={() => setChat(true)} aria-label={c("open")} className={ICON_BTN}>
+              <MessagesSquare size={20} strokeWidth={1.5} aria-hidden />
+            </button>
+            <NotifyButton onOpen={() => setNotes(true)} />
+            <ProfileButton onOpen={() => setSettings(true)} />
+          </span>
+          <nav aria-label={t("sections")} className="hidden lg:block">
+            <ul className={`${TRACK} w-max`}>
+              {TAB_IDS.map((id) => (
+                <li key={id}>
+                  <button
+                    type="button"
+                    aria-current={tab === id ? "page" : undefined}
+                    onClick={() => setTab(id)}
+                    className="h-10 cursor-pointer whitespace-nowrap rounded-full px-4 text-[14px] font-medium transition-[transform,background-color,color] hover:bg-white/60 active:scale-[0.97] aria-[current=page]:bg-white aria-[current=page]:shadow-lift"
+                  >
+                    {L.tab(id)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <span aria-hidden className="hidden w-56 lg:block" />
+        </header>
+        <ApiStatus />
+
+        <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
+          <div
+            // The split moves per tab in one step (the canvas only resizes, never remounts). No flex-basis transition:
+            // it resized the WebGL canvas and its post-processing buffers on every frame of the tween (the tab-switch jank)
+            style={{ "--split": TABS[tab].split } as CSSProperties}
+            className={`flex flex-col gap-4 lg:min-h-0 lg:shrink-0 lg:basis-(--split) ${
+              tab === "overview" || tab === "inventory" ? "" : "max-lg:hidden" // phone: Home and the fridge studio keep the 3D card
+            }`}
+          >
+            <StudioCard />
+          </div>
+          {/* -my-4 cancels masked-edges' py-4, so the cards still line up with the studio card while the fades sit
+              in the gutter above and the page padding below */}
+          <div ref={panel} className="min-w-0 lg:-my-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:masked-edges">
+            <TabContent />
+          </div>
+        </div>
+      </div>
+      <BottomBar />
+      <KitchenAssistant open={chat} onOpenChange={setChat} />
+      <SettingsSheet open={settings} onClose={() => setSettings(false)} />
+      <NotificationsSheet open={notes} onClose={() => setNotes(false)} />
+    </div>
+  );
+}

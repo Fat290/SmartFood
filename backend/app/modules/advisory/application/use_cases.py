@@ -1,0 +1,218 @@
+import uuid
+from collections import defaultdict
+from collections.abc import Awaitable, Callable
+from datetime import date, datetime, timedelta
+from typing import Protocol
+
+from app.core.exceptions import NotFound
+from app.modules.advisory.domain import notifications as notify
+from app.modules.advisory.domain.rag import Source
+from app.modules.advisory.domain.recipes import (
+    Recipe,
+    Stock,
+    Suggestion,
+    plan_week,
+    suggest,
+)
+from app.modules.advisory.domain.shelf_life import (
+    FoodKeeperRecord,
+    Prediction,
+    ZoneAdvice,
+    match_record,
+    predict,
+    zone_advice,
+)
+from app.modules.inventory.domain import rules as inventory_rules
+from app.modules.inventory.domain.entities import Entry
+from app.modules.inventory.domain.repositories import CatalogRepository, EntryRepository
+from app.modules.notification.infrastructure.models import Notification
+
+
+class AdvisoryRepository(Protocol):
+    async def save_prediction(self, entry_id: uuid.UUID, p: Prediction) -> None: ...
+    async def latest_use_by(self, entry_ids: list[uuid.UUID]) -> dict[uuid.UUID, date]: ...
+    async def members(self) -> list[tuple[uuid.UUID, uuid.UUID]]: ...  # (user id, household id) of every user
+    async def notified_since(self, user_id: uuid.UUID, since: datetime) -> set[tuple[uuid.UUID, str]]: ...  # (entry, type) pairs
+    async def add_notification(self, user_id: uuid.UUID, entry_id: uuid.UUID, type_: str, message: str, at: datetime) -> None: ...
+    async def notifications(self, user_id: uuid.UUID, unread_only: bool, limit: int, offset: int = 0) -> list[Notification]: ...
+    async def mark_read(self, user_id: uuid.UUID, notification_id: uuid.UUID) -> Notification | None: ...
+    async def mark_all_read(self, user_id: uuid.UUID) -> int: ...
+    async def recipes(self) -> list[Recipe]: ...
+    async def search(self, vector: list[float], k: int) -> list[Source]: ...
+    async def commit(self) -> None: ...
+
+
+async def calculate_predictions(
+    advisory: AdvisoryRepository,
+    entries: EntryRepository,
+    catalog: CatalogRepository,
+    records: tuple[FoodKeeperRecord, ...],
+    household_id: uuid.UUID,
+    today: date,
+    entry_ids: list[uuid.UUID] | None = None,
+    set_expiry_for: set[uuid.UUID] | None = None,
+) -> list[tuple[Entry, Prediction]]:
+    """One prediction row per active entry (or the given ones). For entries in `set_expiry_for` (no date from the
+    user) a predicted use-by date also becomes the entry's best-before date."""
+    active = await entries.list(household_id, None, "active", None)
+    chosen = [e for e in active if entry_ids is None or e.id in entry_ids]
+    out = []
+    for e in chosen:
+        item = await catalog.get_item(e.food_item_id) if e.food_item_id else None
+        p = predict(
+            freshness=e.freshness_state,
+            zone=e.zone,
+            purchase_date=e.purchase_date,
+            today=today,
+            record=match_record(e.name, list(records)) if records else None,
+            catalog_days=item.default_shelf_life_days if item else None,
+        )
+        await advisory.save_prediction(e.id, p)
+        if set_expiry_for and e.id in set_expiry_for and p.use_by:
+            await entries.update(e.id, {"expiry_date": p.use_by})
+        out.append((e, p))
+    await advisory.commit()
+    return out
+
+
+async def storage_advice(
+    entries: EntryRepository,
+    catalog: CatalogRepository,
+    records: tuple[FoodKeeperRecord, ...],
+    household_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    today: date,
+) -> tuple[Entry, FoodKeeperRecord | None, list[ZoneAdvice]]:
+    """Read-only (nothing is saved): the FoodKeeper record of one entry and what it says per zone, for the fridge
+    studio's Preservation Inspector and its "move to" buttons."""
+    entry = await entries.get(household_id, entry_id)
+    if entry is None:
+        raise NotFound("Inventory entry not found")
+    item = await catalog.get_item(entry.food_item_id) if entry.food_item_id else None
+    record = match_record(entry.name, list(records)) if records else None
+    zones = zone_advice(
+        freshness=entry.freshness_state, zone=entry.zone, purchase_date=entry.purchase_date, today=today, record=record,
+        catalog_days=item.default_shelf_life_days if item else None,
+    )  # fmt: skip
+    return entry, record, zones
+
+
+async def calendar(
+    advisory: AdvisoryRepository, entries: EntryRepository, household_id: uuid.UUID, year: int, month: int, today: date
+) -> dict[date, list[Entry]]:
+    """Active entries by the day they reach their date: the best-before date, else the latest predicted use-by.
+    Semi-Fresh and Rotten sit on today: their state comes from a photo and no day count is promised (rule 1)."""
+    active = await entries.list(household_id, None, "active", None)
+    predicted = await advisory.latest_use_by([e.id for e in active if e.expiry_date is None])
+    days: dict[date, list[Entry]] = defaultdict(list)
+    for e in sorted(active, key=inventory_rules.urgency_key):
+        day = today if e.freshness_state in ("Semi-Fresh", "Rotten") else e.expiry_date or predicted.get(e.id)
+        if day and day.year == year and day.month == month:
+            days[day].append(e)
+    return dict(sorted(days.items()))
+
+
+# Port to the notification context: deliver one reminder to the user's devices (Web Push); failures never raise
+Push = Callable[[uuid.UUID, str], Awaitable[None]]
+
+
+async def generate_notifications(
+    advisory: AdvisoryRepository,
+    entries: EntryRepository,
+    user_id: uuid.UUID,
+    household_id: uuid.UUID,
+    today: date,
+    push: Push | None = None,
+) -> int:
+    """UC4: one reminder per user, entry and type per day at most; each household member gets their own.
+    Returns how many were created."""
+    start = datetime.combine(today, datetime.min.time()).astimezone()
+    created: list[str] = []
+    done = await advisory.notified_since(user_id, start)  # one query, not one per entry
+    for e in await entries.list(household_id, None, "active", None):
+        checked = (today - e.freshness_checked_at.date()).days if e.freshness_checked_at else None
+        d = notify.due(e.name, e.freshness_state, inventory_rules.days_left(e, today), checked)
+        if d and (e.id, d.type) not in done:
+            await advisory.add_notification(user_id, e.id, d.type, d.message, datetime.now().astimezone())
+            created.append(d.message)
+    await advisory.commit()
+    if push:
+        for message in created:
+            await push(user_id, message)
+    return len(created)
+
+
+async def list_notifications(
+    advisory: AdvisoryRepository, user_id: uuid.UUID, unread_only: bool, limit: int = 20, offset: int = 0
+) -> list[Notification]:
+    return await advisory.notifications(user_id, unread_only, limit, offset)
+
+
+async def mark_read(advisory: AdvisoryRepository, user_id: uuid.UUID, notification_id: uuid.UUID) -> Notification:
+    found = await advisory.mark_read(user_id, notification_id)
+    if found is None:
+        raise NotFound("Notification not found")
+    await advisory.commit()
+    return found
+
+
+async def mark_all_read(advisory: AdvisoryRepository, user_id: uuid.UUID) -> int:
+    count = await advisory.mark_all_read(user_id)
+    await advisory.commit()
+    return count
+
+
+async def _stock(entries: EntryRepository, household_id: uuid.UUID, today: date) -> list[Stock]:
+    return [
+        Stock(e.id, e.food_item_id, e.freshness_state, inventory_rules.days_left(e, today), e.name)
+        for e in await entries.list(household_id, None, "active", None)
+    ]
+
+
+async def suggest_recipes(
+    advisory: AdvisoryRepository,
+    entries: EntryRepository,
+    household_id: uuid.UUID,
+    today: date,
+    *,
+    equipment: set[str],
+    styles: set[str],
+    max_minutes: int | None,
+    servings: int,
+    prioritize_expiring: bool,
+) -> list[Suggestion]:
+    stock = await _stock(entries, household_id, today)
+    return suggest(
+        await advisory.recipes(),
+        stock,
+        equipment=equipment,
+        styles=styles,
+        max_minutes=max_minutes,
+        servings=servings,
+        prioritize_expiring=prioritize_expiring,
+    )
+
+
+async def plan_meals(
+    advisory: AdvisoryRepository,
+    entries: EntryRepository,
+    household_id: uuid.UUID,
+    today: date,
+    *,
+    equipment: set[str],
+    styles: set[str],
+    max_minutes: int | None,
+    servings: int,
+    days: int,
+) -> tuple[list[tuple[date, Suggestion | None]], list[Stock]]:
+    """A dinner for each of the next `days` days, using up what spoils first (see recipes.plan_week)."""
+    meals, left = plan_week(
+        await advisory.recipes(),
+        await _stock(entries, household_id, today),
+        equipment=equipment,
+        styles=styles,
+        max_minutes=max_minutes,
+        servings=servings,
+        days=days,
+    )
+    return [(today + timedelta(days=i), m) for i, m in enumerate(meals)], left

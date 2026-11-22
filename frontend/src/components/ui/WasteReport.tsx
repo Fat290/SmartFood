@@ -1,0 +1,180 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
+import { inventoryWasteReportOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
+import { inventoryWasteReportCsv } from "@/lib/api/generated/sdk.gen";
+import { useLabels } from "@/lib/i18n";
+
+const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+const shift = (key: string, by: number) => {
+  const [y, m] = key.split("-").map(Number);
+  return monthKey(new Date(y, m - 1 + by, 1));
+};
+const firstOf = (key: string) => {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(y, m - 1, 1);
+};
+const NAV = "flex size-10 cursor-pointer items-center justify-center rounded-full transition-[transform,background-color] hover:bg-pill active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-40";
+
+/** Monthly waste report (GET /inventory/report) in a modal dialog, with the month's records as CSV. */
+export function WasteReport({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useTranslations("report");
+  const L = useLabels();
+  const format = useFormatter();
+  const label = (key: string) => format.dateTime(firstOf(key), { month: "long", year: "numeric" });
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [month, setMonth] = useState(() => monthKey(new Date()));
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const report = useQuery({ ...inventoryWasteReportOptions({ query: { month } }), enabled: open, placeholderData: (prev) => prev });
+  const r = report.data;
+  const thisMonth = monthKey(new Date());
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  const download = async () => {
+    setCsvError(null);
+    try {
+      // The generated SDK: same auth and base URL as every other call; the body read as a file
+      const { data } = await inventoryWasteReportCsv({ query: { month }, parseAs: "blob", throwOnError: true });
+      const url = URL.createObjectURL(data as unknown as Blob);
+      const a = Object.assign(document.createElement("a"), { href: url, download: `waste-${month}.csv` });
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setCsvError(t("csvFailed"));
+    }
+  };
+
+  const total = r ? r.used + r.discarded : 0;
+  const maxCat = Math.max(1, ...(r?.by_category ?? []).map((c) => c.used + c.discarded));
+  const maxWeek = Math.max(1, ...(r?.weeks ?? []).map((w) => w.used + w.discarded));
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={t("title")}
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      className="m-auto w-[min(36rem,calc(100%-2rem))] bg-transparent p-0 backdrop:bg-ink/25 backdrop:backdrop-blur-sm"
+    >
+      {open ? (
+        <div className="card flex max-h-[85dvh] flex-col gap-4 p-5">
+          <div className="flex items-center gap-1">
+            <h2 className="flex-1 text-[17px] font-medium leading-6">{t("title")}</h2>
+            <button type="button" autoFocus onClick={onClose} aria-label={t("close")} className={NAV}>
+              <X size={20} strokeWidth={1.5} aria-hidden />
+            </button>
+          </div>
+          <div className="flex items-center gap-1 rounded-full bg-ink/6 p-1">
+            <button type="button" onClick={() => setMonth((m) => shift(m, -1))} aria-label={t("prev")} className={NAV}>
+              <ChevronLeft size={18} strokeWidth={1.5} aria-hidden />
+            </button>
+            <p aria-live="polite" className="flex-1 text-center text-[14px] font-medium">
+              {label(month)}
+            </p>
+            <button type="button" disabled={month >= thisMonth} onClick={() => setMonth((m) => shift(m, 1))} aria-label={t("next")} className={NAV}>
+              <ChevronRight size={18} strokeWidth={1.5} aria-hidden />
+            </button>
+          </div>
+
+          {/* Header and month switch stay put; the report scrolls under a faded edge */}
+          <div className="-mx-5 -mb-5 -mt-4 flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 masked-edges">
+          {!r ? (
+            <p className="rounded-2xl bg-tile p-4 text-[13px] text-body">{report.isError ? t("failed") : t("loading")}</p>
+          ) : total === 0 ? (
+            <p className="rounded-2xl bg-tile p-4 text-[13px] leading-5 text-body">{t("empty", { month: label(month) })}</p>
+          ) : (
+            <>
+              <dl className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    [t("used"), r.used, ""],
+                    [t("thrown"), r.discarded, "text-rotten-ink"],
+                    [t("rate"), `${Math.round((r.waste_rate ?? 0) * 100)}%`, (r.waste_rate ?? 0) > 0.25 ? "text-rotten-ink" : ""],
+                  ] as const
+                ).map(([k, v, tone]) => (
+                  <div key={k} className="flex flex-col-reverse gap-1 rounded-2xl bg-tile p-3">
+                    <dd className={`text-[30px] font-light leading-none tabular-nums ${tone}`}>{v}</dd>
+                    <dt className="text-[12px] font-medium leading-4 text-body">{k}</dt>
+                  </div>
+                ))}
+              </dl>
+              <p className="-mt-2 px-1 text-[12px] leading-4 text-muted">{t("countNote")}</p>
+
+              <section aria-label={t("byCategory")} className="flex flex-col gap-2">
+                <h3 className="px-1 text-[13px] font-medium">{t("byCategory")}</h3>
+                <ul className="flex flex-col gap-2">
+                  {r.by_category.map((c) => (
+                    <li key={c.category} className="grid grid-cols-[7rem_1fr_auto] items-center gap-2 text-[12px]">
+                      <span className="truncate">{L.category(c.category)}</span>
+                      <span aria-hidden className="flex h-2 overflow-hidden rounded-full bg-ink/6">
+                        <span className="bg-fresh" style={{ width: `${(c.used / maxCat) * 100}%` }} />
+                        <span className="bg-rotten" style={{ width: `${(c.discarded / maxCat) * 100}%` }} />
+                      </span>
+                      <span className="tabular-nums text-body">
+                        {t("usedN", { count: c.used })} · <span className={c.discarded ? "text-rotten-ink" : ""}>{t("thrownN", { count: c.discarded })}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              {r.top_discarded.length ? (
+                <section aria-label={t("top")} className="flex flex-col gap-1.5">
+                  <h3 className="px-1 text-[13px] font-medium">{t("top")}</h3>
+                  <ol className="flex flex-col gap-1">
+                    {r.top_discarded.map((f) => (
+                      <li key={f.name} className="flex justify-between rounded-xl bg-tile px-3 py-2 text-[13px]">
+                        <span>{f.name}</span>
+                        <span className="tabular-nums text-rotten-ink">{f.times}×</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="px-1 text-[12px] leading-4 text-body">{t("topTip")}</p>
+                </section>
+              ) : null}
+
+              <section aria-label={t("perWeek")} className="flex flex-col gap-1.5">
+                <h3 className="px-1 text-[13px] font-medium">{t("perWeek")}</h3>
+                <div className="flex h-24 gap-2" role="img" aria-label={r.weeks.map((w) => t("weekAria", { week: w.week_start, used: w.used, thrown: w.discarded })).join("; ")}>
+                  {r.weeks.map((w) => (
+                    <div key={w.week_start} className="flex flex-1 flex-col items-center gap-1">
+                      <div className="flex w-full max-w-8 flex-1 flex-col justify-end overflow-hidden rounded-md">
+                        <span className="bg-rotten" style={{ height: `${(w.discarded / maxWeek) * 100}%` }} />
+                        <span className="bg-fresh" style={{ height: `${(w.used / maxWeek) * 100}%` }} />
+                      </div>
+                      <span className="text-[11px] tabular-nums text-body">{format.dateTime(new Date(`${w.week_start}T12:00:00`), { day: "numeric", month: "short" })}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={download}
+            disabled={!total}
+            className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-ink text-[14px] font-medium text-white transition-[transform,background-color] hover:bg-ink/85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Download size={18} strokeWidth={1.5} aria-hidden /> {t("csv")}
+          </button>
+          {csvError ? (
+            <p role="alert" className="text-[12px] text-rotten-ink">
+              {csvError}
+            </p>
+          ) : null}
+          </div>
+        </div>
+      ) : null}
+    </dialog>
+  );
+}

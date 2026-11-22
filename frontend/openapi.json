@@ -1,0 +1,6281 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Smart Food Guardian API",
+    "description": "Fridge inventory, freshness scanning and use-first advice. All routes are under /api/v1.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Health",
+        "description": "Deployment probe: the API is up and the database answers.",
+        "operationId": "system_health",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response System Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Register",
+        "description": "Create an account with its own household (default Refrigerator and Pantry), and sign in.\nAt most REGISTER_HOURLY_LIMIT new accounts per client IP an hour.",
+        "operationId": "auth_register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Login",
+        "description": "Exchange email and password for a JWT. At most 10 attempts per email in 15 minutes.",
+        "operationId": "auth_login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Google Login",
+        "description": "Sign in with Google: verify the ID token, link it to the account with the same verified email or create one.",
+        "operationId": "auth_google_login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Read Me",
+        "description": "The signed-in user (the demo user under the dev fallback).",
+        "operationId": "users_read_me",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Update Me",
+        "description": "Change the display name or the UC14 consent to keep corrected crops for retraining.",
+        "operationId": "users_update_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/me/kitchen-profile": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Read Kitchen Profile",
+        "description": "Kitchen tools, diet and tastes used by the recipe advisor.",
+        "operationId": "users_read_kitchen_profile",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KitchenProfile"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Update Kitchen Profile",
+        "description": "Change only the fields sent.",
+        "operationId": "users_update_kitchen_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KitchenProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KitchenProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/households/me": {
+      "get": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Read Household",
+        "description": "The caller's household, its invite code and members (UC10).",
+        "operationId": "households_read_household",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Rename Household",
+        "description": "Owner only.",
+        "operationId": "households_rename_household",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/households/me/invite-code": {
+      "post": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Regenerate Invite Code",
+        "description": "Owner only: issue a new invite code; the old one stops working.",
+        "operationId": "households_regenerate_invite_code",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/households/join": {
+      "post": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Join Household",
+        "description": "Join a household by invite code. If you were alone, your stock comes with you. At most 10 codes an hour.",
+        "operationId": "households_join_household",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/households/me/leave": {
+      "post": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Leave Household",
+        "description": "Leave for a new, empty household of your own. The stock stays with the members left behind.",
+        "operationId": "households_leave_household",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/households/me/members/{member_id}": {
+      "delete": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Remove Member",
+        "description": "Owner only: move a member out into a household of their own.",
+        "operationId": "households_remove_member",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Member Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/locations": {
+      "get": {
+        "tags": [
+          "storage"
+        ],
+        "summary": "List Locations",
+        "description": "The household's storage tree (Refrigerator, Pantry and their sections) with item counts, for the 3D anchors.",
+        "operationId": "storage_list_locations",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StorageLocationRead"
+                  },
+                  "type": "array",
+                  "title": "Response Storage List Locations"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/catalog/categories": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "List Categories",
+        "description": "Food categories.",
+        "operationId": "catalog_list_categories",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryRead"
+                  },
+                  "type": "array",
+                  "title": "Response Catalog List Categories"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/items": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "List Items",
+        "description": "Active catalogue foods.",
+        "operationId": "catalog_list_items",
+        "parameters": [
+          {
+            "name": "freshness_supported",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true: the 7 classifier foods, false: the rest",
+              "title": "Freshness Supported"
+            },
+            "description": "true: the 7 classifier foods, false: the rest"
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this category",
+              "title": "Category Id"
+            },
+            "description": "Only this category"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogItemRead"
+                  },
+                  "title": "Response Catalog List Items"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/entries": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "List Entries",
+        "description": "Stock, most urgent first (UC3): Rotten, then Semi-Fresh, then the nearest date.",
+        "operationId": "inventory_list_entries",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "storage_section_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this section",
+              "title": "Storage Section Id"
+            },
+            "description": "Only this section"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "active",
+                    "consumed",
+                    "discarded"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Defaults to active; null for every status",
+              "default": "active",
+              "title": "Status"
+            },
+            "description": "Defaults to active; null for every status"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name contains (case-insensitive)",
+              "title": "Q"
+            },
+            "description": "Name contains (case-insensitive)"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "description": "How many, at most 500",
+              "default": 500,
+              "title": "Limit"
+            },
+            "description": "How many, at most 500"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many to skip, for the next page",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "How many to skip, for the next page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EntryRead"
+                  },
+                  "title": "Response Inventory List Entries"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Create Entry",
+        "description": "Add food to a section. Unit and best-before default from the catalogue.",
+        "operationId": "inventory_create_entry",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/entries/{entry_id}": {
+      "patch": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Update Entry",
+        "description": "Change the fields sent, e.g. a freshness override or a move to another section.",
+        "operationId": "inventory_update_entry",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Delete Entry",
+        "description": "Remove an entry added by mistake. To record eating or throwing it away, use consume or discard.",
+        "operationId": "inventory_delete_entry",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/entries/{entry_id}/history": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Entry History",
+        "description": "UC8: every state this entry has had, oldest first.",
+        "operationId": "inventory_entry_history",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FreshnessEventRead"
+                  },
+                  "title": "Response Inventory Entry History"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/entries/{entry_id}/consume": {
+      "post": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Consume Entry",
+        "description": "UC5: eat some or all of it. Logged in usage_records; at zero the entry becomes consumed.",
+        "operationId": "inventory_consume_entry",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/entries/{entry_id}/discard": {
+      "post": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Discard Entry",
+        "description": "UC9: throw some or all of it away. Logged in waste_records; at zero the entry becomes discarded.",
+        "operationId": "inventory_discard_entry",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/summary": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Get Summary",
+        "description": "KPIs for the Overview: counts by state, freshness score, used vs discarded over the last 7 days.",
+        "operationId": "inventory_get_summary",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inventory/report": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Waste Report",
+        "description": "Waste report for a month: used vs thrown away, by category, the foods thrown away most and per week.\nCounts records, not amounts, since units differ between foods.",
+        "operationId": "inventory_waste_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "description": "YYYY-MM",
+              "examples": [
+                "2026-11"
+              ],
+              "title": "Month"
+            },
+            "description": "YYYY-MM"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WasteReportRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/report.csv": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Waste Report Csv",
+        "description": "Every usage and waste record of the month as CSV (UTF-8 with BOM, so Excel shows Vietnamese names).",
+        "operationId": "inventory_waste_report_csv",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "description": "YYYY-MM",
+              "examples": [
+                "2026-11"
+              ],
+              "title": "Month"
+            },
+            "description": "YYYY-MM"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopping/items": {
+      "get": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "List Items",
+        "description": "The household's list: open items first, then what was ticked off in the last 12 hours. The app shows the\nwhole list, so the default page is the largest one.",
+        "operationId": "shopping_list_items",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "How many, at most 100",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "How many, at most 100"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many to skip, for the next page",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "How many to skip, for the next page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShoppingItemRead"
+                  },
+                  "title": "Response Shopping List Items"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Add Item",
+        "description": "Add something to buy. A name already open on the list returns that item instead of a duplicate.",
+        "operationId": "shopping_add_item",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingItemCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingItemRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopping/items/{item_id}": {
+      "patch": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Update Item",
+        "description": "Change the fields sent; is_done ticks it off without putting it into stock.",
+        "operationId": "shopping_update_item",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShoppingItemUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingItemRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Delete Item",
+        "operationId": "shopping_delete_item",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopping/items/{item_id}/buy": {
+      "post": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Buy Item",
+        "description": "Bought it: tick it off and put it into stock in its zone, not yet checked for freshness.",
+        "operationId": "shopping_buy_item",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopping/suggestions": {
+      "get": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "List Suggestions",
+        "description": "Foods used up or thrown away in the last 14 days that are neither in stock nor on the list.",
+        "operationId": "shopping_list_suggestions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionRead"
+                  },
+                  "type": "array",
+                  "title": "Response Shopping List Suggestions"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/catalog/barcode/{code}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Lookup Barcode",
+        "description": "Name, brand, pack size and category of a packaged product from Open Food Facts (cached 30 days). The\nbest-before date is not in any database: the user types it from the pack.",
+        "operationId": "catalog_lookup_barcode",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{8,14}$",
+              "description": "EAN-8, EAN-13, UPC-A or GTIN-14 digits",
+              "title": "Code"
+            },
+            "description": "EAN-8, EAN-13, UPC-A or GTIN-14 digits"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BarcodeRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vision/scans": {
+      "post": {
+        "tags": [
+          "vision"
+        ],
+        "summary": "Create Scan",
+        "description": "Upload a photo. EXIF is stripped before it is stored or sent to the model; the analysis runs in the background,\nso poll GET /vision/scans/{id} until status is done or failed. At most SCAN_DAILY_LIMIT scans per user a day.",
+        "operationId": "vision_create_scan",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_vision_create_scan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "vision"
+        ],
+        "summary": "List Scans",
+        "description": "Scan history, most recent first.",
+        "operationId": "vision_list_scans",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "How many, at most 100",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "How many, at most 100"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many to skip, for the next page",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "How many to skip, for the next page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScanSummaryRead"
+                  },
+                  "title": "Response Vision List Scans"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vision/scans/{scan_id}": {
+      "get": {
+        "tags": [
+          "vision"
+        ],
+        "summary": "Get Scan",
+        "description": "One scan with its detections, once done.",
+        "operationId": "vision_get_scan",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vision/scans/{scan_id}/confirm": {
+      "post": {
+        "tags": [
+          "vision"
+        ],
+        "summary": "Confirm Scan",
+        "description": "Store the items the user reviewed: each becomes an inventory entry linked to its assessment, and every\nchanged name or state is logged as a correction (UC11). Spoiled items are refused. With the user's consent\n(UC14) the crop of each corrected item is kept for retraining, after the response.",
+        "operationId": "vision_confirm_scan",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisory/predictions/calculate": {
+      "post": {
+        "tags": [
+          "advisory"
+        ],
+        "summary": "Calculate Predictions",
+        "description": "Rule-based remaining shelf life from USDA FoodKeeper by storage zone, counted from the purchase day with the\nshortest time FoodKeeper gives. Semi-Fresh and Rotten get no date (rule 1). Without the FoodKeeper file the\ncatalogue's sample shelf life is used, and `method` says so.",
+        "operationId": "advisory_calculate_predictions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PredictRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PredictionRead"
+                  },
+                  "type": "array",
+                  "title": "Response Advisory Calculate Predictions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/advisory/entries/{entry_id}/storage": {
+      "get": {
+        "tags": [
+          "advisory"
+        ],
+        "summary": "Storage Advice",
+        "description": "Preservation Inspector (fridge studio): what USDA FoodKeeper says for this food in each zone, with the date it\ngives there, so the user can see what moving it would change. Read-only, rule-based; Semi-Fresh and Rotten food\ngets its hard-coded advice and no zones (rule 1).",
+        "operationId": "advisory_storage_advice",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageAdviceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisory/calendar": {
+      "get": {
+        "tags": [
+          "advisory"
+        ],
+        "summary": "Get Calendar",
+        "description": "Active entries grouped by the day they reach their best-before (or predicted use-by) date; Use soon and\nSpoiled entries sit on today (rule 1: no day count for them).",
+        "operationId": "advisory_get_calendar",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "YYYY-MM",
+              "examples": [
+                "2026-11"
+              ],
+              "title": "Month"
+            },
+            "description": "YYYY-MM"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisory/notifications": {
+      "get": {
+        "tags": [
+          "advisory"
+        ],
+        "summary": "List Notifications",
+        "description": "Reminders raised by the hourly job: spoiled food, food to use soon, dates within 2 days. Newest first.",
+        "operationId": "advisory_list_notifications",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "unread_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only unread ones",
+              "default": false,
+              "title": "Unread Only"
+            },
+            "description": "Only unread ones"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "How many, at most 100",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "How many, at most 100"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many to skip, for the next page",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "How many to skip, for the next page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationRead"
+                  },
+                  "title": "Response Advisory List Notifications"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisory/notifications/{notification_id}/read": {
+      "patch": {
+        "tags": [
+          "advisory"
+        ],
+        "summary": "Mark Notification Read",
+        "description": "Mark one reminder as read.",
+        "operationId": "advisory_mark_notification_read",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "notification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Notification Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/advisory/notifications/read-all": {
+      "post": {
+        "tags": [
+          "advisory"
+        ],
+        "summary": "Mark All Notifications Read",
+        "description": "Mark every unread reminder of the caller as read; returns how many changed.",
+        "operationId": "advisory_mark_all_notifications_read",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "title": "Response Advisory Mark All Notifications Read"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/recipes/suggest": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Suggest",
+        "description": "Recipe Wizard (UC7): recipes for the tools and styles given, ranked by the share of ingredients at home plus a\nbonus for each Semi-Fresh or soon-dated one. Spoiled food is never counted as available.",
+        "operationId": "recipes_suggest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeSuggestionRead"
+                  },
+                  "type": "array",
+                  "title": "Response Recipes Suggest"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/recipes/plan": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Plan Week",
+        "description": "Week menu: one dinner a day, today first, each picked to use up what spoils first. Semi-Fresh food is only\nplanned for today, dated food only up to its date, spoiled food never. Not stored: ask again after the stock changes.",
+        "operationId": "recipes_plan_week",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/assistant/conversations": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "List Conversations",
+        "description": "The caller's conversations with the kitchen assistant, newest first (private, not shared with the household).",
+        "operationId": "assistant_list_conversations",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "How many, at most 100",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "How many, at most 100"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many to skip, for the next page",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "How many to skip, for the next page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationRead"
+                  },
+                  "title": "Response Assistant List Conversations"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Create Conversation",
+        "operationId": "assistant_create_conversation",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationRead"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assistant/conversations/{conversation_id}": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Get Conversation",
+        "operationId": "assistant_get_conversation",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Delete Conversation",
+        "operationId": "assistant_delete_conversation",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assistant/conversations/{conversation_id}/messages": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Send Message",
+        "description": "Ask the kitchen assistant. Server-sent events: `delta` text as it is written, `tool` while it looks something\nup (kitchen, USDA FoodKeeper, USDA FoodData Central, recipes), then `done` with the reply as stored (sentences\nwith an uncited storage time or nutrient amount removed), or `error`. At most CHAT_DAILY_LIMIT messages a day.",
+        "operationId": "assistant_send_message",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/ChatEvent"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/push": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Push Status",
+        "description": "Whether the server can push (its public key) and how many devices of the caller are subscribed.",
+        "operationId": "notifications_push_status",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushStatusRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/notifications/push/subscriptions": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Subscribe",
+        "description": "UC4: this browser receives the caller's reminders as push notifications.",
+        "operationId": "notifications_subscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/notifications/push/unsubscribe": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Unsubscribe",
+        "operationId": "notifications_unsubscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushUnsubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActionRead": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "shopping",
+              "profile"
+            ],
+            "title": "Type",
+            "description": "Add to the shopping list, or save to the nutrition profile"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "shopping: food names to add"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileChanges"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "profile: values to add to the kitchen profile"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "ActionRead",
+        "description": "Something the assistant proposes; the app shows a button and only the user's tap writes anything."
+      },
+      "AuthResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "JWT to send as `Authorization: Bearer <token>`"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "description": "Always `bearer`",
+            "default": "bearer"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserRead",
+            "description": "The signed-in user"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "user"
+        ],
+        "title": "AuthResponse"
+      },
+      "BarcodeRead": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "The barcode looked up"
+          },
+          "found": {
+            "type": "boolean",
+            "title": "Found",
+            "description": "Open Food Facts knows this product"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Product name"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand",
+            "description": "First brand"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Pack size as printed, e.g. 1 L"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Our category for it"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "Small front photo from Open Food Facts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "found",
+          "name",
+          "brand",
+          "quantity",
+          "category",
+          "image_url"
+        ],
+        "title": "BarcodeRead"
+      },
+      "Body_vision_create_scan": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Photo of the food, JPEG, PNG or WebP, at most 10 MB"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_vision_create_scan"
+      },
+      "BoxRead": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X",
+            "description": "Left edge, 0-1 of the photo width"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y",
+            "description": "Top edge, 0-1 of the photo height"
+          },
+          "width": {
+            "type": "number",
+            "title": "Width",
+            "description": "0-1 of the photo width"
+          },
+          "height": {
+            "type": "number",
+            "title": "Height",
+            "description": "0-1 of the photo height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "title": "BoxRead"
+      },
+      "BuyRequest": {
+        "properties": {
+          "expiry_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Date",
+            "description": "Best-before on the pack; defaults from the catalogue"
+          }
+        },
+        "type": "object",
+        "title": "BuyRequest"
+      },
+      "CalendarDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Calendar day"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/EntryRead"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "Active entries reaching their date that day, most urgent first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "entries"
+        ],
+        "title": "CalendarDay"
+      },
+      "CalendarRead": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "YYYY-MM"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarDay"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "Only days with something due"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "days"
+        ],
+        "title": "CalendarRead"
+      },
+      "CatalogItemRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Food item id"
+          },
+          "category_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Category Id",
+            "description": "Category id"
+          },
+          "category_name": {
+            "type": "string",
+            "title": "Category Name",
+            "description": "Category name"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Food name"
+          },
+          "default_unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "g",
+              "kg",
+              "ml",
+              "l",
+              "pack",
+              "bunch",
+              "bulb"
+            ],
+            "title": "Default Unit",
+            "description": "Unit used when an entry gives none, e.g. pcs, g, l"
+          },
+          "freshness_supported": {
+            "type": "boolean",
+            "title": "Freshness Supported",
+            "description": "True for the 7 foods the freshness classifier is trained on"
+          },
+          "default_shelf_life_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Shelf Life Days",
+            "description": "Sample shelf life; FoodKeeper replaces it (advisory-3.3a)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "category_id",
+          "category_name",
+          "name",
+          "default_unit",
+          "freshness_supported",
+          "default_shelf_life_days"
+        ],
+        "title": "CatalogItemRead"
+      },
+      "CategoryOutcomeRead": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "Food category"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used",
+            "description": "Usage records"
+          },
+          "discarded": {
+            "type": "integer",
+            "title": "Discarded",
+            "description": "Waste records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "used",
+          "discarded"
+        ],
+        "title": "CategoryOutcomeRead"
+      },
+      "CategoryRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Category id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "e.g. Vegetables, Dry Goods"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Free text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description"
+        ],
+        "title": "CategoryRead"
+      },
+      "ChatEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "delta",
+              "tool",
+              "done",
+              "error"
+            ],
+            "title": "Type",
+            "description": "Event kind"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "delta: the next piece of text"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool",
+            "description": "tool: get_kitchen, lookup_storage, lookup_nutrition, suggest_recipes, ..."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "done: the reply as stored"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "done: the conversation title"
+          },
+          "removed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed",
+            "description": "done: sentences removed for an uncited figure"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail",
+            "description": "error: what went wrong"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "ChatEvent",
+        "description": "One server-sent event of a reply: text as it is written, a tool the model is using, the stored reply (its text\nmay be shorter than the streamed one: uncited figures are removed), or an error."
+      },
+      "ConfirmItem": {
+        "properties": {
+          "assessment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Id",
+            "description": "From the scan; null for an item added by hand"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Name as reviewed by the user"
+          },
+          "food_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Item Id",
+            "description": "Catalogue food, if any"
+          },
+          "storage_section_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Storage Section Id",
+            "description": "Where to keep it"
+          },
+          "quantity": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "description": "Amount",
+            "default": 1
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Defaults to the catalogue unit"
+          },
+          "expiry_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Date",
+            "description": "Best-before; defaults from the catalogue"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Fresh",
+                  "Semi-Fresh",
+                  "Rotten"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness",
+            "description": "State as reviewed; Rotten is refused (discard, do not store)"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Category, kept for foods outside the catalogue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "storage_section_id"
+        ],
+        "title": "ConfirmItem"
+      },
+      "ConfirmRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConfirmItem"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items",
+            "description": "Items the user approved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ConfirmRequest"
+      },
+      "ConfirmResponse": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/EntryRead"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "Inventory entries created, linked to their assessments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "title": "ConfirmResponse"
+      },
+      "ConversationDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Conversation id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "From the first question; empty until then"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last message time; the list is newest first"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageRead"
+            },
+            "type": "array",
+            "title": "Messages",
+            "description": "Oldest first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "updated_at",
+          "messages"
+        ],
+        "title": "ConversationDetail"
+      },
+      "ConversationRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Conversation id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "From the first question; empty until then"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Last message time; the list is newest first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "updated_at"
+        ],
+        "title": "ConversationRead"
+      },
+      "DayOutcomeRead": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Calendar day (UTC)"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used",
+            "description": "Usage records that day"
+          },
+          "discarded": {
+            "type": "integer",
+            "title": "Discarded",
+            "description": "Waste records that day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "used",
+          "discarded"
+        ],
+        "title": "DayOutcomeRead"
+      },
+      "EntryCreate": {
+        "properties": {
+          "storage_section_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Storage Section Id",
+            "description": "Section to keep it in"
+          },
+          "quantity": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "description": "Amount"
+          },
+          "food_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Item Id",
+            "description": "Catalogue food; give this or custom_name"
+          },
+          "custom_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Name",
+            "description": "Name for a food not in the catalogue"
+          },
+          "custom_category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Category",
+            "description": "Category for a food not in the catalogue"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Defaults to the catalogue unit"
+          },
+          "purchase_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Date",
+            "description": "Defaults to today"
+          },
+          "expiry_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Date",
+            "description": "Defaults to purchase date + catalogue shelf life"
+          },
+          "freshness_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Fresh",
+                  "Semi-Fresh",
+                  "Rotten"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness State",
+            "description": "Known state, e.g. confirmed after a scan"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "Photo URL"
+          }
+        },
+        "type": "object",
+        "required": [
+          "storage_section_id",
+          "quantity"
+        ],
+        "title": "EntryCreate"
+      },
+      "EntryRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Entry id"
+          },
+          "food_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Item Id",
+            "description": "Catalogue food, if any"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Catalogue name or the name the user typed"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Catalogue category, else the one given when it was added"
+          },
+          "storage_section_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Storage Section Id",
+            "description": "Where it is kept"
+          },
+          "section_name": {
+            "type": "string",
+            "title": "Section Name",
+            "description": "Section name"
+          },
+          "location_name": {
+            "type": "string",
+            "title": "Location Name",
+            "description": "Location name"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "Fridge",
+              "Freezer",
+              "Pantry"
+            ],
+            "title": "Zone",
+            "description": "Fridge, Freezer or Pantry"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity",
+            "description": "Amount left"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "g",
+              "kg",
+              "ml",
+              "l",
+              "pack",
+              "bunch",
+              "bulb"
+            ],
+            "title": "Unit",
+            "description": "Unit of quantity"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "Photo, if any"
+          },
+          "purchase_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Purchase Date",
+            "description": "Day it was bought"
+          },
+          "expiry_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Date",
+            "description": "Best-before date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "consumed",
+              "discarded"
+            ],
+            "title": "Status",
+            "description": "active, consumed or discarded"
+          },
+          "freshness_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Fresh",
+                  "Semi-Fresh",
+                  "Rotten"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness State",
+            "description": "Fresh, Semi-Fresh, Rotten; null until assessed"
+          },
+          "freshness_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness Checked At",
+            "description": "Last time a state was set or confirmed (UC8)"
+          },
+          "advice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice",
+            "description": "Hard-coded advice for the state (food-safety rule), never generated"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left",
+            "description": "Days to the date; always null for Semi-Fresh and Rotten (rule 1)"
+          },
+          "source_assessment_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Assessment Id",
+            "description": "AI assessment it came from, if scanned"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was added"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "food_item_id",
+          "name",
+          "category",
+          "storage_section_id",
+          "section_name",
+          "location_name",
+          "zone",
+          "quantity",
+          "unit",
+          "image_url",
+          "purchase_date",
+          "expiry_date",
+          "status",
+          "freshness_state",
+          "freshness_checked_at",
+          "advice",
+          "days_left",
+          "source_assessment_id",
+          "created_at"
+        ],
+        "title": "EntryRead"
+      },
+      "EntryUpdate": {
+        "properties": {
+          "storage_section_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Section Id",
+            "description": "Move to another section"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Corrected amount; to use it up, call consume or discard"
+          },
+          "custom_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Name",
+            "description": "Corrected name"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Corrected unit"
+          },
+          "expiry_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiry Date",
+            "description": "Corrected best-before date"
+          },
+          "freshness_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Fresh",
+                  "Semi-Fresh",
+                  "Rotten"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness State",
+            "description": "User override of the state (human-in-the-loop)"
+          },
+          "custom_category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Category",
+            "description": "Corrected category"
+          },
+          "rechecked": {
+            "type": "boolean",
+            "title": "Rechecked",
+            "description": "UC8: the state was checked again (e.g. a new photo); recorded even if unchanged",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "EntryUpdate",
+        "description": "Partial update: only the fields sent change."
+      },
+      "FreshnessEventRead": {
+        "properties": {
+          "freshness_state": {
+            "type": "string",
+            "enum": [
+              "Fresh",
+              "Semi-Fresh",
+              "Rotten"
+            ],
+            "title": "Freshness State",
+            "description": "State set at that time"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "scan",
+              "user",
+              "recheck"
+            ],
+            "title": "Source",
+            "description": "scan (confirmed from a scan), user (set by hand) or recheck"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At",
+            "description": "When"
+          }
+        },
+        "type": "object",
+        "required": [
+          "freshness_state",
+          "source",
+          "recorded_at"
+        ],
+        "title": "FreshnessEventRead"
+      },
+      "GoogleLoginRequest": {
+        "properties": {
+          "id_token": {
+            "type": "string",
+            "minLength": 20,
+            "title": "Id Token",
+            "description": "The `credential` from Sign in with Google (an ID token)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_token"
+        ],
+        "title": "GoogleLoginRequest"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HouseholdRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Household id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Display name of the kitchen"
+          },
+          "invite_code": {
+            "type": "string",
+            "title": "Invite Code",
+            "description": "Give this to someone so they can join"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRead"
+            },
+            "type": "array",
+            "title": "Members",
+            "description": "Everyone sharing this kitchen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "invite_code",
+          "members"
+        ],
+        "title": "HouseholdRead"
+      },
+      "HouseholdUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "New display name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "HouseholdUpdate"
+      },
+      "IngredientRead": {
+        "properties": {
+          "food_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Food Item Id",
+            "description": "Catalogue food"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Food name"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Scaled to the servings asked for"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Unit of quantity"
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id",
+            "description": "Inventory entry that covers it; null when missing"
+          },
+          "use_soon": {
+            "type": "boolean",
+            "title": "Use Soon",
+            "description": "It is Semi-Fresh or reaches its date within 3 days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "food_item_id",
+          "name",
+          "quantity",
+          "unit",
+          "entry_id",
+          "use_soon"
+        ],
+        "title": "IngredientRead"
+      },
+      "JoinRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 6,
+            "title": "Code",
+            "description": "Invite code, case and dashes ignored"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "JoinRequest"
+      },
+      "KitchenProfile": {
+        "properties": {
+          "equipment": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "pan",
+                "airfryer",
+                "microwave",
+                "steamer",
+                "ricecooker",
+                "hob",
+                "oven"
+              ]
+            },
+            "type": "array",
+            "title": "Equipment",
+            "description": "Kitchen tools at home"
+          },
+          "diet": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diet",
+            "description": "Diet rules, e.g. vegetarian, no pork"
+          },
+          "tastes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tastes",
+            "description": "Preferred meal styles, e.g. quick, soup"
+          },
+          "household_size": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Household Size",
+            "description": "People usually cooked for",
+            "default": 2
+          },
+          "allergies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allergies",
+            "description": "Food allergies or intolerances, e.g. shrimp, lactose"
+          },
+          "goals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Goals",
+            "description": "Eating goals, e.g. lose weight, more protein"
+          }
+        },
+        "type": "object",
+        "title": "KitchenProfile",
+        "description": "What the recipe advisor knows about the kitchen. Unknown stored keys are ignored on read."
+      },
+      "KitchenProfileUpdate": {
+        "properties": {
+          "equipment": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "pan",
+                    "airfryer",
+                    "microwave",
+                    "steamer",
+                    "ricecooker",
+                    "hob",
+                    "oven"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipment",
+            "description": "Kitchen tools at home"
+          },
+          "diet": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diet",
+            "description": "Diet rules"
+          },
+          "tastes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tastes",
+            "description": "Preferred meal styles"
+          },
+          "household_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Size",
+            "description": "People usually cooked for"
+          },
+          "allergies": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allergies",
+            "description": "Food allergies"
+          },
+          "goals": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goals",
+            "description": "Eating goals"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "KitchenProfileUpdate",
+        "description": "Partial update: only the fields sent are changed."
+      },
+      "LoginRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 120,
+            "format": "email",
+            "title": "Email",
+            "description": "Login email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "description": "Account password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest"
+      },
+      "MealPlanRead": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedDayRead"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "One dinner a day; each recipe and each entry used once"
+          },
+          "unplanned": {
+            "items": {
+              "$ref": "#/components/schemas/UnplannedRead"
+            },
+            "type": "array",
+            "title": "Unplanned",
+            "description": "Use-soon food no planned meal uses: eat it some other way"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "unplanned"
+        ],
+        "title": "MealPlanRead"
+      },
+      "MealPlanRequest": {
+        "properties": {
+          "available_equipment": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "pan",
+                "airfryer",
+                "microwave",
+                "steamer",
+                "ricecooker",
+                "hob",
+                "oven"
+              ]
+            },
+            "type": "array",
+            "title": "Available Equipment",
+            "description": "Kitchen tools at hand; empty: no filter"
+          },
+          "cuisine_style": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "quick",
+                "light",
+                "soup",
+                "stirfry",
+                "snack"
+              ]
+            },
+            "type": "array",
+            "title": "Cuisine Style",
+            "description": "Meal styles wanted; empty: any"
+          },
+          "max_prep_time": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 300.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Prep Time",
+            "description": "Minutes at most, 5-300"
+          },
+          "servings": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Servings",
+            "description": "People to cook for; quantities scale to it",
+            "default": 2
+          },
+          "days": {
+            "type": "integer",
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "description": "Days to plan, today first",
+            "default": 7
+          }
+        },
+        "type": "object",
+        "title": "MealPlanRequest"
+      },
+      "MemberRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "User id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name",
+            "description": "Display name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "Login email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "member"
+            ],
+            "title": "Role",
+            "description": "owner or member"
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Joined At",
+            "description": "Account creation time; members are listed oldest first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "email",
+          "role",
+          "joined_at"
+        ],
+        "title": "MemberRead"
+      },
+      "MessageCreate": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Text",
+            "description": "The user's message, 3-500 characters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "MessageCreate"
+      },
+      "MessageRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Message id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "description": "Who wrote it"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "description": "Text; an assistant reply cites its sources as [n]"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRead"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Cited sources of an assistant reply"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionRead"
+            },
+            "type": "array",
+            "title": "Actions",
+            "description": "Proposed actions of an assistant reply"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeRead"
+            },
+            "type": "array",
+            "title": "Notices",
+            "description": "Fixed food-safety notices"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was written"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "content",
+          "sources",
+          "actions",
+          "notices",
+          "created_at"
+        ],
+        "title": "MessageRead"
+      },
+      "NoticeRead": {
+        "properties": {
+          "food": {
+            "type": "string",
+            "title": "Food",
+            "description": "Food name as stored"
+          },
+          "state": {
+            "type": "string",
+            "const": "Rotten",
+            "title": "State",
+            "description": "Spoiled: advise discard"
+          }
+        },
+        "type": "object",
+        "required": [
+          "food",
+          "state"
+        ],
+        "title": "NoticeRead",
+        "description": "Fixed food-safety notice (rule 1), shown by the app in its own words; never written by the model."
+      },
+      "NotificationRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Notification id"
+          },
+          "inventory_entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inventory Entry Id",
+            "description": "Entry it is about"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "expiry_reminder",
+              "spoilage_alert",
+              "recheck_reminder",
+              "system"
+            ],
+            "title": "Type",
+            "description": "Kind of reminder"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Hard-coded text from the state, never generated"
+          },
+          "is_read": {
+            "type": "boolean",
+            "title": "Is Read",
+            "description": "Read by the user"
+          },
+          "scheduled_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scheduled At",
+            "description": "When it was raised"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "inventory_entry_id",
+          "type",
+          "message",
+          "is_read",
+          "scheduled_at"
+        ],
+        "title": "NotificationRead"
+      },
+      "OutcomeRequest": {
+        "properties": {
+          "quantity_used": {
+            "type": "number",
+            "maximum": 10000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity Used",
+            "description": "How much was eaten or thrown away; at most what is left"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Optional note, e.g. spoiled, leftovers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quantity_used"
+        ],
+        "title": "OutcomeRequest"
+      },
+      "PlannedDayRead": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "The day of this dinner"
+          },
+          "meal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecipeSuggestionRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no recipe fits with what is left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "meal"
+        ],
+        "title": "PlannedDayRead"
+      },
+      "PredictRequest": {
+        "properties": {
+          "entry_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Ids",
+            "description": "Entries to (re)calculate; null for every active entry"
+          }
+        },
+        "type": "object",
+        "title": "PredictRequest"
+      },
+      "PredictionRead": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id",
+            "description": "Inventory entry"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Food name"
+          },
+          "remaining_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Days",
+            "description": "Days to the use-by date; always null for Semi-Fresh and Rotten"
+          },
+          "use_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use By",
+            "description": "Predicted use-by date; null for Semi-Fresh and Rotten (rule 1)"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "foodkeeper_rule",
+              "catalog_default",
+              "manual"
+            ],
+            "title": "Method",
+            "description": "Where the number came from"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "FoodKeeper record used, e.g. 'Tomatoes (record 123), 1-2 Weeks'"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "name",
+          "remaining_days",
+          "use_by",
+          "method",
+          "source"
+        ],
+        "title": "PredictionRead"
+      },
+      "ProfileChanges": {
+        "properties": {
+          "allergies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allergies"
+          },
+          "diet": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diet"
+          },
+          "goals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Goals"
+          }
+        },
+        "type": "object",
+        "title": "ProfileChanges"
+      },
+      "PushKeys": {
+        "properties": {
+          "p256dh": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 20,
+            "title": "P256Dh"
+          },
+          "auth": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 8,
+            "title": "Auth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushKeys"
+      },
+      "PushStatusRead": {
+        "properties": {
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key",
+            "description": "VAPID application server key; null when push is off on the server"
+          },
+          "devices": {
+            "type": "integer",
+            "title": "Devices",
+            "description": "Browsers or phones of this user that receive reminders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_key",
+          "devices"
+        ],
+        "title": "PushStatusRead"
+      },
+      "PushSubscribe": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Endpoint",
+            "description": "PushSubscription.endpoint from the browser"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushKeys",
+            "description": "PushSubscription keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "PushSubscribe"
+      },
+      "PushUnsubscribe": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Endpoint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "endpoint"
+        ],
+        "title": "PushUnsubscribe"
+      },
+      "RecipeSuggestionRead": {
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recipe Id",
+            "description": "Recipe id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Recipe name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Short description"
+          },
+          "prep_time_minutes": {
+            "type": "integer",
+            "title": "Prep Time Minutes",
+            "description": "Minutes"
+          },
+          "difficulty": {
+            "type": "string",
+            "title": "Difficulty",
+            "description": "easy, medium or hard"
+          },
+          "required_equipment": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Required Equipment",
+            "description": "Any one of these tools is enough"
+          },
+          "styles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Styles",
+            "description": "Meal styles"
+          },
+          "servings": {
+            "type": "integer",
+            "title": "Servings",
+            "description": "Servings the quantities are for"
+          },
+          "match_percentage": {
+            "type": "integer",
+            "title": "Match Percentage",
+            "description": "Share of ingredients at home (spoiled food never counts)"
+          },
+          "match_score": {
+            "type": "integer",
+            "title": "Match Score",
+            "description": "Ranking score: match plus a bonus per use-soon ingredient"
+          },
+          "matched_ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/IngredientRead"
+            },
+            "type": "array",
+            "title": "Matched Ingredients",
+            "description": "Ingredients at home"
+          },
+          "missing_ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/IngredientRead"
+            },
+            "type": "array",
+            "title": "Missing Ingredients",
+            "description": "Ingredients to buy"
+          },
+          "instructions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Instructions",
+            "description": "Steps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipe_id",
+          "name",
+          "description",
+          "prep_time_minutes",
+          "difficulty",
+          "required_equipment",
+          "styles",
+          "servings",
+          "match_percentage",
+          "match_score",
+          "matched_ingredients",
+          "missing_ingredients",
+          "instructions"
+        ],
+        "title": "RecipeSuggestionRead"
+      },
+      "RegisterRequest": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 2,
+            "title": "Full Name",
+            "description": "Display name, 2-60 characters"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 120,
+            "format": "email",
+            "title": "Email",
+            "description": "Login email, stored lower-case"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Password",
+            "description": "8-64 characters, no space at the start or end"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "email",
+          "password"
+        ],
+        "title": "RegisterRequest"
+      },
+      "ScanItemRead": {
+        "properties": {
+          "detection_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Detection Id",
+            "description": "Detection id"
+          },
+          "assessment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Assessment Id",
+            "description": "Assessment id; send it back on confirm"
+          },
+          "box": {
+            "$ref": "#/components/schemas/BoxRead",
+            "description": "Where the item is in the photo"
+          },
+          "detection_confidence": {
+            "type": "number",
+            "title": "Detection Confidence",
+            "description": "0-1: confidence of the box"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Predicted food name"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Predicted food category, e.g. Fruit, Dry Goods"
+          },
+          "food_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Confidence",
+            "description": "0-1: confidence of the name"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Fresh",
+                  "Semi-Fresh",
+                  "Rotten"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness",
+            "description": "Predicted state; null when not judged (packaged, dry goods)"
+          },
+          "freshness_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness Confidence",
+            "description": "0-1: confidence of the state"
+          },
+          "state_source": {
+            "type": "string",
+            "enum": [
+              "classifier",
+              "vision_llm",
+              "user"
+            ],
+            "title": "State Source",
+            "description": "classifier (7 trained foods), vision_llm, or user"
+          },
+          "needs_confirmation": {
+            "type": "boolean",
+            "title": "Needs Confirmation",
+            "description": "Rule 1 human-in-the-loop: the user must confirm before storing"
+          },
+          "is_confirmed": {
+            "type": "boolean",
+            "title": "Is Confirmed",
+            "description": "Already confirmed and stored"
+          },
+          "advice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice",
+            "description": "Hard-coded advice for the state (never generated)"
+          },
+          "food_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Item Id",
+            "description": "Catalogue food matching the name, if any"
+          },
+          "freshness_supported": {
+            "type": "boolean",
+            "title": "Freshness Supported",
+            "description": "The catalogue food is one of the 7 classifier foods"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detection_id",
+          "assessment_id",
+          "box",
+          "detection_confidence",
+          "name",
+          "category",
+          "food_confidence",
+          "freshness",
+          "freshness_confidence",
+          "state_source",
+          "needs_confirmation",
+          "is_confirmed",
+          "advice",
+          "food_item_id",
+          "freshness_supported"
+        ],
+        "title": "ScanItemRead"
+      },
+      "ScanRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Scan id; poll GET /vision/scans/{id} until status is done or failed"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url",
+            "description": "EXIF-free photo"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processing",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "description": "pending, processing, done or failed"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message",
+            "description": "Why it failed"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "Model version that produced the result"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Upload time"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScanItemRead"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Detections, left to right; empty until done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "image_url",
+          "status",
+          "error_message",
+          "model",
+          "created_at",
+          "items"
+        ],
+        "title": "ScanRead"
+      },
+      "ScanSummaryRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Scan id"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url",
+            "description": "EXIF-free photo"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processing",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "description": "pending, processing, done or failed"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count",
+            "description": "Detections found"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Upload time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "image_url",
+          "status",
+          "item_count",
+          "created_at"
+        ],
+        "title": "ScanSummaryRead"
+      },
+      "ShoppingItemCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "description": "What to buy"
+          },
+          "food_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Item Id",
+            "description": "Catalogue food, if any"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "How much"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Unit of quantity"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "Fridge",
+              "Freezer",
+              "Pantry"
+            ],
+            "title": "Zone",
+            "description": "Where it goes once bought",
+            "default": "Fridge"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "used_up",
+              "discarded",
+              "recipe"
+            ],
+            "title": "Source",
+            "description": "Why it is on the list",
+            "default": "manual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ShoppingItemCreate"
+      },
+      "ShoppingItemRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Item id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "What to buy"
+          },
+          "food_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Item Id",
+            "description": "Catalogue food, if any"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "How much, if given"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Unit of quantity"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "Fridge",
+              "Freezer",
+              "Pantry"
+            ],
+            "title": "Zone",
+            "description": "Where it goes once bought"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "used_up",
+              "discarded",
+              "recipe"
+            ],
+            "title": "Source",
+            "description": "manual, used_up, discarded or recipe"
+          },
+          "is_done": {
+            "type": "boolean",
+            "title": "Is Done",
+            "description": "Ticked off"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At",
+            "description": "When it was ticked off"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was added"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "food_item_id",
+          "quantity",
+          "unit",
+          "zone",
+          "source",
+          "is_done",
+          "done_at",
+          "created_at"
+        ],
+        "title": "ShoppingItemRead"
+      },
+      "ShoppingItemUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "What to buy"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "How much"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Unit of quantity"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Fridge",
+                  "Freezer",
+                  "Pantry"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone",
+            "description": "Where it goes once bought"
+          },
+          "is_done": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Done",
+            "description": "Tick off (or back on) without putting it into stock"
+          }
+        },
+        "type": "object",
+        "title": "ShoppingItemUpdate",
+        "description": "Partial update: only the fields sent change."
+      },
+      "SourceRead": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index",
+            "description": "Number cited in the reply, e.g. [1]"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "foodkeeper",
+              "nutrition",
+              "kitchen",
+              "shopping",
+              "recipes"
+            ],
+            "title": "Kind",
+            "description": "USDA FoodKeeper record, USDA FoodData Central food, the user's kitchen or shopping list, the app's recipes"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "foodkeeper:<id>, fdc:<id>, kitchen, shopping or recipes"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Record or food name"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "description": "The source text the reply was written from"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "kind",
+          "ref",
+          "title",
+          "content"
+        ],
+        "title": "SourceRead"
+      },
+      "StorageAdviceRead": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id",
+            "description": "Inventory entry"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "Pantry",
+              "Fridge",
+              "Freezer"
+            ],
+            "title": "Zone",
+            "description": "Where it is now"
+          },
+          "advice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice",
+            "description": "Hard-coded advice for its state"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record",
+            "description": "FoodKeeper product it was matched to, e.g. 'Tomatoes'; null: no match"
+          },
+          "record_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Id",
+            "description": "FoodKeeper record id"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneAdviceRead"
+            },
+            "type": "array",
+            "title": "Zones",
+            "description": "Current zone first, then the other zones FoodKeeper documents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "zone",
+          "advice",
+          "record",
+          "record_id",
+          "zones"
+        ],
+        "title": "StorageAdviceRead",
+        "description": "Preservation Inspector: USDA FoodKeeper by zone for one entry (rule-based, not AI). Semi-Fresh and Rotten food\ngets no zones, only its hard-coded advice (rule 1)."
+      },
+      "StorageLocationRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Location id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "e.g. Refrigerator, Pantry"
+          },
+          "storage_type": {
+            "type": "string",
+            "title": "Storage Type",
+            "description": "refrigerator, freezer or pantry"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Free text"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/StorageSectionRead"
+            },
+            "type": "array",
+            "title": "Sections",
+            "description": "Sections in this location"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "storage_type",
+          "description",
+          "sections"
+        ],
+        "title": "StorageLocationRead"
+      },
+      "StorageSectionRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Section id, used as storage_section_id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "e.g. Freezer, Upper Shelf, Crisper Drawer, Dry Rack"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature",
+            "description": "Set temperature in degrees Celsius"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "Fridge",
+              "Freezer",
+              "Pantry"
+            ],
+            "title": "Zone",
+            "description": "UI zone and 3D anchor: Fridge, Freezer or Pantry"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count",
+            "description": "Active inventory entries in this section"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "temperature",
+          "zone",
+          "item_count"
+        ],
+        "title": "StorageSectionRead"
+      },
+      "SuggestRequest": {
+        "properties": {
+          "available_equipment": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "pan",
+                "airfryer",
+                "microwave",
+                "steamer",
+                "ricecooker",
+                "hob",
+                "oven"
+              ]
+            },
+            "type": "array",
+            "title": "Available Equipment",
+            "description": "Kitchen tools at hand; empty: no filter"
+          },
+          "cuisine_style": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "quick",
+                "light",
+                "soup",
+                "stirfry",
+                "snack"
+              ]
+            },
+            "type": "array",
+            "title": "Cuisine Style",
+            "description": "Meal styles wanted; empty: any"
+          },
+          "max_prep_time": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 300.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Prep Time",
+            "description": "Minutes at most, 5-300"
+          },
+          "servings": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Servings",
+            "description": "People to cook for; quantities scale to it",
+            "default": 2
+          },
+          "prioritize_expiring": {
+            "type": "boolean",
+            "title": "Prioritize Expiring",
+            "description": "Rank recipes that use up Semi-Fresh or soon-dated food first",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "SuggestRequest"
+      },
+      "SuggestionRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Food that ran out or was thrown away"
+          },
+          "food_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Item Id",
+            "description": "Catalogue food, if any"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "g",
+              "kg",
+              "ml",
+              "l",
+              "pack",
+              "bunch",
+              "bulb"
+            ],
+            "title": "Unit",
+            "description": "Unit it was kept in"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "Fridge",
+              "Freezer",
+              "Pantry"
+            ],
+            "title": "Zone",
+            "description": "Where it was kept"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "consumed",
+              "discarded"
+            ],
+            "title": "Outcome",
+            "description": "consumed (used up) or discarded"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "When it ran out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "food_item_id",
+          "unit",
+          "zone",
+          "outcome",
+          "at"
+        ],
+        "title": "SuggestionRead"
+      },
+      "SummaryRead": {
+        "properties": {
+          "total_items": {
+            "type": "integer",
+            "title": "Total Items",
+            "description": "Active entries"
+          },
+          "fresh_count": {
+            "type": "integer",
+            "title": "Fresh Count",
+            "description": "Active entries assessed Fresh"
+          },
+          "semi_fresh_count": {
+            "type": "integer",
+            "title": "Semi Fresh Count",
+            "description": "Active entries assessed Semi-Fresh (use soon)"
+          },
+          "rotten_count": {
+            "type": "integer",
+            "title": "Rotten Count",
+            "description": "Active entries assessed Rotten (discard)"
+          },
+          "unassessed_count": {
+            "type": "integer",
+            "title": "Unassessed Count",
+            "description": "Active entries without a freshness state"
+          },
+          "expiring_soon_count": {
+            "type": "integer",
+            "title": "Expiring Soon Count",
+            "description": "Fresh or unassessed entries whose date is within 3 days"
+          },
+          "freshness_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness Score",
+            "description": "0-100: mean of Fresh 100, Semi-Fresh 50, Rotten 0 over assessed entries; null if none"
+          },
+          "last_7_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayOutcomeRead"
+            },
+            "type": "array",
+            "title": "Last 7 Days",
+            "description": "Used vs discarded per day, oldest first, today last"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_items",
+          "fresh_count",
+          "semi_fresh_count",
+          "rotten_count",
+          "unassessed_count",
+          "expiring_soon_count",
+          "freshness_score",
+          "last_7_days"
+        ],
+        "title": "SummaryRead"
+      },
+      "UnplannedRead": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id",
+            "description": "Inventory entry"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Food name"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness",
+            "description": "Semi-Fresh, or Fresh / unchecked with a near date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "name",
+          "freshness"
+        ],
+        "title": "UnplannedRead"
+      },
+      "UserRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "User id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name",
+            "description": "Display name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "Login email"
+          },
+          "consent_store_crops": {
+            "type": "boolean",
+            "title": "Consent Store Crops",
+            "description": "UC14: user allows keeping corrected crops for retraining"
+          },
+          "household_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Household Id",
+            "description": "The household whose kitchen this user sees (UC10)"
+          },
+          "household_role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "member"
+            ],
+            "title": "Household Role",
+            "description": "owner or member"
+          },
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password",
+            "description": "False for an account that only signs in with Google"
+          },
+          "google_linked": {
+            "type": "boolean",
+            "title": "Google Linked",
+            "description": "Signs in with Google"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Account creation time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "email",
+          "consent_store_crops",
+          "household_id",
+          "household_role",
+          "has_password",
+          "google_linked",
+          "created_at"
+        ],
+        "title": "UserRead"
+      },
+      "UserUpdate": {
+        "properties": {
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name",
+            "description": "Display name, 2-60 characters"
+          },
+          "consent_store_crops": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Store Crops",
+            "description": "UC14: keep corrected crops for retraining"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "UserUpdate",
+        "description": "Partial update: only the fields sent are changed."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WasteReportRead": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "YYYY-MM"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used",
+            "description": "Usage records in the month"
+          },
+          "discarded": {
+            "type": "integer",
+            "title": "Discarded",
+            "description": "Waste records in the month"
+          },
+          "waste_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waste Rate",
+            "description": "0-1: discarded / (used + discarded); null with no records"
+          },
+          "by_category": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryOutcomeRead"
+            },
+            "type": "array",
+            "title": "By Category",
+            "description": "Most discarded first"
+          },
+          "top_discarded": {
+            "items": {
+              "$ref": "#/components/schemas/WastedFoodRead"
+            },
+            "type": "array",
+            "title": "Top Discarded",
+            "description": "Foods thrown away most often, at most 5"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekOutcomeRead"
+            },
+            "type": "array",
+            "title": "Weeks",
+            "description": "Per week touching the month, oldest first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "used",
+          "discarded",
+          "waste_rate",
+          "by_category",
+          "top_discarded",
+          "weeks"
+        ],
+        "title": "WasteReportRead"
+      },
+      "WastedFoodRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Food"
+          },
+          "times": {
+            "type": "integer",
+            "title": "Times",
+            "description": "How many times some was thrown away"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "times"
+        ],
+        "title": "WastedFoodRead"
+      },
+      "WeekOutcomeRead": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start",
+            "description": "Monday of the week"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used",
+            "description": "Usage records that week"
+          },
+          "discarded": {
+            "type": "integer",
+            "title": "Discarded",
+            "description": "Waste records that week"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "used",
+          "discarded"
+        ],
+        "title": "WeekOutcomeRead"
+      },
+      "ZoneAdviceRead": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "Pantry",
+              "Fridge",
+              "Freezer"
+            ],
+            "title": "Zone",
+            "description": "Storage zone"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window",
+            "description": "FoodKeeper storage time there, as written, e.g. '1-2 Weeks'"
+          },
+          "tip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tip",
+            "description": "FoodKeeper tip for that zone"
+          },
+          "use_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use By",
+            "description": "Purchase day + the shortest FoodKeeper time there"
+          },
+          "remaining_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Days",
+            "description": "Days from today to use_by"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "window",
+          "tip",
+          "use_by",
+          "remaining_days"
+        ],
+        "title": "ZoneAdviceRead"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

@@ -1,0 +1,203 @@
+import uuid
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from app.core.exceptions import (
+    Conflict,
+    Forbidden,
+    InvalidInput,
+    NotFound,
+    Unauthorized,
+)
+from app.core.security import create_access_token, hash_password, verify_password
+from app.modules.identity.domain.entities import (
+    GoogleIdentity,
+    Household,
+    UserAccount,
+    default_household_name,
+    normalize_code,
+)
+from app.modules.identity.domain.repositories import HouseholdRepository, UserRepository
+
+# Ports to the inventory context (same transaction, no commit):
+# give a new household its default fridge and pantry
+StorageInitializer = Callable[[uuid.UUID], Awaitable[None]]
+# move every entry of one household into the matching zones of another, then drop the first one's storage
+StockMover = Callable[[uuid.UUID, uuid.UUID], Awaitable[None]]
+
+
+async def _new_account(
+    users: UserRepository,
+    households: HouseholdRepository,
+    init_storage: StorageInitializer,
+    full_name: str,
+    email: str,
+    password_hash: str | None,
+    google_sub: str | None = None,
+) -> UserAccount:
+    """Every account starts as the owner of its own household with the default storage."""
+    household_id = await households.create(default_household_name(full_name))
+    user = await users.add(full_name, email, password_hash, household_id, google_sub)
+    await init_storage(household_id)
+    return user
+
+
+async def register(
+    users: UserRepository, households: HouseholdRepository, init_storage: StorageInitializer, full_name: str, email: str, password: str
+) -> tuple[UserAccount, str]:
+    email = email.lower()
+    if await users.get_by_email(email):
+        raise Conflict("An account with this email already exists")
+    user = await _new_account(users, households, init_storage, full_name, email, hash_password(password))
+    await users.commit()
+    return user, create_access_token(user.id)
+
+
+async def login(users: UserRepository, email: str, password: str) -> tuple[UserAccount, str]:
+    user = await users.get_by_email(email.lower())
+    # One message for every case (unknown email, Google-only account, wrong password): it does not tell which emails exist
+    if user is None or user.password_hash is None or not verify_password(password, user.password_hash):
+        raise Unauthorized("Wrong email or password")
+    return user, create_access_token(user.id)
+
+
+async def google_login(
+    users: UserRepository, households: HouseholdRepository, init_storage: StorageInitializer, google: GoogleIdentity
+) -> tuple[UserAccount, str]:
+    """Sign in with a verified Google identity. An existing account with the same (Google-verified) email is linked
+    to it and loses its unverified password; otherwise a new account without a password is created."""
+    user = await users.get_by_google_sub(google.sub)
+    if user is None:
+        user = await users.get_by_email(google.email)
+        if user is not None:
+            if user.google_sub is not None:
+                raise Conflict("This email is linked to another Google account")
+            # Registration never verified the email, Google just did: a password set by whoever registered first
+            # could belong to someone else (pre-account takeover), so it stops working
+            await users.update(user.id, {"google_sub": google.sub, "password_hash": None})
+        else:
+            user = await _new_account(users, households, init_storage, google.name, google.email, None, google.sub)
+        await users.commit()
+        user = await get_me(users, user.id)  # re-read: the link above changed the row
+    return user, create_access_token(user.id)
+
+
+async def get_me(users: UserRepository, user_id: uuid.UUID) -> UserAccount:
+    user = await users.get(user_id)
+    if user is None:
+        raise NotFound("User not found")
+    return user
+
+
+async def update_me(users: UserRepository, user_id: uuid.UUID, changes: dict[str, Any]) -> UserAccount:
+    """Name and privacy settings (UC14 consent). Only the fields sent change."""
+    if changes:
+        await users.update(user_id, changes)
+        await users.commit()
+    return await get_me(users, user_id)
+
+
+async def update_kitchen_profile(users: UserRepository, user_id: uuid.UUID, changes: dict[str, Any]) -> dict[str, Any]:
+    """Merge the given keys into the stored profile; keys not sent stay as they are."""
+    user = await get_me(users, user_id)
+    profile = {**user.kitchen_profile, **changes}
+    await users.update(user_id, {"kitchen_profile": profile})
+    await users.commit()
+    return profile
+
+
+# Households (UC10) ------------------------------------------------------------------------------------------------
+
+
+async def get_household(users: UserRepository, households: HouseholdRepository, user_id: uuid.UUID) -> Household:
+    me = await get_me(users, user_id)
+    household = await households.get(me.household_id)
+    if household is None:
+        raise NotFound("Household not found")
+    return household
+
+
+async def _owner(users: UserRepository, user_id: uuid.UUID) -> UserAccount:
+    me = await get_me(users, user_id)
+    if me.household_role != "owner":
+        raise Forbidden("Only the household owner can do this")
+    return me
+
+
+async def rename_household(users: UserRepository, households: HouseholdRepository, user_id: uuid.UUID, name: str) -> Household:
+    me = await _owner(users, user_id)
+    await households.rename(me.household_id, name)
+    await users.commit()
+    return await get_household(users, households, user_id)
+
+
+async def regenerate_invite_code(users: UserRepository, households: HouseholdRepository, user_id: uuid.UUID) -> Household:
+    """The old code stops working, e.g. after it was shared too widely."""
+    me = await _owner(users, user_id)
+    await households.regenerate_code(me.household_id)
+    await users.commit()
+    return await get_household(users, households, user_id)
+
+
+async def _detach(
+    households: HouseholdRepository, init_storage: StorageInitializer, member: UserAccount, household: Household
+) -> None:
+    """Move a member out into a new household of their own. Stock stays with the household it was in; when the owner
+    leaves, the longest-standing remaining member becomes the owner."""
+    others = [m for m in household.members if m.id != member.id]
+    if not others:
+        raise InvalidInput("You are the only member of this household")
+    new_id = await households.create(default_household_name(member.full_name))
+    await init_storage(new_id)
+    await households.set_member(member.id, new_id, "owner")
+    if member.household_role == "owner":
+        await households.set_member(others[0].id, household.id, "owner")
+
+
+async def join_household(
+    users: UserRepository, households: HouseholdRepository, move_stock: StockMover, user_id: uuid.UUID, code: str
+) -> Household:
+    """Join another household by its invite code. If the caller was alone in their household, their stock moves with
+    them (into the same zones) and the empty household is deleted; otherwise it stays for the members left behind."""
+    me = await get_me(users, user_id)
+    target = await households.find_by_code(normalize_code(code))
+    if target is None:
+        raise NotFound("No household has this invite code")
+    if target == me.household_id:
+        raise Conflict("You are already in this household")
+    old = await get_household(users, households, user_id)
+    others = [m for m in old.members if m.id != me.id]
+    await households.set_member(me.id, target, "member")
+    if others:
+        if me.household_role == "owner":
+            await households.set_member(others[0].id, old.id, "owner")
+    else:
+        await move_stock(old.id, target)
+        await households.delete(old.id)
+    await users.commit()
+    return await get_household(users, households, user_id)
+
+
+async def leave_household(
+    users: UserRepository, households: HouseholdRepository, init_storage: StorageInitializer, user_id: uuid.UUID
+) -> Household:
+    me = await get_me(users, user_id)
+    await _detach(households, init_storage, me, await get_household(users, households, user_id))
+    await users.commit()
+    return await get_household(users, households, user_id)
+
+
+async def remove_member(
+    users: UserRepository, households: HouseholdRepository, init_storage: StorageInitializer, user_id: uuid.UUID, member_id: uuid.UUID
+) -> Household:
+    """The owner removes someone (e.g. a leaked invite code); they get a household of their own."""
+    await _owner(users, user_id)
+    if member_id == user_id:
+        raise InvalidInput("Use leave to remove yourself")
+    household = await get_household(users, households, user_id)
+    member = await users.get(member_id)
+    if member is None or member.household_id != household.id:
+        raise NotFound("This person is not in your household")
+    await _detach(households, init_storage, member, household)
+    await users.commit()
+    return await get_household(users, households, user_id)

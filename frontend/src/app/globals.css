@@ -1,0 +1,224 @@
+@import "tailwindcss";
+
+/* Tokens from DESIGN.md v4.2 (Bento & 3D Studio, mesh palette, frosted glass) */
+@theme {
+  --color-canvas: #f3f3f1; /* flat warm-grey page, no colour blobs (2026-11-22) */
+  /* Translucent steps, so rows and badges read on the glass cards whatever shows through */
+  --color-pill: rgb(16 16 20 / 0.07); /* badges, hover step, input fill */
+  --color-tile: rgb(16 16 20 / 0.04); /* rows and tiles inside a card */
+  --color-ink: #1c1c1e;
+  --color-body: #6e6e73; /* labels, secondary text: 5.1:1 on white, 4.6:1 on canvas */
+  --color-muted: #8e8e93; /* placeholders, disabled */
+  --color-lime: #e4f35c; /* chips only (counts, "Best"); text on lime is ink */
+  /* Status, taken from the three meshes: dots, ticks, bars. The -ink step is for status text on white (>= 4.5:1) */
+  --color-fresh: #3fa047;
+  --color-semi: #f07a1a;
+  --color-rotten: #e0457a;
+  --color-fresh-ink: #237a33;
+  --color-semi-ink: #a8530a;
+  --color-rotten-ink: #b02d5f;
+  /* Days left within 3 days: the amber dot is #d98a2b, its text a darker step of the same hue (>= 4.5:1 on white) */
+  --color-soon: #d98a2b;
+  --color-soon-ink: #8f5514;
+  /* Secondary action (e.g. Suggest a recipe), beside the black primary. #6e8465 with white text is only 4.1:1, so the
+     button uses this darker step of the same sage (5.1:1) */
+  --color-sage: #5f7457;
+
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", sans-serif;
+  --font-dot: var(--font-doto), ui-monospace, monospace; /* dot-matrix numerals only */
+
+  --shadow-pin: 0 1px 2px rgb(16 16 20 / 0.08);
+  --shadow-lift: 0 1px 2px rgb(16 16 20 / 0.06), 0 4px 12px rgb(16 16 20 / 0.06); /* pressed segment, active tab */
+
+  /* One curve and one short duration for every Tailwind transition */
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 160ms;
+}
+
+/* DESIGN.md card: frosted glass over the colour blobs of the page. White 62% with a 24 px blur, a white rim and
+   an inner top highlight; ink text on it stays above 4.5:1 because the blobs are pale */
+/* No backdrop-filter (2026-11-21): the page behind is already soft colour blobs, so blurring it changed little, but
+   every sliding or fading card and every scroll on a phone re-blurred the backdrop each frame (the main jank).
+   A slightly more opaque white keeps the glass look */
+@utility card {
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.7);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    0 12px 32px -12px rgb(16 16 20 / 0.12);
+}
+
+/* Sheets and panels that float over the app (notifications, settings, the assistant, reports): without a backdrop
+   blur the cards behind would show through, so these are near-opaque */
+dialog .card {
+  background: rgb(250 250 251 / 0.97);
+}
+
+/* Frosted sheen for gradient surfaces: a white wash over the top of the element, under its content */
+@utility sheen {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0) 42%);
+    pointer-events: none;
+  }
+}
+
+/* DESIGN.md mesh cards. Each runs light at the top (ink text), saturated in the middle (white figure >= 3:1) and
+   deep at the bottom (white small text >= 4.5:1). Frosted rim (inset white blur) plus the card's drop shadow */
+@utility mesh-fresh {
+  background:
+    radial-gradient(70% 45% at 12% 0%, #f8d8b4 0%, transparent 70%),
+    radial-gradient(55% 45% at 92% 6%, #f3b88a 0%, transparent 70%),
+    radial-gradient(85% 55% at 50% 52%, #3f9c43 0%, transparent 75%),
+    linear-gradient(180deg, #f2caa2 0%, #b8cf6a 15%, #46a446 34%, #378f3a 66%, #2b7a33 100%);
+  border-color: rgb(255 255 255 / 0.45);
+  box-shadow:
+    inset 0 0 28px 4px rgb(255 255 255 / 0.28),
+    0 16px 40px -16px rgb(43 122 51 / 0.45);
+}
+@utility mesh-ripe {
+  background:
+    radial-gradient(60% 50% at 50% 58%, #ec6a10 0%, transparent 72%),
+    radial-gradient(40% 60% at 0% 40%, rgb(201 212 224 / 0.8), transparent 70%),
+    radial-gradient(40% 60% at 100% 40%, rgb(201 212 224 / 0.8), transparent 70%),
+    linear-gradient(180deg, #cfd8e2 0%, #f2a25e 15%, #e8650f 34%, #c9580d 66%, #b04c0c 100%);
+  border-color: rgb(255 255 255 / 0.45);
+  box-shadow:
+    inset 0 0 28px 4px rgb(255 255 255 / 0.28),
+    0 16px 40px -16px rgb(176 76 12 / 0.45);
+}
+@utility mesh-spoil {
+  background:
+    radial-gradient(55% 50% at 50% 55%, #e2457e 0%, transparent 72%),
+    linear-gradient(180deg, #f9cfdc 0%, #f08bb0 15%, #e04479 34%, #c2336a 66%, #a8285a 100%);
+  border-color: rgb(255 255 255 / 0.45);
+  box-shadow:
+    inset 0 0 28px 4px rgb(255 255 255 / 0.28),
+    0 16px 40px -16px rgb(168 40 90 / 0.45);
+}
+
+/* Quick-action tiles: the scan target (hot pink rings, pale corner for the ink label) and three pale tints with the
+   same build. Light enough that ink passes everywhere on them */
+@utility mesh-scan {
+  background: radial-gradient(circle at 72% 72%, #e2457e 0%, #f08bb0 30%, #f9cfdc 62%, #fce6ed 100%);
+  box-shadow: inset 0 0 20px 2px rgb(255 255 255 / 0.35);
+}
+@utility tint-peach {
+  background: radial-gradient(circle at 88% 92%, #f3b88a 0%, #f8d8b4 40%, #fcefe2 100%);
+  box-shadow: inset 0 0 20px 2px rgb(255 255 255 / 0.35);
+}
+@utility tint-sky {
+  background: radial-gradient(circle at 88% 92%, #b4c5d9 0%, #d9e2ec 40%, #f1f4f8 100%);
+  box-shadow: inset 0 0 20px 2px rgb(255 255 255 / 0.35);
+}
+@utility tint-mint {
+  background: radial-gradient(circle at 88% 92%, #a3d48e 0%, #d3ebc4 40%, #eff7e9 100%);
+  box-shadow: inset 0 0 20px 2px rgb(255 255 255 / 0.35);
+}
+
+/* DESIGN.md studio-card: a pale peach and green wash behind the transparent WebGL canvas, on the glass */
+@utility studio-glow {
+  background:
+    radial-gradient(60% 55% at 78% 92%, rgb(248 214 176 / 0.45), transparent 70%),
+    radial-gradient(55% 50% at 18% 12%, rgb(200 228 176 / 0.4), transparent 70%),
+    rgb(255 255 255 / 0.62);
+}
+
+/* DESIGN.md masked edges: every vertical scroll area fades 24 px at top and bottom instead of cutting rows;
+   py-4 inside so the first and last rows start clear of the fade; no scrollbar, the fade shows there is more */
+@utility masked-edges {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 24px, black calc(100% - 24px), transparent 100%);
+  padding-block: 1rem;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* Horizontal pill tracks that scroll on narrow screens: same, no scrollbar */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* DESIGN.md field: inputs and selects */
+@utility field {
+  min-height: 44px;
+  width: 100%;
+  border-radius: 12px;
+  background: var(--color-pill);
+  padding: 0 12px;
+  font-size: 14px;
+  color: var(--color-ink);
+}
+
+/* Branded select where the browser supports it; elsewhere the native picker stays, which is fine */
+@supports (appearance: base-select) {
+  select.field,
+  select.field::picker(select) {
+    appearance: base-select;
+  }
+  select.field {
+    display: flex;
+    align-items: center;
+  }
+  select.field::picker(select) {
+    margin-top: 6px;
+    border: 1px solid rgb(17 17 17 / 0.06);
+    border-radius: 16px;
+    background: #fff;
+    padding: 4px;
+    box-shadow: 0 8px 24px rgb(17 17 17 / 0.08);
+  }
+  select.field::picker-icon {
+    margin-left: auto;
+    color: var(--color-muted);
+    font-size: 10px;
+  }
+  select.field option {
+    border-radius: 12px;
+    padding: 8px 12px;
+  }
+  select.field option:hover,
+  select.field option:checked {
+    background: var(--color-pill);
+  }
+}
+
+html {
+  background: var(--color-canvas);
+}
+
+body {
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Reduced motion: GSAP tweens jump to their end state through motionDuration(); CSS transitions here are
+   160 ms colour and press feedback, so they stay rather than being zeroed globally (modern-web-guidance: motion) */
+
+/* Row "Use" menu (InventoryList): a popover tethered to its button, below it and right-aligned, flipping at the
+   viewport edges. Without CSS anchor positioning it keeps the UA's centred placement, still usable for two buttons
+   (modern-web-guidance: viewport-aware-dropdowns) */
+@supports (position-area: block-end) {
+  .use-menu {
+    inset: auto;
+    margin: 4px 0 0; /* the UA's margin: auto is what centres a popover; keep it where anchoring is missing */
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}

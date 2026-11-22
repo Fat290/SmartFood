@@ -1,0 +1,21 @@
+# Local development only. Production uses docker-compose.prod.yml (deploy-5.0): no published DB port, secrets from .env
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sfg_user
+      POSTGRES_PASSWORD: sfg_pass
+      POSTGRES_DB: sfg_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - sfg_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sfg_user -d sfg_db"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  sfg_pgdata:

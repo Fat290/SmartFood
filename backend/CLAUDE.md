@@ -1,0 +1,15 @@
+# Backend DDD & AI Serving Rules (`/backend`)
+
+## 1. Domain-Driven Design (DDD) Structure
+Package root is `backend/app/` (decided 2026-11-19). Each context lives in `app/modules/<context>/` with `domain/`, `application/`, `infrastructure/` (SQLAlchemy models in `infrastructure/models.py`) and `interfaces/`; shared setup in `app/core/` (`config.py`, `db.py`, `models.py` registers every model for Alembic). Migrations: `uv run alembic revision --autogenerate -m "..."` (a post-write hook runs `ruff --fix`), then `uv run alembic upgrade head`; seed a dev DB with `uv run python -m scripts.seed_data`. Organize code into `domain/`, `application/`, `infrastructure/`, and `interfaces/` across 5 Bounded Contexts:
+- **`Identity`**: OAuth2/JWT, Google login, Household multi-member sharing (UC10), and privacy/consent settings (UC14).
+- **`Recognition`**: Async inference jobs via Redis queue running ONNX Runtime (YOLO11 -> ROI Crop -> Freshness Classifier), job status via SSE/WebSocket/Polling (UC1), and Human-in-the-loop correction logging (UC11).
+- **`Inventory`**: Track items across zones (`Fridge`, `Freezer`, `Room Temp`), sort by urgency (`Rotten`, `Semi-Fresh`, expiring soon - UC3), longitudinal state tracking (UC8), and outcome logging (`consumed` vs `discarded` - UC5, UC9).
+- **`Advisory`**: Structured lookup on USDA FoodKeeper JSON for Phase 1 rule-based Remaining Shelf-Life + multilingual embedding (`pgvector`) RAG for storage Q&A (UC6) and use-first recipe suggestions (UC7).
+- **`Notification`**: Scheduled reminders (APScheduler/Beat) via Web Push (VAPID) and Email before spoilage (UC4).
+
+## 2. Engineering, Privacy & Cloud-Ready Rules
+- **Tech Standards**: Python 3.12 (`uv`), FastAPI (`Annotated[T, Depends()]`), Pydantic v2 (`model_validator`, `ConfigDict(from_attributes=True)`), SQLAlchemy 2.0 (`AsyncSession`), Alembic migrations.
+- **Zero Hardcoded Configs**: Load all URLs, secrets, and `CORS_ORIGINS` via `pydantic-settings` (`app/core/config.py`). Expose `GET /api/v1/health` for deployment probes.
+- **Stateless & Privacy-First**: Strip EXIF metadata immediately upon image upload. Upload images to S3-compatible storage (Cloudflare R2 / MinIO) and store only URLs + metadata in PostgreSQL. Save user-corrected crops for retraining ONLY if user consent is granted.
+- **Assistant Guardrail** (replaces the citation-only RAG, 2026-11-21): the kitchen assistant (`/assistant/*`, Gemini tool calling + SSE) states storage times only from cited USDA FoodKeeper records or the user's kitchen, and nutrient amounts only from cited USDA FoodData Central rows (`nutrition_foods`, loaded by `uv run python -m scripts.ingest_fooddata`); `domain/assistant.py` removes sentences with uncited figures before a reply is stored. Every reply carries the safety disclaimer (frontend). Tools never write data: profile and shopping changes are proposals confirmed by the user.

@@ -1,0 +1,71 @@
+import uuid
+from datetime import date, datetime
+
+from pydantic import BaseModel, Field
+
+from app.modules.inventory.domain.entities import Unit
+from app.modules.inventory.interfaces.schemas import MAX_NAME, MAX_QUANTITY, EntryRead
+from app.modules.recognition.domain.entities import Freshness, ScanStatus, StateSource
+
+
+class BoxRead(BaseModel):
+    x: float = Field(..., description="Left edge, 0-1 of the photo width")
+    y: float = Field(..., description="Top edge, 0-1 of the photo height")
+    width: float = Field(..., description="0-1 of the photo width")
+    height: float = Field(..., description="0-1 of the photo height")
+
+
+class ScanItemRead(BaseModel):
+    detection_id: uuid.UUID = Field(..., description="Detection id")
+    assessment_id: uuid.UUID = Field(..., description="Assessment id; send it back on confirm")
+    box: BoxRead = Field(..., description="Where the item is in the photo")
+    detection_confidence: float = Field(..., description="0-1: confidence of the box")
+    name: str = Field(..., description="Predicted food name")
+    category: str | None = Field(..., description="Predicted food category, e.g. Fruit, Dry Goods")
+    food_confidence: float | None = Field(..., description="0-1: confidence of the name")
+    freshness: Freshness | None = Field(..., description="Predicted state; null when not judged (packaged, dry goods)")
+    freshness_confidence: float | None = Field(..., description="0-1: confidence of the state")
+    state_source: StateSource = Field(..., description="classifier (7 trained foods), vision_llm, or user")
+    needs_confirmation: bool = Field(..., description="Rule 1 human-in-the-loop: the user must confirm before storing")
+    is_confirmed: bool = Field(..., description="Already confirmed and stored")
+    advice: str | None = Field(..., description="Hard-coded advice for the state (never generated)")
+    food_item_id: uuid.UUID | None = Field(..., description="Catalogue food matching the name, if any")
+    freshness_supported: bool = Field(..., description="The catalogue food is one of the 7 classifier foods")
+
+
+class ScanRead(BaseModel):
+    id: uuid.UUID = Field(..., description="Scan id; poll GET /vision/scans/{id} until status is done or failed")
+    image_url: str = Field(..., description="EXIF-free photo")
+    status: ScanStatus = Field(..., description="pending, processing, done or failed")
+    error_message: str | None = Field(..., description="Why it failed")
+    model: str | None = Field(..., description="Model version that produced the result")
+    created_at: datetime = Field(..., description="Upload time")
+    items: list[ScanItemRead] = Field(..., description="Detections, left to right; empty until done")
+
+
+class ScanSummaryRead(BaseModel):
+    id: uuid.UUID = Field(..., description="Scan id")
+    image_url: str = Field(..., description="EXIF-free photo")
+    status: ScanStatus = Field(..., description="pending, processing, done or failed")
+    item_count: int = Field(..., description="Detections found")
+    created_at: datetime = Field(..., description="Upload time")
+
+
+class ConfirmItem(BaseModel):
+    assessment_id: uuid.UUID | None = Field(None, description="From the scan; null for an item added by hand")
+    name: str = Field(..., min_length=1, max_length=MAX_NAME, description="Name as reviewed by the user")
+    food_item_id: uuid.UUID | None = Field(None, description="Catalogue food, if any")
+    storage_section_id: uuid.UUID = Field(..., description="Where to keep it")
+    quantity: float = Field(1, gt=0, le=MAX_QUANTITY, description="Amount")
+    unit: Unit | None = Field(None, description="Defaults to the catalogue unit")
+    expiry_date: date | None = Field(None, description="Best-before; defaults from the catalogue")
+    freshness: Freshness | None = Field(None, description="State as reviewed; Rotten is refused (discard, do not store)")
+    category: str | None = Field(None, max_length=40, description="Category, kept for foods outside the catalogue")
+
+
+class ConfirmRequest(BaseModel):
+    items: list[ConfirmItem] = Field(..., min_length=1, max_length=50, description="Items the user approved")
+
+
+class ConfirmResponse(BaseModel):
+    entries: list[EntryRead] = Field(..., description="Inventory entries created, linked to their assessments")
