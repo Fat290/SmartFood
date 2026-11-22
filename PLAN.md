@@ -77,8 +77,8 @@ Song song cả tuần 1–2 (việc tay, không cần GPU):
   - Xong khi: test guardrail không phụ thuộc output LLM.
 - [ ] **frontend-4.4 (P1)** 3D tủ lạnh R3F + GSAP (fallback: grid 2D theo zone).
 - [ ] **deploy-5.0 (P0)** Chuẩn bị CI/CD trên VPS (làm được trước khi có VPS; khảo sát ngày 2026-11-19: chỉ frontend deploy được, `pnpm build` pass, mọi file `.py` trong `backend/app/` đang rỗng).
-  - [ ] `.gitignore` gốc loại `data/` (FoodClass2 85k ảnh), `ml/kaggle_outputs*` (~440 MB), `node_modules/`, `.venv/`, `.env`; `git init` + commit đầu.
-  - [ ] Hỏi người dùng giữ hay xoá file lạ ở gốc: `main.py` (script thử YOLOWorld + tkinter), `package.json`, `pnpm-lock.yaml`, `node_modules/`.
+  - [x] `.gitignore` gốc loại `data/` (FoodClass2 85k ảnh), `ml/kaggle_outputs*` (~440 MB), `node_modules/`, `.venv/`, `.env`; `git init` + commit đầu. (2026-11-22: monorepo ở gốc, nhánh `main`, commit `0739537`, 321 file; bỏ `.git` rỗng của backend/frontend; skill bên thứ ba cài lại từ `skills-lock.json`; chưa có remote.)
+  - [x] File lạ ở gốc: `main.py` chuyển thành `ml/scripts/try_yoloworld.py`; xoá `package.json`, `pnpm-lock.yaml`, `node_modules/`, `check_buttons.py` (người dùng chọn, 2026-11-22).
   - [ ] Frontend: `output: "standalone"` trong `frontend/next.config.ts` + `frontend/Dockerfile`.
   - [ ] `docker-compose.prod.yml`: frontend + Postgres `pgvector/pgvector:pg16` (KHÔNG mở cổng 5432 ra ngoài, mật khẩu từ `.env`) + Caddy (HTTPS tự động); `.env.example`. `docker-compose.yml` hiện tại chỉ cho dev (mở 5432, mật khẩu cứng `postgrespassword`).
   - [ ] `backend/Dockerfile`: ghim phiên bản `uv` (đang `uv:latest`); thêm backend vào compose khi backend-3.1 có `/api/v1/health`.
