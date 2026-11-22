@@ -32,7 +32,7 @@ Thumbs.db
 *.blend1
 
 # Third-party Claude Code skills: reinstalled from skills-lock.json (design-taste-frontend alone is 38 MB of assets).
-# The project's own skills and agents (.claude/skills/vercel-react-best-practices, .claude/agents) are committed
+# The project's own skill (.claude/skills/vercel-react-best-practices) is committed
 /.claude/skills/caveman/
 /.claude/skills/caveman-commit/
 /.claude/skills/design-taste-frontend/
@@ -41,3 +41,5 @@ Thumbs.db
 # Working notes for Claude Code sessions (progress and research log): local only (user decision 2026-11-22)
 /PLAN.md
 /MEMORY.md
+# Claude Code review agent: local only (user decision 2026-11-22)
+/.claude/agents/sfg-review.md
