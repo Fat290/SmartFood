@@ -9,7 +9,7 @@ import { foodIcon, useShelfLife } from "@/components/ui/FridgeInventory";
 import { CardHead, StatusPill } from "@/components/ui/OverviewBento";
 import { compartmentOf } from "@/components/fridge/compartments";
 import { priorityOf } from "@/components/fridge/ExpiringPriority";
-import { byUrgency, type FoodItem } from "@/store/useFoodStore";
+import { byUrgency, useFoodStore, type FoodItem } from "@/store/useFoodStore";
 import { COMPARTMENTS, COMPARTMENT_IDS, useSceneStore, type Compartment } from "@/store/useSceneStore";
 
 const FILTERS = ["all", "expiring", "scanned", "packaged"] as const;
@@ -17,9 +17,16 @@ type Filter = (typeof FILTERS)[number];
 const SEGMENT =
   "h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-white/60 aria-pressed:bg-white aria-pressed:shadow-lift";
 
+const ACTION =
+  "h-11 shrink-0 cursor-pointer rounded-full border px-3.5 text-[13px] font-medium transition-[transform,background-color] active:scale-[0.97] hover:bg-pill disabled:opacity-50";
+
 function Row({ item, selected, onSelect }: { item: FoodItem; selected: boolean; onSelect: () => void }) {
+  const t = useTranslations("fridge");
   const shelfLife = useShelfLife();
   const life = shelfLife(item);
+  const consumeFood = useFoodStore((s) => s.consumeFood);
+  const discardFood = useFoodStore((s) => s.discardFood);
+  const busy = useFoodStore((s) => s.busy);
   return (
     <li className={`food-row flex flex-wrap items-center gap-2 rounded-2xl p-2 ${selected ? "bg-white shadow-pin" : "bg-tile"}`}>
       {/* The row opens the food in the Preservation Inspector */}
@@ -44,6 +51,17 @@ function Row({ item, selected, onSelect }: { item: FoodItem; selected: boolean; 
           <span className="ml-0.5 text-[12px] text-body">{item.unit}</span>
         </span>
       </button>
+      {/* Spoiled food is only thrown away, as in the calendar (food-safety rule: never offer "use" for it) */}
+      <span className="flex gap-1.5">
+        {item.freshness !== "Rotten" ? (
+          <button type="button" disabled={busy} onClick={() => consumeFood(item.id)} className={`${ACTION} border-ink/8 bg-white`}>
+            {t("useAll")}
+          </button>
+        ) : null}
+        <button type="button" disabled={busy} onClick={() => discardFood(item.id)} className={`${ACTION} border-rotten/40 bg-white text-rotten-ink`}>
+          {t("discard")}
+        </button>
+      </span>
     </li>
   );
 }
