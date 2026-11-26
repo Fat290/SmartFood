@@ -1,11 +1,11 @@
-"""Ports of the recognition context. The pipeline is meant to run in three tiers (CLAUDE.md rule 1):
+"""Ports of the recognition context. The pipeline runs in tiers (root CLAUDE.md §1b, rule 1):
 
-1. ObjectDetector (YOLO11, ONNX) finds food boxes,
-2. FreshnessClassifier (ONNX) decides the state for the 7 foods it is trained on,
-3. the vision-LLM names each crop and decides the state for everything else.
+1. ObjectDetector (YOLO11s, ONNX) finds food boxes and names the food type, which picks the Tier 2 branch,
+2. FreshnessClassifier (ONNX, one per branch) decides the state of the routed foods,
+3. Gemini cross-checks the names and states, gives the state of every other food and adds the foods ONNX missed.
 
-Until the ONNX models are exported (ML-2.2, ML-2.3) one VisionInference implementation does all three with Gemini;
-a tiered implementation can replace it behind the same port without touching the use cases.
+infrastructure/ai/tiered.py does all three behind VisionInference; with no ONNX models on the machine a single
+Gemini call (infrastructure/ai/gemini.py) does them instead, so the use cases never see the difference.
 """
 
 from typing import Protocol
@@ -23,15 +23,16 @@ class VisionInference(Protocol):
 
 
 class ObjectDetector(Protocol):
-    """Tier 1 (not implemented yet): boxes of food in a photo, no names."""
+    """Tier 1: (box, detector class name, confidence) of each food in a photo. CPU-bound: call it in a thread."""
 
-    async def detect(self, image: bytes) -> list[tuple[Box, float]]: ...
+    def detect(self, image: bytes) -> list[tuple[Box, str, float]]: ...
 
 
 class FreshnessClassifier(Protocol):
-    """Tier 2 (not implemented yet): state and confidence of one crop of a supported food."""
+    """Tier 2: state and confidence of one crop, and whether the confidence is under the branch's HITL threshold.
+    CPU-bound: call it in a thread."""
 
-    async def classify(self, crop: bytes) -> tuple[Freshness, float]: ...
+    def classify(self, crop: bytes) -> tuple[Freshness, float, bool]: ...
 
 
 class ImageStorage(Protocol):

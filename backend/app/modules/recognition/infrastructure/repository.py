@@ -8,6 +8,7 @@ from app.modules.recognition.domain.entities import (
     Box,
     DetectedFood,
     Freshness,
+    Opinion,
     Scan,
     ScanItem,
     ScanStatus,
@@ -20,6 +21,10 @@ from app.modules.recognition.infrastructure.models import (
     AssessmentCorrection,
     FreshnessAssessment,
 )
+
+
+def _opinion(name: str | None, freshness: str | None) -> Opinion | None:
+    return Opinion(name, freshness) if name else None  # type: ignore[arg-type]  # CHECK keeps it to Freshness
 
 
 class SqlScanRepository:
@@ -71,6 +76,11 @@ class SqlScanRepository:
                     model_version_id=model_version_id,
                     state_source=item.state_source,
                     needs_confirmation=rules.needs_confirmation(item),
+                    detector_food_name=item.detector.name if item.detector else None,
+                    detector_freshness_label=item.detector.freshness if item.detector else None,
+                    llm_food_name=item.llm.name if item.llm else None,
+                    llm_freshness_label=item.llm.freshness if item.llm else None,
+                    models_disagree=item.disagree,
                 )
             )
         await self.session.execute(update(AIScan).where(AIScan.id == scan_id).values(model_version_id=model_version_id))
@@ -109,6 +119,9 @@ class SqlScanRepository:
                 state_source=a.state_source,  # type: ignore[arg-type]  # CHECK keeps it to StateSource
                 needs_confirmation=a.needs_confirmation,
                 is_confirmed=a.is_confirmed,
+                detector=_opinion(a.detector_food_name, a.detector_freshness_label),
+                llm=_opinion(a.llm_food_name, a.llm_freshness_label),
+                disagree=a.models_disagree,
             )
             for d, a in rows
         ]

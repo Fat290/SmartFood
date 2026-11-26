@@ -24,6 +24,7 @@ TABLES = {
     "ai_detections",
     "freshness_assessments",
     "assessment_corrections",
+    "meal_logs",
     "shelf_life_predictions",
     "recipes",
     "recipe_ingredients",

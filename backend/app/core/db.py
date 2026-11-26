@@ -42,7 +42,8 @@ engine = create_async_engine(
     settings.database_url,
     pool_pre_ping=True,
     # CAST(timestamptz AS date) in the reports uses the session zone: the users' day, whatever the database server's is
-    connect_args={"server_settings": {"timezone": settings.timezone}},
+    # timeout: a database that accepts the socket but never answers (a stuck Docker proxy) fails in 5 s, not asyncpg's 60
+    connect_args={"server_settings": {"timezone": settings.timezone}, "timeout": 5},
     # At most 30 connections (10 kept + 20 burst); a request waits 15 s for one, then fails instead of piling up
     **({"poolclass": NullPool} if settings.env == "test" else {"pool_size": 10, "max_overflow": 20, "pool_timeout": 15}),
 )

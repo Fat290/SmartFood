@@ -66,6 +66,8 @@ class FreshnessAssessment(UUIDPk, Base):
     __table_args__ = (
         CheckConstraint(one_of("freshness_label", FRESHNESS_LABELS), name="freshness_label"),
         CheckConstraint(one_of("state_source", STATE_SOURCES), name="state_source"),
+        CheckConstraint(one_of("detector_freshness_label", FRESHNESS_LABELS), name="detector_freshness_label"),
+        CheckConstraint(one_of("llm_freshness_label", FRESHNESS_LABELS), name="llm_freshness_label"),
     )
 
     detection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ai_detections.id", ondelete="CASCADE"), index=True)
@@ -79,6 +81,12 @@ class FreshnessAssessment(UUIDPk, Base):
     # Human-in-the-loop (rule 1): low confidence or an unsupported food must be confirmed before it is stored
     needs_confirmation: Mapped[bool] = mapped_column(server_default=false())
     is_confirmed: Mapped[bool] = mapped_column(server_default=false())
+    # Both opinions of the tiered pipeline (ONNX first, then the Gemini cross-check); NULL when that model gave none
+    detector_food_name: Mapped[str | None] = mapped_column(String(120))
+    detector_freshness_label: Mapped[str | None] = mapped_column(String(20))
+    llm_food_name: Mapped[str | None] = mapped_column(String(120))
+    llm_freshness_label: Mapped[str | None] = mapped_column(String(20))
+    models_disagree: Mapped[bool] = mapped_column(server_default=false())
     created_at: Mapped[datetime] = created_at()
 
 

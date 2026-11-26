@@ -2,7 +2,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Depends, Query
+from fastapi import Cookie, Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,16 +27,21 @@ PageLimit = Annotated[int, Query(ge=1, le=100, description="How many, at most 10
 PageOffset = Annotated[int, Query(ge=0, description="How many to skip, for the next page")]
 
 _bearer = HTTPBearer(auto_error=False)
+# The browser's session: the same JWT in an httpOnly cookie set at sign-in, so page scripts never see it (an XSS
+# cannot read and send it elsewhere). SameSite=Lax keeps it off cross-site POST/PATCH/DELETE (CSRF)
+SESSION_COOKIE = "sfg_session"
 
 
 async def get_current_user_id(
     session: SessionDep,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    cookie: Annotated[str | None, Cookie(alias=SESSION_COOKIE, include_in_schema=False)] = None,
 ) -> uuid.UUID:
-    """The caller's user id from the Bearer JWT. Without a token, and only when AUTH_DEV_FALLBACK is on (never in
-    production, see Settings), the seeded demo user."""
-    if credentials:
-        user_id = read_access_token(credentials.credentials)
+    """The caller's user id from the Bearer JWT (API clients, tests) or the session cookie (the web app). Without
+    either, and only when AUTH_DEV_FALLBACK is on (never in production, see Settings), the seeded demo user."""
+    token = credentials.credentials if credentials else cookie
+    if token:
+        user_id = read_access_token(token)
         if await session.get(User, user_id) is None:
             raise Unauthorized("User no longer exists")
         return user_id

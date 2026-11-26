@@ -3,7 +3,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
-from app.modules.inventory.domain.entities import Unit
+from app.modules.advisory.interfaces.schemas import ZoneAdviceRead
+from app.modules.inventory.domain.entities import Unit, Zone
 from app.modules.inventory.interfaces.schemas import MAX_NAME, MAX_QUANTITY, EntryRead
 from app.modules.recognition.domain.entities import Freshness, ScanStatus, StateSource
 
@@ -13,6 +14,11 @@ class BoxRead(BaseModel):
     y: float = Field(..., description="Top edge, 0-1 of the photo height")
     width: float = Field(..., description="0-1 of the photo width")
     height: float = Field(..., description="0-1 of the photo height")
+
+
+class OpinionRead(BaseModel):
+    name: str = Field(..., description="Food name this model gave")
+    freshness: Freshness | None = Field(..., description="State this model gave; null when it gave none")
 
 
 class ScanItemRead(BaseModel):
@@ -28,9 +34,17 @@ class ScanItemRead(BaseModel):
     state_source: StateSource = Field(..., description="classifier (7 trained foods), vision_llm, or user")
     needs_confirmation: bool = Field(..., description="Rule 1 human-in-the-loop: the user must confirm before storing")
     is_confirmed: bool = Field(..., description="Already confirmed and stored")
+    detector: OpinionRead | None = Field(..., description="What the ONNX models said (detector name, classifier state)")
+    llm: OpinionRead | None = Field(..., description="What the Gemini cross-check said")
+    disagree: bool = Field(..., description="ONNX and Gemini gave a different food or state: ask the user to review it")
     advice: str | None = Field(..., description="Hard-coded advice for the state (never generated)")
     food_item_id: uuid.UUID | None = Field(..., description="Catalogue food matching the name, if any")
     freshness_supported: bool = Field(..., description="The catalogue food is one of the 7 classifier foods")
+    default_unit: Unit | None = Field(..., description="Unit of the matching catalogue food; null when there is none")
+    suggested_zone: Zone = Field(..., description="Where to keep it: the zone with the latest FoodKeeper date (not the freezer unless it is the only one)")
+    storage: list[ZoneAdviceRead] = Field(
+        ..., description="USDA FoodKeeper per zone if bought today (date as if fresh; show none for Semi-Fresh or Rotten)"
+    )
 
 
 class ScanRead(BaseModel):
@@ -53,6 +67,9 @@ class ScanSummaryRead(BaseModel):
 
 class ConfirmItem(BaseModel):
     assessment_id: uuid.UUID | None = Field(None, description="From the scan; null for an item added by hand")
+    merged_assessment_ids: list[uuid.UUID] = Field(
+        default_factory=list, max_length=50, description="Other detections of the same food shown as this one row; confirmed with it"
+    )
     name: str = Field(..., min_length=1, max_length=MAX_NAME, description="Name as reviewed by the user")
     food_item_id: uuid.UUID | None = Field(None, description="Catalogue food, if any")
     storage_section_id: uuid.UUID = Field(..., description="Where to keep it")

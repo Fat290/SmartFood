@@ -129,6 +129,12 @@ async def waste_report(month: Month, session: SessionDep, household_id: CurrentH
     return WasteReportRead(month=month, **asdict(report))
 
 
+def _cell(value: str) -> str:
+    """CSV injection (OWASP): Excel and Sheets run a cell that starts with = + - @ (or a tab / CR before one) as a
+    formula. Food names and reasons are typed by users, so such a cell gets a leading apostrophe and stays text."""
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
 @reports_router.get("/report.csv", response_class=Response, responses={200: {"content": {"text/csv": {}}}})
 async def waste_report_csv(month: Month, session: SessionDep, household_id: CurrentHouseholdId) -> Response:
     """Every usage and waste record of the month as CSV (UTF-8 with BOM, so Excel shows Vietnamese names)."""
@@ -137,7 +143,7 @@ async def waste_report_csv(month: Month, session: SessionDep, household_id: Curr
     w = csv.writer(out)
     w.writerow(["date", "outcome", "food", "category", "quantity", "unit", "reason"])
     for r in rows:
-        w.writerow([r.at.date().isoformat(), "used" if r.kind == "consumed" else "thrown away", r.name, r.category or "", r.quantity.normalize(), r.unit, r.reason or ""])
+        w.writerow([r.at.date().isoformat(), "used" if r.kind == "consumed" else "thrown away", _cell(r.name), _cell(r.category or ""), r.quantity.normalize(), r.unit, _cell(r.reason or "")])
     return Response(
         "﻿" + out.getvalue(),
         media_type="text/csv; charset=utf-8",

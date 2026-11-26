@@ -19,8 +19,14 @@ from app.core.deps import (
 from app.core.exceptions import PayloadTooLarge
 from app.core.rate_limit import Limit
 from app.modules.advisory.application.use_cases import calculate_predictions
+from app.modules.advisory.domain.shelf_life import (
+    match_record,
+    suggest_zone,
+    zone_advice,
+)
 from app.modules.advisory.infrastructure import foodkeeper
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
+from app.modules.advisory.interfaces.schemas import ZoneAdviceRead
 from app.modules.identity.infrastructure.models import User
 from app.modules.inventory.domain.entities import CatalogItem
 from app.modules.inventory.domain.rules import ADVICE
@@ -61,9 +67,17 @@ def _match(name: str, catalog: list[CatalogItem]) -> CatalogItem | None:
 
 async def _read(session: SessionDep, scan: Scan) -> ScanRead:
     catalog = await SqlCatalogRepository(session).items(None, None)
+    records = list(foodkeeper.records()) if scan.items else []
+    today = date.today()
     items = []
     for i in scan.items:
         known = _match(i.name, catalog)
+        # Bought today; the date is as if fresh, the review screen hides it for Semi-Fresh and Rotten (rule 1)
+        zones = zone_advice(
+            freshness=None, zone="Fridge", purchase_date=today, today=today,
+            record=match_record(i.name, records) if records else None,
+            catalog_days=known.default_shelf_life_days if known else None,
+        )  # fmt: skip
         items.append(
             ScanItemRead(
                 **{k: v for k, v in asdict(i).items() if k != "box"},
@@ -71,6 +85,9 @@ async def _read(session: SessionDep, scan: Scan) -> ScanRead:
                 advice=ADVICE[i.freshness] if i.freshness else None,
                 food_item_id=known.id if known else None,
                 freshness_supported=known.freshness_supported if known else False,
+                default_unit=known.default_unit if known else None,
+                suggested_zone=suggest_zone(zones),
+                storage=[ZoneAdviceRead.model_validate(asdict(z)) for z in zones],
             )
         )
     return ScanRead(**{k: v for k, v in asdict(scan).items() if k != "items"}, items=items)

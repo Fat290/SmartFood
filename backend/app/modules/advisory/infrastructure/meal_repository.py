@@ -1,0 +1,43 @@
+import uuid
+from datetime import date
+from typing import Any
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.advisory.infrastructure.models import MealLog, NutritionFood
+
+
+class SqlMealRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def foods(self, fdc_ids: list[int]) -> dict[int, NutritionFood]:
+        rows = await self.session.scalars(select(NutritionFood).where(NutritionFood.fdc_id.in_(fdc_ids)))
+        return {r.fdc_id: r for r in rows}
+
+    async def closest(self, description: str, k: int, min_similarity: float) -> list[NutritionFood]:
+        """Rows most like a USDA-style description (pg_trgm similarity), at least `min_similarity` alike."""
+        sim = func.similarity(func.lower(NutritionFood.description), description.lower())
+        rows = await self.session.scalars(select(NutritionFood).where(sim >= min_similarity).order_by(sim.desc()).limit(k))
+        return list(rows)
+
+    async def add(self, user_id: uuid.UUID, eaten_on: date, dish_name: str, ingredients: list[dict[str, Any]], totals: dict[str, Any]) -> MealLog:
+        row = MealLog(user_id=user_id, eaten_on=eaten_on, dish_name=dish_name, ingredients=ingredients, totals=totals)
+        self.session.add(row)
+        await self.session.flush()
+        await self.session.refresh(row)
+        return row
+
+    async def day(self, user_id: uuid.UUID, day: date) -> list[MealLog]:
+        rows = await self.session.scalars(
+            select(MealLog).where(MealLog.user_id == user_id, MealLog.eaten_on == day).order_by(MealLog.created_at)
+        )
+        return list(rows)
+
+    async def delete(self, user_id: uuid.UUID, meal_id: uuid.UUID) -> bool:
+        result = await self.session.execute(delete(MealLog).where(MealLog.id == meal_id, MealLog.user_id == user_id))
+        return bool(result.rowcount)  # type: ignore[attr-defined]
+
+    async def commit(self) -> None:
+        await self.session.commit()

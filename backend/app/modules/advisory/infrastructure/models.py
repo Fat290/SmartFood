@@ -129,3 +129,20 @@ class ChatMessage(UUIDPk, Base):
     actions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     notices: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     created_at: Mapped[datetime] = created_at()
+
+
+class MealLog(UUIDPk, Base):
+    """One meal the user logged (meal-3.7): dish, the ingredients they confirmed and the figures computed from USDA
+    FoodData Central at save time. The photo is never stored: only what the user confirmed."""
+
+    __tablename__ = "meal_logs"
+    __table_args__ = (Index("ix_meal_logs_user_day", "user_id", "eaten_on"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    eaten_on: Mapped[date]
+    dish_name: Mapped[str] = mapped_column(String(120))
+    # [{"label": "Bánh phở", "grams": 200, "fdc_id": 168931, "description": "Rice noodles, cooked", "nutrients": {...}}]
+    ingredients: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    totals: Mapped[dict[str, Any]] = mapped_column(JSONB)  # {"energy_kcal": [512.3, "kcal"], ...}
+    created_at: Mapped[datetime] = created_at()
+

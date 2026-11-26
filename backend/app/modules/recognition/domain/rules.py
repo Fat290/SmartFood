@@ -5,9 +5,9 @@ LOW_CONFIDENCE = 0.7
 
 
 def needs_confirmation(item: DetectedFood) -> bool:
-    """Rule 1: a low-confidence result, or one the classifier did not make, waits for the user.
-    shortcut: with Gemini as the only tier every item is from the LLM, so every item is confirmed by hand."""
-    if item.state_source != "classifier":
+    """Rule 1: a low-confidence result, one the classifier did not make, or one the inference service flagged
+    (ONNX and Gemini disagree, meat / fish, no state at all) waits for the user."""
+    if item.needs_review or item.state_source != "classifier":
         return True
     confidence = min(item.detection_confidence, item.freshness_confidence or 0)
     return confidence < LOW_CONFIDENCE

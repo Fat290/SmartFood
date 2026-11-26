@@ -1,10 +1,14 @@
-import base64
+import json
+
+from pydantic import BaseModel
 
 from app.core import gemini
 from app.modules.recognition.domain.entities import Box, DetectedFood
 from app.modules.recognition.infrastructure.ai.prompts import (
+    CHECK_PROMPT,
     NOT_ASSESSABLE,
     PROMPT,
+    CrossCheck,
     GeminiItem,
     GeminiScan,
 )
@@ -56,15 +60,15 @@ class GeminiVisionInference:
         self._client = gemini.client()  # key, timeout and no-retry from app.core.gemini
 
     async def analyse(self, image: bytes, mime_type: str) -> list[DetectedFood]:
-        interaction = await self._client.aio.interactions.create(
-            model=self.model,
-            input=[
-                {"type": "text", "text": PROMPT},
-                {"type": "image", "data": base64.b64encode(image).decode("ascii"), "mime_type": mime_type},
-            ],
-            response_format={"type": "text", "mime_type": "application/json", "schema": GeminiScan.model_json_schema()},
-        )
-        text = getattr(interaction, "output_text", None)  # a stream has none; we never ask for one
-        if not isinstance(text, str) or not text:
-            raise ValueError("Gemini returned no JSON")  # run_scan turns this into a failed scan
-        return to_detections(GeminiScan.model_validate_json(text))
+        return to_detections(await self._ask(PROMPT, image, mime_type, GeminiScan))
+
+    async def cross_check(self, image: bytes, mime_type: str, boxes: list[tuple[str, Box]]) -> CrossCheck:
+        """Second opinion on the ONNX boxes (id = index in `boxes`), plus the foods they missed."""
+        listed = [
+            {"id": i, "label": label, "box_2d": [round(v * 1000) for v in (b.y, b.x, b.y + b.height, b.x + b.width)]}
+            for i, (label, b) in enumerate(boxes)
+        ]
+        return await self._ask(CHECK_PROMPT + json.dumps(listed), image, mime_type, CrossCheck)
+
+    async def _ask[T: BaseModel](self, prompt: str, image: bytes, mime_type: str, schema: type[T]) -> T:
+        return await gemini.ask_json(self._client, self.model, prompt, image, mime_type, schema)  # run_scan maps errors

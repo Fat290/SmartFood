@@ -71,7 +71,8 @@ async def test_register_stock_consume_discard_summary(client: httpx.AsyncClient)
         assert r.json()["equipment"] == ["pan", "hob"] and r.json()["household_size"] == 2
         assert (await client.patch("/users/me/kitchen-profile", headers=auth, json={"equipment": ["laser"]})).status_code == 422
 
-        # Another user's section is invisible
+        # Another user's section is invisible (no cookie: the request without a token is the dev-fallback demo user)
+        client.cookies.clear()
         demo_sections = [s["id"] for loc in (await client.get("/storage/locations")).json() for s in loc["sections"]]
         if demo_sections:  # dev fallback on and demo seeded
             r = await client.post("/inventory/entries", headers=auth, json={"storage_section_id": demo_sections[0], "quantity": 1, "custom_name": "x", "unit": "pcs"})

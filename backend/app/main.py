@@ -22,6 +22,7 @@ from app.core.exceptions import (
 from app.core.rate_limit import RateLimitMiddleware
 from app.modules.advisory.infrastructure import scheduler
 from app.modules.advisory.interfaces.assistant_router import router as assistant_router
+from app.modules.advisory.interfaces.meals_router import router as meals_router
 from app.modules.advisory.interfaces.router import recipes_router
 from app.modules.advisory.interfaces.router import router as advisory_router
 from app.modules.identity.interfaces.router import (
@@ -64,6 +65,11 @@ app = FastAPI(
     version="0.1.0",
     description="Fridge inventory, freshness scanning and use-first advice. All routes are under /api/v1.",
     generate_unique_id_function=operation_id,
+    # Production hides /docs, /redoc and /openapi.json: no map of the API for strangers. The frontend types are made
+    # from scripts.export_openapi, which calls app.openapi() directly and does not need the route
+    docs_url=None if settings.env == "production" else "/docs",
+    redoc_url=None if settings.env == "production" else "/redoc",
+    openapi_url=None if settings.env == "production" else "/openapi.json",
 )
 # Starlette runs the last added middleware first: CORS outermost, so 413 and 429 answers carry its headers too
 # (otherwise the browser reports a CORS error instead of the real status)
@@ -104,6 +110,7 @@ for router in (
     advisory_router,
     recipes_router,
     assistant_router,
+    meals_router,
     notifications_router,
 ):
     api.include_router(router)

@@ -14,6 +14,8 @@ dependencies = [
     "cloudinary>=1.47.0",
     "fastapi[standard]>=0.162.2",
     "google-genai>=3.6.1",
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
     "pgvector>=0.5.1",
     "pillow>=13.0.0",
     "psycopg2-binary>=2.9.13",
@@ -38,7 +40,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["^\\.venv/"]
 
 [[tool.mypy.overrides]]
-module = ["cloudinary", "cloudinary.*", "apscheduler.*", "pywebpush", "py_vapid"]  # ship no type stubs
+module = ["cloudinary", "cloudinary.*", "apscheduler.*", "pywebpush", "py_vapid", "onnxruntime"]  # ship no type stubs
 ignore_missing_imports = true
 
 [dependency-groups]

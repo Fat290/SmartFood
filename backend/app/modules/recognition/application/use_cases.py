@@ -101,15 +101,19 @@ async def confirm_scan(
     predicted = {item.assessment_id: item for item in scan.items}
     created = []
     corrected: list[tuple[uuid.UUID, Box]] = []
+    seen: set[uuid.UUID] = set()  # one detection in two rows of the same request would be stored twice
     for item in reviewed:
         if item.freshness == "Rotten":
             raise InvalidInput(f"{item.name} is spoiled: discard it, do not store it")
-        if item.assessment_id is not None:
-            ai = predicted.get(item.assessment_id)
+        if item.merged_assessment_ids and item.assessment_id is None:
+            raise InvalidInput("Merged detections need the row's own detection")
+        for assessment_id in [item.assessment_id, *item.merged_assessment_ids] if item.assessment_id else []:
+            ai = predicted.get(assessment_id)
             if ai is None:
                 raise NotFound("That detection is not part of this scan")
-            if ai.is_confirmed:
+            if ai.is_confirmed or assessment_id in seen:
                 raise Conflict(f"{ai.name} from this scan is already stored")
+            seen.add(assessment_id)
             await scans.confirm(user_id, ai.assessment_id, (ai.name, ai.freshness), (item.name, item.freshness))
             if rules.is_correction(ai.name, ai.freshness, item.name, item.freshness):
                 corrected.append((ai.detection_id, ai.box))

@@ -112,8 +112,25 @@ def zone_advice(
     return out
 
 
-# Catalogue names FoodKeeper files under another name (checked against FoodKeeper data v128)
-ALIASES = {"bell pepper": "peppers", "bok choi": "bok choy"}
+def suggest_zone(zones: list[ZoneAdvice]) -> Zone:
+    """Where to put a food just bought: the zone with the latest FoodKeeper date, the freezer only when no other zone
+    has one (freezing changes texture; the user can still pick it). Fridge when nothing has a date."""
+    dated = [z for z in zones if z.use_by]
+    best = max([z for z in dated if z.zone != "Freezer"] or dated, key=lambda z: z.use_by or date.min, default=None)
+    return best.zone if best else "Fridge"
+
+
+# Catalogue names FoodKeeper files under another name (checked against FoodKeeper data v128). Raw fish / meat names
+# (the detector's and Gemini's) must not land on smoked or canned records: "fish" alone matched hot-smoked fish
+# (14-45 days in the fridge) and "tuna" a pantry packet (18 months); raw fish keeps 1-2 days
+ALIASES = {
+    "bell pepper": "peppers",
+    "bok choi": "bok choy",
+    "fish": "lean fish",
+    "tilapia": "lean fish",
+    "tuna": "fatty fish",
+    "mutton": "lamb",
+}
 
 
 def match_record(name: str, records: list[FoodKeeperRecord]) -> FoodKeeperRecord | None:

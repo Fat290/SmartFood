@@ -2,11 +2,11 @@ import asyncio
 import uuid
 from dataclasses import asdict
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.deps import CurrentUserId, SessionDep
+from app.core.deps import SESSION_COOKIE, CurrentUserId, SessionDep
 from app.core.rate_limit import Limit
 from app.modules.identity.application import use_cases
 from app.modules.identity.domain.entities import Household, UserAccount
@@ -59,31 +59,49 @@ def _household(h: Household) -> HouseholdRead:
     return HouseholdRead.model_validate(asdict(h))
 
 
+def _signed_in(response: Response, token: str) -> None:
+    """The session cookie the web app signs in with: httpOnly (no script reads it), Secure in production (HTTPS
+    only), SameSite=Lax (not sent on cross-site writes), as long-lived as the JWT inside it."""
+    response.set_cookie(
+        SESSION_COOKIE, token, max_age=settings.jwt_expire_minutes * 60, httponly=True,
+        secure=settings.env == "production", samesite="lax", path="/",
+    )  # fmt: skip
+
+
 @auth_router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-async def register(body: RegisterRequest, request: Request, session: SessionDep) -> AuthResponse:
+async def register(body: RegisterRequest, request: Request, response: Response, session: SessionDep) -> AuthResponse:
     """Create an account with its own household (default Refrigerator and Pantry), and sign in.
     At most REGISTER_HOURLY_LIMIT new accounts per client IP an hour."""
     REGISTRATIONS.hit(request.client.host if request.client else "unknown")
     users, households, storage = _repos(session)
     user, token = await use_cases.register(users, households, storage.create_default, body.full_name, body.email, body.password)
+    _signed_in(response, token)
     return AuthResponse(access_token=token, user=_user(user))
 
 
 @auth_router.post("/login", response_model=AuthResponse)
-async def login(body: LoginRequest, session: SessionDep) -> AuthResponse:
+async def login(body: LoginRequest, response: Response, session: SessionDep) -> AuthResponse:
     """Exchange email and password for a JWT. At most 10 attempts per email in 15 minutes."""
     LOGINS.hit(body.email.lower())
     user, token = await use_cases.login(SqlUserRepository(session), body.email, body.password)
+    _signed_in(response, token)
     return AuthResponse(access_token=token, user=_user(user))
 
 
 @auth_router.post("/google", response_model=AuthResponse)
-async def google_login(body: GoogleLoginRequest, session: SessionDep) -> AuthResponse:
+async def google_login(body: GoogleLoginRequest, response: Response, session: SessionDep) -> AuthResponse:
     """Sign in with Google: verify the ID token, link it to the account with the same verified email or create one."""
     identity = await asyncio.to_thread(google.verify_token, body.id_token)
     users, households, storage = _repos(session)
     user, token = await use_cases.google_login(users, households, storage.create_default, identity)
+    _signed_in(response, token)
     return AuthResponse(access_token=token, user=_user(user))
+
+
+@auth_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(response: Response) -> None:
+    """Sign the browser out: the session cookie is cleared (a script cannot do it, the cookie is httpOnly)."""
+    response.delete_cookie(SESSION_COOKIE, httponly=True, secure=settings.env == "production", samesite="lax", path="/")
 
 
 @users_router.get("/me", response_model=UserRead)

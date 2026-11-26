@@ -2,6 +2,8 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from app.modules.advisory.domain import notifications, rag
 from app.modules.advisory.domain.recipes import (
     Ingredient,
@@ -13,6 +15,7 @@ from app.modules.advisory.domain.recipes import (
 from app.modules.advisory.domain.shelf_life import (
     match_record,
     predict,
+    suggest_zone,
     to_days,
     zone_advice,
 )
@@ -69,6 +72,8 @@ def test_zone_advice_for_the_inspector() -> None:
         ("Fridge", "1-2 Weeks", date(2026, 11, 22)), ("Pantry", "1-3 Days", date(2026, 11, 16)), ("Freezer", "2 Months", date(2027, 1, 14)),
     ]  # fmt: skip
     assert zones[0].tip == "Store unwashed."
+    assert suggest_zone(zones) == "Fridge"  # 1-2 weeks beats 1-3 days in the pantry; the freezer is never the default
+    assert suggest_zone(zones[2:]) == "Freezer" and suggest_zone([]) == "Fridge"
     # Rule 1: food turning or spoiled gets no storage time anywhere
     assert zone_advice(freshness="Rotten", zone="Fridge", purchase_date=bought, today=TODAY, record=tomatoes, catalog_days=3) == []
     # No FoodKeeper record: only the current zone, with the catalogue default
@@ -164,3 +169,16 @@ def test_overload_is_recognised() -> None:
         code = 429
 
     assert is_overloaded(InternalServerError()) and not is_overloaded(ClientError()) and not is_overloaded(ValueError())
+
+
+def test_raw_fish_and_meat_names_match_raw_records() -> None:
+    """The detector says "fish", Gemini "Tuna": never a smoked or canned record (food safety)."""
+    from app.modules.advisory.infrastructure import foodkeeper
+
+    records = list(foodkeeper.records())
+    if not records:
+        pytest.skip("FoodKeeper data not downloaded")
+    for name in ("fish", "Fish", "tilapia", "tuna", "salmon", "shrimp"):
+        record = match_record(name, records)
+        assert record is not None and record.windows["Fridge"].max_days is not None and record.windows["Fridge"].max_days <= 3, name
+    assert match_record("mutton", records) is not None

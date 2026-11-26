@@ -90,7 +90,7 @@ class JoinRequest(BaseModel):
 
 
 class AuthResponse(BaseModel):
-    access_token: str = Field(..., description="JWT to send as `Authorization: Bearer <token>`")
+    access_token: str = Field(..., description="JWT for API clients (`Authorization: Bearer <token>`); the web app uses the httpOnly session cookie set with it")
     token_type: str = Field("bearer", description="Always `bearer`")
     user: UserRead = Field(..., description="The signed-in user")
 
@@ -107,6 +107,8 @@ class KitchenProfile(BaseModel):
     # Nutrition profile for the kitchen assistant (2026-11-21: no health conditions, those are medical data)
     allergies: list[str] = Field(default_factory=list, description="Food allergies or intolerances, e.g. shrimp, lactose")
     goals: list[str] = Field(default_factory=list, description="Eating goals, e.g. lose weight, more protein")
+    # Meal log (2026-11-26): typed by the user, never worked out from body data (no weight, height or age is stored)
+    daily_kcal_target: int | None = Field(None, ge=800, le=6000, description="The user's own kcal/day target; null: none")
 
 
 class KitchenProfileUpdate(BaseModel):
@@ -120,3 +122,4 @@ class KitchenProfileUpdate(BaseModel):
     household_size: int | None = Field(None, ge=1, le=20, description="People usually cooked for")
     allergies: list[Annotated[str, Field(max_length=60)]] | None = Field(None, max_length=20, description="Food allergies")
     goals: list[Annotated[str, Field(max_length=80)]] | None = Field(None, max_length=10, description="Eating goals")
+    daily_kcal_target: int | None = Field(None, ge=800, le=6000, description="kcal/day target; null clears it")

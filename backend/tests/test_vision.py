@@ -5,20 +5,37 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 import httpx
+import numpy as np
 import pytest
 from PIL import Image
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core import gemini as core_gemini
 from app.core.db import SessionLocal
 from app.core.exceptions import InvalidInput
 from app.main import app
 from app.modules.recognition.domain import rules
 from app.modules.recognition.domain.entities import Box, DetectedFood
 from app.modules.recognition.infrastructure import ai, storage
-from app.modules.recognition.infrastructure.ai.gemini import to_detections
+from app.modules.recognition.infrastructure.ai.gemini import (
+    GeminiVisionInference,
+    to_detections,
+)
 from app.modules.recognition.infrastructure.ai.mock import MockVisionInference
-from app.modules.recognition.infrastructure.ai.prompts import GeminiScan
+from app.modules.recognition.infrastructure.ai.onnx import (
+    decode,
+    merge_views,
+    probabilities,
+    touches_inner_edge,
+    views,
+)
+from app.modules.recognition.infrastructure.ai.prompts import CrossCheck, GeminiScan
+from app.modules.recognition.infrastructure.ai.tiered import (
+    OnnxItem,
+    load_tiered,
+    merge,
+)
 from app.modules.recognition.infrastructure.images import clean_image
 from app.modules.recognition.infrastructure.models import AssessmentCorrection
 from tests.accounts import delete_accounts
@@ -80,8 +97,129 @@ def test_hitl_rules() -> None:
     sure = DetectedFood("Tomato", "Vegetables", Box(0, 0, 1, 1), 0.95, None, "Fresh", 0.9, "classifier")
     assert not rules.needs_confirmation(sure)
     assert rules.needs_confirmation(DetectedFood("Tomato", "Vegetables", Box(0, 0, 1, 1), 0.95, None, "Fresh", 0.5, "classifier"))
+    assert rules.needs_confirmation(DetectedFood("Tomato", "Vegetables", Box(0, 0, 1, 1), 0.95, None, "Fresh", 0.9, "classifier", needs_review=True))
     assert not rules.is_correction("Tomato", "Fresh", " tomato", "Fresh")
     assert rules.is_correction("Tomato", "Fresh", "Tomato", "Semi-Fresh")
+
+
+def test_yolo_decode_and_classifier_probabilities() -> None:
+    # Two overlapping boxes of different classes on a 1280x640 photo (scale 0.5, pad y 160): class-agnostic NMS keeps one
+    out = np.zeros((1, 6, 3), np.float32)
+    out[0, :, 0] = [320, 320, 100, 100, 0.9, 0.1]
+    out[0, :, 1] = [322, 320, 100, 100, 0.1, 0.8]
+    out[0, :, 2] = [100, 100, 20, 20, 0.1, 0.2]  # under the 0.25 threshold
+    xy, cls, score = decode(out, 0.5, (0, 160), 0.25, 0.7)
+    assert score[0] == pytest.approx(0.9)
+    assert len(xy) == 1 and cls[0] == 0 and np.allclose(xy[0], [540, 220, 740, 420])
+    soft = probabilities(np.array([2.0, 0.0, 0.0]), "softmax", 2.0)  # temperature flattens
+    assert soft.sum() == pytest.approx(1) and soft[0] == pytest.approx(np.exp(1) / (np.exp(1) + 2))
+    coral = probabilities(np.array([10.0, -10.0]), "coral", 1.0)  # P(y>0) ~ 1, P(y>1) ~ 0 -> Semi-Fresh
+    assert coral.argmax() == 1 and coral.sum() == pytest.approx(1)
+
+
+def test_tiles_cover_the_photo_and_merge_cut_boxes() -> None:
+    full, *tiles = views(1000, 800)
+    assert full == (0, 0, 1000, 800) and len(tiles) == 4
+    assert tiles[0] == (0, 0, 600, 480) and tiles[3] == (400, 320, 1000, 800)  # 60% tiles, 20% overlap in the middle
+    left = tiles[0]
+    assert touches_inner_edge(np.array([500, 100, 599, 200]), left, 1000, 800)  # cut by the tile's right edge
+    assert not touches_inner_edge(np.array([0, 0, 100, 100]), left, 1000, 800)  # the photo's own edge is fine
+    # The tray seen whole in the full view (0) and in part in a tile (1): one box; a separate small item stays
+    xy = np.array([[100, 100, 300, 300], [150, 120, 290, 290], [700, 600, 760, 660]], float)
+    assert merge_views(xy, np.array([0.9, 0.8, 0.5]), np.array([0, 1, 1]), 0.7) == [0, 2]
+    assert merge_views(xy[:2], np.array([0.9, 0.8]), np.array([1, 1]), 0.7) == [0, 1]  # one view: plain NMS decides
+
+
+def _check(*checked: dict[str, object], missed: list[dict[str, object]] | None = None) -> CrossCheck:
+    return CrossCheck.model_validate({"checked": list(checked), "missed": missed or []})
+
+
+def _answer(i: int, same: bool, name: str, freshness: str, category: str = "Fruit") -> dict[str, object]:
+    return {"id": i, "same_food": same, "name": name, "category": category, "confidence": 0.9, "freshness": freshness, "freshness_confidence": 0.8}
+
+
+def test_tiered_merge() -> None:
+    box = Box(0.1, 0.1, 0.2, 0.2)
+    found = [
+        OnnxItem(box, "banana", 0.9, "produce_classifier", ("Fresh", 0.95, False)),  # both agree
+        OnnxItem(box, "tomato", 0.9, "produce_classifier", ("Fresh", 0.95, False)),  # Gemini: Rotten
+        OnnxItem(box, "cucumber", 0.6, "produce_classifier", ("Fresh", 0.95, False)),  # Gemini: a pointed gourd
+        OnnxItem(box, "apple", 0.8, "llm_fallback", None),  # no classifier: Gemini's state
+        OnnxItem(box, "fish", 0.9, "meat_fish_classifier", ("Fresh", 0.99, False)),  # meat / fish: always the user
+    ]
+    check = _check(
+        _answer(0, True, "Banana", "Fresh"),
+        _answer(1, True, "Tomato", "Rotten"),
+        _answer(2, False, "Pointed gourd", "Fresh", "Vegetables"),
+        _answer(3, True, "Apple", "Semi-Fresh"),
+        _answer(4, True, "Tilapia", "Fresh", "Seafood"),
+        missed=[{"name": "Lime", "category": "Fruit", "box_2d": [0, 0, 100, 100], "confidence": 0.7, "freshness": "Fresh", "freshness_confidence": 0.7}],
+    )
+    banana, tomato, cucumber, apple, fish, lime = merge(found, check)
+    assert not rules.needs_confirmation(banana) and banana.state_source == "classifier" and not banana.disagree
+    assert [d.disagree for d in (tomato, cucumber, apple, fish, lime)] == [True, True, False, False, False]  # Tilapia = fish
+    assert rules.needs_confirmation(tomato) and tomato.freshness == "Fresh"  # rule 4.1: the classifier's state stays
+    assert tomato.llm is not None and tomato.llm.freshness == "Rotten"  # ...and Gemini's is shown next to it
+    assert rules.needs_confirmation(cucumber) and cucumber.name == "Pointed gourd" and cucumber.detector is not None
+    assert cucumber.detector.name == "Cucumber"
+    assert apple.freshness == "Semi-Fresh" and apple.state_source == "vision_llm" and rules.needs_confirmation(apple)
+    assert fish.name == "Tilapia" and rules.needs_confirmation(fish)
+    assert lime.detector is None and lime.llm is not None and rules.needs_confirmation(lime)
+
+    # Gemini failed: the ONNX result stays, every item waits for the user, meat / fish keeps its category
+    alone = merge(found, None)
+    assert len(alone) == 5 and all(rules.needs_confirmation(d) and d.llm is None for d in alone)
+    assert alone[0].name == "Banana" and alone[4].category == "Seafood" and alone[3].freshness is None
+
+
+async def test_tiered_on_the_real_models() -> None:
+    """Runs only where ml/models_onnx is (it is not in git): ONNX alone on the demo photo, no Gemini."""
+    models = Path(__file__).resolve().parents[2] / "ml" / "models_onnx"
+    photo = Path(__file__).resolve().parents[2] / "frontend" / "public" / "demo" / "scan-sample.jpg"
+    if not (models / "manifest.json").is_file():
+        pytest.skip("No ONNX models on this machine")
+    inference = load_tiered(models, None, 10)
+    assert inference is not None
+    found = await inference.analyse(clean_image(photo.read_bytes())[0], "image/jpeg")
+    assert found and all(0 <= d.box.x <= 1 and 0 < d.box.width <= 1 and rules.needs_confirmation(d) for d in found)
+
+
+class _Overloaded(Exception):
+    status_code = 503
+
+
+class _RateLimited(Exception):
+    status_code = 429
+
+
+def _gemini_with(errors: list[Exception]) -> tuple[GeminiVisionInference, list[int]]:
+    """GeminiVisionInference whose client raises `errors` one by one, then answers an empty scan."""
+    calls: list[int] = []
+
+    async def create(**_: object) -> object:
+        calls.append(1)
+        if errors:
+            raise errors.pop(0)
+        return type("Interaction", (), {"output_text": '{"items": []}'})()
+
+    g = GeminiVisionInference.__new__(GeminiVisionInference)
+    g.model = "test"
+    g._client = type("C", (), {"aio": type("A", (), {"interactions": type("I", (), {"create": staticmethod(create)})})})()
+    return g, calls
+
+
+async def test_gemini_retries_only_when_overloaded(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(core_gemini, "RETRY_DELAYS", (0.0, 0.0))
+    g, calls = _gemini_with([_Overloaded(), _Overloaded()])
+    assert await g.analyse(b"x", "image/jpeg") == [] and len(calls) == 3  # two 503s, then the answer
+    g, calls = _gemini_with([_Overloaded(), _Overloaded(), _Overloaded()])
+    with pytest.raises(_Overloaded):
+        await g.analyse(b"x", "image/jpeg")
+    assert len(calls) == 3  # gives up after the last delay
+    g, calls = _gemini_with([_RateLimited()])
+    with pytest.raises(_RateLimited):
+        await g.analyse(b"x", "image/jpeg")
+    assert len(calls) == 1  # quota: never retried
 
 
 class InstantMock(MockVisionInference):
@@ -146,5 +284,33 @@ async def test_scan_review_confirm(client: httpx.AsyncClient) -> None:
             corrections = (await s.scalars(select(AssessmentCorrection).where(AssessmentCorrection.assessment_id == uuid.UUID(basil["assessment_id"])))).all()
         assert [(c.old_freshness_label, c.new_freshness_label) for c in corrections] == [("Semi-Fresh", "Fresh")]  # UC11 log
         assert len((await client.get("/vision/scans", headers=auth)).json()) == 1
+    finally:
+        await delete_accounts(email)
+
+
+async def test_merged_detections_become_one_entry(client: httpx.AsyncClient) -> None:
+    """The review screen shows same-name detections as one row ("Lemon x 2"): one entry, every detection confirmed."""
+    email = f"scan-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await client.post("/auth/register", json={"full_name": "Scan", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        section = (await client.get("/storage/locations", headers=auth)).json()[0]["sections"][0]["id"]
+        scan_id = (await client.post("/vision/scans", headers=auth, files={"file": ("f.jpg", jpeg_with_gps(), "image/jpeg")})).json()["id"]
+        for _ in range(20):
+            scan = (await client.get(f"/vision/scans/{scan_id}", headers=auth)).json()
+            if scan["status"] == "done":
+                break
+            await asyncio.sleep(0.1)
+        first, second = (i["assessment_id"] for i in scan["items"])
+        row = {"assessment_id": first, "name": "Lemon", "storage_section_id": section, "freshness": "Fresh", "quantity": 2, "unit": "pcs"}
+        url = f"/vision/scans/{scan_id}/confirm"
+        dup = await client.post(url, headers=auth, json={"items": [{**row, "merged_assessment_ids": [first]}]})
+        assert dup.status_code == 409  # the same detection twice
+        r = await client.post(url, headers=auth, json={"items": [{**row, "merged_assessment_ids": [second]}]})
+        assert r.status_code == 201, r.text
+        (entry,) = r.json()["entries"]
+        assert float(entry["quantity"]) == 2 and entry["source_assessment_id"] == first
+        again = await client.post(url, headers=auth, json={"items": [{**row, "assessment_id": second}]})
+        assert again.status_code == 409  # merged detections are confirmed too
     finally:
         await delete_accounts(email)

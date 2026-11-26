@@ -39,7 +39,7 @@ class Limit:
 # only when the proxy's address is in FORWARDED_ALLOW_IPS)
 _AUTH_PATHS = {"/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/google"}
 # The model calls: a photo analysis, a recipe ranking over the whole stock, an assistant reply (Gemini)
-_HEAVY = re.compile(r"^/api/v1/(vision/scans|recipes/(suggest|plan)|assistant/conversations/[^/]+/messages)$")
+_HEAVY = re.compile(r"^/api/v1/(vision/scans|meals/analyze|recipes/(suggest|plan)|assistant/conversations/[^/]+/messages)$")
 
 
 def bucket(method: str, path: str) -> str | None:
