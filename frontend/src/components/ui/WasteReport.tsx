@@ -7,6 +7,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import { inventoryWasteReportOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { inventoryWasteReportCsv } from "@/lib/api/generated/sdk.gen";
 import { useLabels } from "@/lib/i18n";
+import { gsap, motionDuration, POP, popIn, useGSAP } from "@/lib/motion";
+import { Count } from "@/components/ui/Count";
 
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 const shift = (key: string, by: number) => {
@@ -54,6 +56,20 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
   };
 
   const total = r ? r.used + r.discarded : 0;
+  // Opening: the card springs up; then the parts pop in one by one and the bars grow from zero, again for a new month
+  useGSAP(
+    () => void (open && gsap.fromTo(".report-card", { scale: 0.92, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: motionDuration(0.45), ease: POP })),
+    { dependencies: [open], scope: dialog },
+  );
+  useGSAP(
+    () => {
+      if (!open || !total) return;
+      popIn(".report-in", { stagger: 0.06, delay: motionDuration(0.1) });
+      gsap.from(".bar-x", { width: 0, duration: motionDuration(0.8), ease: POP, stagger: 0.04, delay: motionDuration(0.25) });
+      gsap.from(".bar-y", { height: 0, duration: motionDuration(0.8), ease: POP, stagger: 0.05, delay: motionDuration(0.3) });
+    },
+    { dependencies: [open, r], scope: dialog }, // r, not month: the old month stays on screen until the new one loads
+  );
   const maxCat = Math.max(1, ...(r?.by_category ?? []).map((c) => c.used + c.discarded));
   const maxWeek = Math.max(1, ...(r?.weeks ?? []).map((w) => w.used + w.discarded));
 
@@ -66,7 +82,7 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
       className="m-auto w-[min(36rem,calc(100%-2rem))] bg-transparent p-0 backdrop:bg-ink/25 backdrop:backdrop-blur-sm"
     >
       {open ? (
-        <div className="card flex max-h-[85dvh] flex-col gap-4 p-5">
+        <div className="report-card card flex max-h-[85dvh] flex-col gap-4 p-5">
           <div className="flex items-center gap-1">
             <h2 className="flex-1 text-[17px] font-medium leading-6">{t("title")}</h2>
             <button type="button" autoFocus onClick={onClose} aria-label={t("close")} className={NAV}>
@@ -96,28 +112,31 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
               <dl className="grid grid-cols-3 gap-1">
                 {(
                   [
-                    [t("used"), r.used, ""],
-                    [t("thrown"), r.discarded, "text-rotten-ink"],
-                    [t("rate"), `${Math.round((r.waste_rate ?? 0) * 100)}%`, (r.waste_rate ?? 0) > 0.25 ? "text-rotten-ink" : ""],
+                    [t("used"), r.used, "", ""],
+                    [t("thrown"), r.discarded, "text-rotten-ink", ""],
+                    [t("rate"), Math.round((r.waste_rate ?? 0) * 100), (r.waste_rate ?? 0) > 0.25 ? "text-rotten-ink" : "", "%"],
                   ] as const
-                ).map(([k, v, tone]) => (
-                  <div key={k} className="flex flex-col-reverse gap-1 rounded-2xl bg-tile p-3">
-                    <dd className={`text-[30px] font-light leading-none tabular-nums ${tone}`}>{v}</dd>
+                ).map(([k, v, tone, unit]) => (
+                  <div key={k} className="report-in flex flex-col-reverse gap-1 rounded-2xl bg-tile p-3">
+                    <dd className={`text-[30px] font-light leading-none tabular-nums ${tone}`}>
+                      <Count value={v} />
+                      {unit}
+                    </dd>
                     <dt className="text-[12px] font-medium leading-4 text-body">{k}</dt>
                   </div>
                 ))}
               </dl>
               <p className="-mt-2 px-1 text-[12px] leading-4 text-muted">{t("countNote")}</p>
 
-              <section aria-label={t("byCategory")} className="flex flex-col gap-2">
+              <section aria-label={t("byCategory")} className="report-in flex flex-col gap-2">
                 <h3 className="px-1 text-[13px] font-medium">{t("byCategory")}</h3>
                 <ul className="flex flex-col gap-2">
                   {r.by_category.map((c) => (
                     <li key={c.category} className="grid grid-cols-[7rem_1fr_auto] items-center gap-2 text-[12px]">
                       <span className="truncate">{L.category(c.category)}</span>
                       <span aria-hidden className="flex h-2 overflow-hidden rounded-full bg-ink/6">
-                        <span className="bg-fresh" style={{ width: `${(c.used / maxCat) * 100}%` }} />
-                        <span className="bg-rotten" style={{ width: `${(c.discarded / maxCat) * 100}%` }} />
+                        <span className="bar-x bg-fresh" style={{ width: `${(c.used / maxCat) * 100}%` }} />
+                        <span className="bar-x bg-rotten" style={{ width: `${(c.discarded / maxCat) * 100}%` }} />
                       </span>
                       <span className="tabular-nums text-body">
                         {t("usedN", { count: c.used })} · <span className={c.discarded ? "text-rotten-ink" : ""}>{t("thrownN", { count: c.discarded })}</span>
@@ -128,7 +147,7 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
               </section>
 
               {r.top_discarded.length ? (
-                <section aria-label={t("top")} className="flex flex-col gap-1.5">
+                <section aria-label={t("top")} className="report-in flex flex-col gap-1.5">
                   <h3 className="px-1 text-[13px] font-medium">{t("top")}</h3>
                   <ol className="flex flex-col gap-1">
                     {r.top_discarded.map((f) => (
@@ -142,14 +161,14 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
                 </section>
               ) : null}
 
-              <section aria-label={t("perWeek")} className="flex flex-col gap-1.5">
+              <section aria-label={t("perWeek")} className="report-in flex flex-col gap-1.5">
                 <h3 className="px-1 text-[13px] font-medium">{t("perWeek")}</h3>
                 <div className="flex h-24 gap-2" role="img" aria-label={r.weeks.map((w) => t("weekAria", { week: w.week_start, used: w.used, thrown: w.discarded })).join("; ")}>
                   {r.weeks.map((w) => (
                     <div key={w.week_start} className="flex flex-1 flex-col items-center gap-1">
                       <div className="flex w-full max-w-8 flex-1 flex-col justify-end overflow-hidden rounded-md">
-                        <span className="bg-rotten" style={{ height: `${(w.discarded / maxWeek) * 100}%` }} />
-                        <span className="bg-fresh" style={{ height: `${(w.used / maxWeek) * 100}%` }} />
+                        <span className="bar-y bg-rotten" style={{ height: `${(w.discarded / maxWeek) * 100}%` }} />
+                        <span className="bar-y bg-fresh" style={{ height: `${(w.used / maxWeek) * 100}%` }} />
                       </div>
                       <span className="text-[11px] tabular-nums text-body">{format.dateTime(new Date(`${w.week_start}T12:00:00`), { day: "numeric", month: "short" })}</span>
                     </div>

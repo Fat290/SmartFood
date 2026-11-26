@@ -4,9 +4,10 @@ import { createElement, useRef, useState, type ReactNode } from "react";
 import { Plus, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
-import { gsap, motionDuration, useGSAP } from "@/lib/motion";
+import { leave, popIn, useGSAP, useListMotion } from "@/lib/motion";
 import { foodIcon, useShelfLife } from "@/components/ui/FridgeInventory";
 import { CardHead, StatusPill } from "@/components/ui/OverviewBento";
+import { PillMark } from "@/components/ui/PillMark";
 import { compartmentOf } from "@/components/fridge/compartments";
 import { priorityOf } from "@/components/fridge/ExpiringPriority";
 import { byUrgency, useFoodStore, type FoodItem } from "@/store/useFoodStore";
@@ -15,7 +16,7 @@ import { COMPARTMENTS, COMPARTMENT_IDS, useSceneStore, type Compartment } from "
 const FILTERS = ["all", "expiring", "scanned", "packaged"] as const;
 type Filter = (typeof FILTERS)[number];
 const SEGMENT =
-  "h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-white/60 aria-pressed:bg-white aria-pressed:shadow-lift";
+  "relative h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-white/60 aria-pressed:hover:bg-transparent";
 
 const ACTION =
   "h-11 shrink-0 cursor-pointer rounded-full border px-3.5 text-[13px] font-medium transition-[transform,background-color] active:scale-[0.97] hover:bg-pill disabled:opacity-50";
@@ -28,7 +29,7 @@ function Row({ item, selected, onSelect }: { item: FoodItem; selected: boolean; 
   const discardFood = useFoodStore((s) => s.discardFood);
   const busy = useFoodStore((s) => s.busy);
   return (
-    <li className={`food-row flex flex-wrap items-center gap-2 rounded-2xl p-2 ${selected ? "bg-white shadow-pin" : "bg-tile"}`}>
+    <li data-flip={item.id} className={`food-row flex flex-wrap items-center gap-2 rounded-2xl p-2 ${selected ? "bg-white shadow-pin" : "bg-tile"}`}>
       {/* The row opens the food in the Preservation Inspector */}
       <button type="button" onClick={onSelect} aria-pressed={selected} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl text-left">
         {/* An icon, not the scan photo: one photo holds several foods and no box is kept per entry, so every food
@@ -54,11 +55,11 @@ function Row({ item, selected, onSelect }: { item: FoodItem; selected: boolean; 
       {/* Spoiled food is only thrown away, as in the calendar (food-safety rule: never offer "use" for it) */}
       <span className="flex gap-1.5">
         {item.freshness !== "Rotten" ? (
-          <button type="button" disabled={busy} onClick={() => consumeFood(item.id)} className={`${ACTION} border-ink/8 bg-white`}>
+          <button type="button" disabled={busy} onClick={(e) => void leave(e.currentTarget.closest("li"), () => consumeFood(item.id)).catch(() => {})} className={`${ACTION} border-ink/8 bg-white`}>
             {t("useAll")}
           </button>
         ) : null}
-        <button type="button" disabled={busy} onClick={() => discardFood(item.id)} className={`${ACTION} border-rotten/40 bg-white text-rotten-ink`}>
+        <button type="button" disabled={busy} onClick={(e) => void leave(e.currentTarget.closest("li"), () => discardFood(item.id)).catch(() => {})} className={`${ACTION} border-rotten/40 bg-white text-rotten-ink`}>
           {t("discard")}
         </button>
       </span>
@@ -92,13 +93,11 @@ export function InventoryList({ items, selectedId, onSelect, switcher }: { items
     selectCompartment(c === "pantry" ? null : c);
   };
 
-  // A new filter or compartment (a pin, the bar or the chips): the rows rise in, 30 ms apart
-  useGSAP(
-    () => {
-      gsap.fromTo(".food-row", { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: motionDuration(0.25), stagger: 0.03, ease: "power3.out" });
-    },
-    { dependencies: [filter, compartment, pantry, query], scope: root },
-  );
+  // A new filter or compartment (a pin, the bar or the chips): the rows pop in, 30 ms apart
+  useGSAP(() => void popIn(".food-row", { stagger: 0.03 }), { dependencies: [filter, compartment, pantry, query], scope: root });
+  // Used up, thrown away or added: the other rows slide to their new place
+  const list = useRef<HTMLDivElement>(null);
+  useListMotion(list, items.map((i) => i.id).join());
 
   return (
     <section ref={root} aria-label={t("list")} className="bento-card card flex flex-col gap-3 p-2">
@@ -118,7 +117,8 @@ export function InventoryList({ items, selectedId, onSelect, switcher }: { items
           </label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div role="group" aria-label={t("filter")} className="flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-ink/6 p-1 scrollbar-none">
+          <div role="group" aria-label={t("filter")} className="relative flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-ink/6 p-1 scrollbar-none">
+            <PillMark active={filter} />
             {FILTERS.map((f) => (
               <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={SEGMENT}>
                 {t(`filters.${f}`)}
@@ -145,7 +145,7 @@ export function InventoryList({ items, selectedId, onSelect, switcher }: { items
         </div>
       </div>
       {/* No scroll box of its own: the whole right column scrolls (a short inner box under the KPI cards felt stuck) */}
-      <div className="flex flex-col gap-3 px-1 pb-1">
+      <div ref={list} className="relative flex flex-col gap-3 px-1 pb-1">
         {groups.length ? (
           groups.map((g) => (
             <div key={g.section} className="flex flex-col gap-1">

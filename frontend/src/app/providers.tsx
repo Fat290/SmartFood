@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { client } from "@/lib/api/generated/client.gen";
-import { getToken, setToken } from "@/lib/auth";
+import { isSignedIn, setSignedIn } from "@/lib/auth";
 import { I18nProvider, currentLocale } from "@/lib/i18n";
 
 // The API words its validation errors (422) in the app's language
@@ -12,9 +12,9 @@ client.interceptors.request.use((request) => {
   return request;
 });
 
-// An expired or revoked token: sign out, and the AuthGate shows the sign-in screen
+// An expired or revoked session cookie: sign out, and the AuthGate shows the sign-in screen
 client.interceptors.response.use((response) => {
-  if (response.status === 401 && getToken()) setToken(null);
+  if (response.status === 401 && isSignedIn()) setSignedIn(false);
   return response;
 });
 

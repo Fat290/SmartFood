@@ -24,7 +24,7 @@ export function ExpiringPriority({ items, onPick }: { items: FoodItem[]; onPick:
   const setTab = useSceneStore((s) => s.setTab);
   const first = priorityOf(items).slice(0, 3);
   return (
-    <section aria-label={t("priority")} className="bento-card card flex flex-col gap-3 p-2 sm:min-h-56">
+    <section aria-label={t("priority")} className="bento-card card lift flex flex-col gap-3 p-2 sm:min-h-56">
       <div className="px-3 pt-3">
         <CardHead title={t("priority")} lead={first.length ? t("priorityLead") : t("priorityEmpty")} />
       </div>

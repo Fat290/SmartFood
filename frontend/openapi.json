@@ -158,6 +158,21 @@
         }
       }
     },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "description": "Sign the browser out: the session cookie is cleared (a script cannot do it, the cookie is httpOnly).",
+        "operationId": "auth_logout",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/api/v1/users/me": {
       "get": {
         "tags": [
@@ -173,6 +188,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -248,6 +273,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -317,6 +352,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HouseholdRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -392,6 +437,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -463,6 +518,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HouseholdRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -543,6 +608,16 @@
                   },
                   "type": "array",
                   "title": "Response Storage List Locations"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1121,6 +1196,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1525,6 +1610,16 @@
                   },
                   "type": "array",
                   "title": "Response Shopping List Suggestions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2109,6 +2204,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2306,6 +2411,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -2478,6 +2593,253 @@
         }
       }
     },
+    "/api/v1/meals/analyze": {
+      "post": {
+        "tags": [
+          "meals"
+        ],
+        "summary": "Analyze Meal",
+        "description": "Read a dish photo: the dish, its ingredients and estimated grams, each matched to a USDA food. Nothing is saved\nand the photo is not kept; the user corrects the draft and saves it with POST /meals.",
+        "operationId": "meals_analyze_meal",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_meals_analyze_meal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DishDraftRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/meals/foods": {
+      "get": {
+        "tags": [
+          "meals"
+        ],
+        "summary": "Search Foods",
+        "description": "USDA FoodData Central foods for a name, to pick another match for an ingredient: whole-word matches first,\nelse the most alike descriptions (typos, other word order).",
+        "operationId": "meals_search_foods",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80,
+              "description": "English food name, e.g. 'rice noodles'",
+              "title": "Q"
+            },
+            "description": "English food name, e.g. 'rice noodles'"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FoodRead"
+                  },
+                  "title": "Response Meals Search Foods"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meals": {
+      "post": {
+        "tags": [
+          "meals"
+        ],
+        "summary": "Create Meal",
+        "description": "Log a meal. The figures are computed here from the USDA foods and grams sent, never taken from the client.",
+        "operationId": "meals_create_meal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "meals"
+        ],
+        "summary": "Meal Day",
+        "description": "One day of the log with its totals and the user's own kcal target.",
+        "operationId": "meals_meal_day",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM-DD; default today",
+              "title": "Day"
+            },
+            "description": "YYYY-MM-DD; default today"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealDayRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meals/{meal_id}": {
+      "delete": {
+        "tags": [
+          "meals"
+        ],
+        "summary": "Delete Meal",
+        "operationId": "meals_delete_meal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "meal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Meal Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/push": {
       "get": {
         "tags": [
@@ -2493,6 +2855,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PushStatusRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2630,7 +3002,7 @@
           "access_token": {
             "type": "string",
             "title": "Access Token",
-            "description": "JWT to send as `Authorization: Bearer <token>`"
+            "description": "JWT for API clients (`Authorization: Bearer <token>`); the web app uses the httpOnly session cookie set with it"
           },
           "token_type": {
             "type": "string",
@@ -2734,6 +3106,21 @@
           "image_url"
         ],
         "title": "BarcodeRead"
+      },
+      "Body_meals_analyze_meal": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Photo of the dish, JPEG, PNG or WebP, at most 10 MB"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_meals_analyze_meal"
       },
       "Body_vision_create_scan": {
         "properties": {
@@ -3084,6 +3471,16 @@
             "title": "Assessment Id",
             "description": "From the scan; null for an item added by hand"
           },
+          "merged_assessment_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Merged Assessment Ids",
+            "description": "Other detections of the same food shown as this one row; confirmed with it"
+          },
           "name": {
             "type": "string",
             "maxLength": 100,
@@ -3318,6 +3715,68 @@
           "discarded"
         ],
         "title": "DayOutcomeRead"
+      },
+      "DishDraftRead": {
+        "properties": {
+          "dish": {
+            "type": "string",
+            "title": "Dish",
+            "description": "Dish name the model gave; empty when it saw no food"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/DraftIngredientRead"
+            },
+            "type": "array",
+            "title": "Ingredients",
+            "description": "Ingredients with their USDA match"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dish",
+          "ingredients"
+        ],
+        "title": "DishDraftRead",
+        "description": "What the photo looks like to the model, for the user to correct. Only names and grams come from the model."
+      },
+      "DraftIngredientRead": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Ingredient name for the user (Vietnamese)"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Generic English name the USDA match was searched with"
+          },
+          "grams": {
+            "type": "number",
+            "title": "Grams",
+            "description": "Weight the model guessed; the user corrects it"
+          },
+          "food": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoodRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Best USDA match; null when none was found (not counted)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "name",
+          "grams",
+          "food"
+        ],
+        "title": "DraftIngredientRead"
       },
       "EntryCreate": {
         "properties": {
@@ -3802,6 +4261,36 @@
         "title": "EntryUpdate",
         "description": "Partial update: only the fields sent change."
       },
+      "FoodRead": {
+        "properties": {
+          "fdc_id": {
+            "type": "integer",
+            "title": "Fdc Id",
+            "description": "USDA FoodData Central id"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "USDA description, e.g. 'Rice noodles, cooked'"
+          },
+          "per_100g": {
+            "additionalProperties": {
+              "items": {},
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Per 100G",
+            "description": "Shown nutrients per 100 g. Per nutrient [amount, unit], e.g. {\"energy_kcal\": [165.0, \"kcal\"], \"protein\": [31.0, \"g\"]}"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fdc_id",
+          "description",
+          "per_100g"
+        ],
+        "title": "FoodRead"
+      },
       "FreshnessEventRead": {
         "properties": {
           "freshness_state": {
@@ -4070,6 +4559,20 @@
             "type": "array",
             "title": "Goals",
             "description": "Eating goals, e.g. lose weight, more protein"
+          },
+          "daily_kcal_target": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 6000.0,
+                "minimum": 800.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Kcal Target",
+            "description": "The user's own kcal/day target; null: none"
           }
         },
         "type": "object",
@@ -4183,6 +4686,20 @@
             ],
             "title": "Goals",
             "description": "Eating goals"
+          },
+          "daily_kcal_target": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 6000.0,
+                "minimum": 800.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Kcal Target",
+            "description": "kcal/day target; null clears it"
           }
         },
         "additionalProperties": false,
@@ -4213,6 +4730,185 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "MealCreate": {
+        "properties": {
+          "dish_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Dish Name",
+            "description": "Dish name"
+          },
+          "eaten_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eaten On",
+            "description": "Day it was eaten; default today"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/MealIngredientIn"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Ingredients",
+            "description": "What was in it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dish_name",
+          "ingredients"
+        ],
+        "title": "MealCreate"
+      },
+      "MealDayRead": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "The day"
+          },
+          "meals": {
+            "items": {
+              "$ref": "#/components/schemas/MealRead"
+            },
+            "type": "array",
+            "title": "Meals",
+            "description": "Meals logged that day, first first"
+          },
+          "totals": {
+            "additionalProperties": {
+              "items": {},
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Totals",
+            "description": "The day's sum. Per nutrient [amount, unit], e.g. {\"energy_kcal\": [165.0, \"kcal\"], \"protein\": [31.0, \"g\"]}"
+          },
+          "target_kcal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Kcal",
+            "description": "The user's own kcal/day target from the kitchen profile; null: none"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "meals",
+          "totals",
+          "target_kcal"
+        ],
+        "title": "MealDayRead"
+      },
+      "MealIngredientIn": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label",
+            "description": "Ingredient name as the user confirmed it"
+          },
+          "grams": {
+            "type": "number",
+            "maximum": 3000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Grams",
+            "description": "Grams eaten"
+          },
+          "fdc_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fdc Id",
+            "description": "USDA food to count it as; null: logged without figures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "grams"
+        ],
+        "title": "MealIngredientIn"
+      },
+      "MealIngredientRead": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Ingredient name"
+          },
+          "grams": {
+            "type": "number",
+            "title": "Grams",
+            "description": "Grams eaten"
+          },
+          "fdc_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fdc Id",
+            "description": "USDA food it was counted as"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "USDA description it was counted as"
+          },
+          "nutrients": {
+            "additionalProperties": {
+              "items": {},
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Nutrients",
+            "description": "For these grams. Per nutrient [amount, unit], e.g. {\"energy_kcal\": [165.0, \"kcal\"], \"protein\": [31.0, \"g\"]}"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "grams",
+          "fdc_id",
+          "description",
+          "nutrients"
+        ],
+        "title": "MealIngredientRead"
       },
       "MealPlanRead": {
         "properties": {
@@ -4307,6 +5003,60 @@
         },
         "type": "object",
         "title": "MealPlanRequest"
+      },
+      "MealRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Meal id"
+          },
+          "dish_name": {
+            "type": "string",
+            "title": "Dish Name",
+            "description": "Dish name"
+          },
+          "eaten_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Eaten On",
+            "description": "Day eaten"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/MealIngredientRead"
+            },
+            "type": "array",
+            "title": "Ingredients",
+            "description": "Ingredients with their figures"
+          },
+          "totals": {
+            "additionalProperties": {
+              "items": {},
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Totals",
+            "description": "Whole meal, from USDA FoodData Central. Per nutrient [amount, unit], e.g. {\"energy_kcal\": [165.0, \"kcal\"], \"protein\": [31.0, \"g\"]}"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was logged"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dish_name",
+          "eaten_on",
+          "ingredients",
+          "totals",
+          "created_at"
+        ],
+        "title": "MealRead"
       },
       "MemberRead": {
         "properties": {
@@ -4514,6 +5264,38 @@
           "scheduled_at"
         ],
         "title": "NotificationRead"
+      },
+      "OpinionRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Food name this model gave"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Fresh",
+                  "Semi-Fresh",
+                  "Rotten"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness",
+            "description": "State this model gave; null when it gave none"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "freshness"
+        ],
+        "title": "OpinionRead"
       },
       "OutcomeRequest": {
         "properties": {
@@ -5017,6 +5799,33 @@
             "title": "Is Confirmed",
             "description": "Already confirmed and stored"
           },
+          "detector": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpinionRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the ONNX models said (detector name, classifier state)"
+          },
+          "llm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpinionRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the Gemini cross-check said"
+          },
+          "disagree": {
+            "type": "boolean",
+            "title": "Disagree",
+            "description": "ONNX and Gemini gave a different food or state: ask the user to review it"
+          },
           "advice": {
             "anyOf": [
               {
@@ -5046,6 +5855,46 @@
             "type": "boolean",
             "title": "Freshness Supported",
             "description": "The catalogue food is one of the 7 classifier foods"
+          },
+          "default_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Unit",
+            "description": "Unit of the matching catalogue food; null when there is none"
+          },
+          "suggested_zone": {
+            "type": "string",
+            "enum": [
+              "Fridge",
+              "Freezer",
+              "Pantry"
+            ],
+            "title": "Suggested Zone",
+            "description": "Where to keep it: the zone with the latest FoodKeeper date (not the freezer unless it is the only one)"
+          },
+          "storage": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneAdviceRead"
+            },
+            "type": "array",
+            "title": "Storage",
+            "description": "USDA FoodKeeper per zone if bought today (date as if fresh; show none for Semi-Fresh or Rotten)"
           }
         },
         "type": "object",
@@ -5062,9 +5911,15 @@
           "state_source",
           "needs_confirmation",
           "is_confirmed",
+          "detector",
+          "llm",
+          "disagree",
           "advice",
           "food_item_id",
-          "freshness_supported"
+          "freshness_supported",
+          "default_unit",
+          "suggested_zone",
+          "storage"
         ],
         "title": "ScanItemRead"
       },

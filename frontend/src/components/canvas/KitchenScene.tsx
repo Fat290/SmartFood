@@ -4,7 +4,6 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import {
   ContactShadows,
   Environment,
-  Html,
   Lightformer,
   OrbitControls,
   PerspectiveCamera,
@@ -17,6 +16,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   MathUtils,
   SRGBColorSpace,
+  Vector3,
   type Mesh,
   type Object3D,
   type MeshStandardMaterial,
@@ -263,17 +263,49 @@ function KitchenModel() {
   );
 }
 
+// The pins are plain DOM beside the canvas, not drei <Html>: each <Html> owns a React root of its own, and React 19
+// warned "synchronously unmount a root while rendering" and threw NotFoundError (removeChild) whenever the canvas went
+// away (sign-out) or the pins re-mounted (2026-11-26). PinTracker, inside the canvas, moves them every drawn frame
+const pinSlots: (HTMLDivElement | null)[] = [];
+const projected = new Vector3(); // reused: no allocation inside useFrame
+
+function PinTracker() {
+  useFrame(({ camera, size }) => {
+    HOTSPOT_IDS.forEach((id, i) => {
+      const slot = pinSlots[i];
+      if (!slot) return;
+      projected.set(...PINS[id].at).project(camera);
+      const x = ((projected.x + 1) / 2) * size.width;
+      const y = ((1 - projected.y) / 2) * size.height;
+      slot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      slot.style.display = projected.z > 1 ? "none" : ""; // behind the camera
+    });
+  });
+  return null;
+}
+
 function Hotspots() {
-  const L = useLabels(); // R3F v9 bridges React context into the canvas, so the intl provider reaches the pins
+  const L = useLabels();
   const select = useSceneStore((s) => s.select);
   const view = useSceneStore(viewOf);
   // The fridge studio (Inventory) has no pins: they covered the doors; its bar under the fridge has the compartments
   const studio = useSceneStore((s) => s.tab === "inventory");
+  const layer = useRef<HTMLDivElement>(null);
   const pins = useRef<(HTMLDivElement | null)[]>([]);
   const [landed, setLanded] = useState(false);
+  // A portrait studio card (the 32% tabs, phones) has no room for four labels: the badges keep their number
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = layer.current;
+    if (!el) return;
+    const fit = () => setCompact(el.clientWidth < el.clientHeight);
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
 
-  // Entrance: the pins land one by one as the intro flight comes to rest. delayedCall, not delay: <Html>
-  // mounts its content a frame late, so the badges only exist by the time the call fires
+  // Entrance: the pins land one by one as the intro flight comes to rest
   useGSAP(() => {
     gsap.delayedCall(motionDuration(1.6), () => {
       setLanded(true);
@@ -293,47 +325,42 @@ function Hotspots() {
       );
     });
   });
-  // A portrait studio card (the 32% tabs, phones) has no room for four labels: the badges keep their number
-  const compact = useThree((s) => s.size.width < s.size.height);
-  // The phone Home card shows its pins too (the kitchen is the hero, 2026-11-21); a tap there opens 3D Kitchen
 
-  if (studio) return null;
   return (
-    <>
+    // z 21: above the phone Home card's tap-to-open overlay (z-20, AppShell), so a pin opens its own tab; below the
+    // header, rail and tab bar (z-30). Only the pins take pointer events: elsewhere the drag reaches the canvas
+    <div ref={layer} aria-hidden={studio} className="pointer-events-none absolute inset-0 z-[21] overflow-hidden">
       {HOTSPOT_IDS.map((id, i) => {
         const n = HOTSPOTS[id].n;
         const label = L.hotspot(id);
-        const numberOnly = compact; // a portrait card keeps only the numbers
         const pin = PINS[id];
         const active = view === id;
         // Staging: in a close-up the other pins step back, still reachable
         const dim = !isAngle(view) && view !== "fridge" && !active;
         return (
-          // The anchor dot sits on the point: the badge and its leader line hang above it
-          // z 21-25: above the phone Home card's tap-to-open overlay (z-20, AppShell), so a pin opens its own tab;
-          // below the header, rail and tab bar (z-30)
-          <Html key={id} position={pin.at} zIndexRange={[25, 21]}>
+          // The slot is moved to the projected point; the anchor dot sits on it, badge and leader line hang above
+          <div
+            key={id}
+            ref={(el) => {
+              pinSlots[i] = el;
+            }}
+            className="absolute left-0 top-0"
+          >
             <div
               ref={(el) => {
                 pins.current[i] = el;
               }}
               className={`flex -translate-x-1/2 -translate-y-full select-none flex-col items-center transition-opacity ${
-                !landed ? "invisible" : dim ? "opacity-60 hover:opacity-100" : ""
+                !landed || studio ? "invisible" : dim ? "opacity-60 hover:opacity-100" : ""
               }`}
             >
               <button
                 type="button"
                 aria-label={`${n} ${label}`}
                 aria-pressed={active}
-                // The pin lives inside the canvas's event root: unstopped, the press starts an orbit drag
-                // and the click counts as a miss
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  select(id);
-                }}
-                className={`flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-black/10 p-1 text-[13px] font-medium leading-4 shadow-md transition-[transform,background-color,color] active:scale-[0.94] ${
-                  numberOnly ? "" : "pr-3.5"
+                onClick={() => select(id)}
+                className={`pointer-events-auto flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-black/10 p-1 text-[13px] font-medium leading-4 shadow-md transition-[transform,background-color,color] active:scale-[0.94] ${
+                  compact ? "" : "pr-3.5"
                 } ${active ? "bg-ink text-white" : "bg-white/95 text-ink hover:bg-white"}`}
               >
                 <span
@@ -343,15 +370,15 @@ function Hotspots() {
                 >
                   {n}
                 </span>
-                {numberOnly ? null : label}
+                {compact ? null : label}
               </button>
               <span aria-hidden className={`${pin.lift} w-px bg-ink/35`} />
               <span aria-hidden className="size-2 rounded-full border-[1.5px] border-white bg-ink" />
             </div>
-          </Html>
+          </div>
         );
       })}
-    </>
+    </div>
   );
 }
 
@@ -365,6 +392,7 @@ export default function KitchenScene() {
   // "demand": the lighting is baked and the room stands still, so a frame is drawn only when something changes
   // (orbit drag, resize, camera flight, doors). Every tween that moves the scene calls invalidate()
   return (
+    <>
     <Canvas
       dpr={mobile ? 1 : [1, 1.5]}
       frameloop={hidden ? "never" : "demand"}
@@ -389,7 +417,7 @@ export default function KitchenScene() {
       {/* Rendered once: the furniture does not move. Light, because the bake already darkens the contacts */}
       <ContactShadows position={[0, 0.01, 0.5]} scale={[10, 7]} far={1.2} blur={2.2} opacity={0.2} frames={1} />
 
-      <Hotspots />
+      <PinTracker />
 
       {/* EffectComposer turns off the renderer's own tone mapping, so it is applied here, after Bloom.
           Neutral keeps the DESIGN.md pastels; ACES would grey them. Phones skip Bloom (the LED glow): its blur
@@ -405,5 +433,7 @@ export default function KitchenScene() {
         </EffectComposer>
       )}
     </Canvas>
+    <Hotspots />
+    </>
   );
 }

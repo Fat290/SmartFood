@@ -49,6 +49,17 @@
     0 12px 32px -12px rgb(16 16 20 / 0.12);
 }
 
+/* Small cards rise 4 px on hover and spring back (user decision 2026-11-26: livelier motion). `translate`, not
+   `transform`, so it adds to the transform GSAP leaves after an entrance */
+@utility lift {
+  transition: translate 450ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:hover {
+      translate: 0 -4px;
+    }
+  }
+}
+
 /* Sheets and panels that float over the app (notifications, settings, the assistant, reports): without a backdrop
    blur the cards behind would show through, so these are near-opaque */
 dialog .card {

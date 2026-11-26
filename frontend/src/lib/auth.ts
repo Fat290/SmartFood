@@ -2,29 +2,31 @@
 
 import { useSyncExternalStore } from "react";
 
-// The JWT from /auth/login, /auth/register or /auth/google, kept in localStorage so a reload stays signed in.
-// shortcut: localStorage is readable by any script on the page (XSS); move to an httpOnly cookie set by the backend
-// before real users sign up
-const KEY = "sfg.token";
+// The session itself is an httpOnly cookie the backend sets at sign-in (sec-5.3, 2026-11-26): no script on the page
+// can read it, so an XSS cannot carry it off. Kept here is only whether this browser signed in, to choose between the
+// app and the sign-in screen; it is not a secret, and a 401 from the API turns it off.
+const KEY = "sfg.signedIn";
+const LEGACY_TOKEN = "sfg.token"; // the JWT used to live here before the cookie; removed on the next sign-in or out
 const listeners = new Set<() => void>();
 
-export function getToken(): string | null {
+export function isSignedIn(): boolean {
   try {
-    return localStorage.getItem(KEY);
+    return localStorage.getItem(KEY) === "1";
   } catch {
-    return null; // server render, private mode or blocked storage
+    return false; // server render, private mode or blocked storage
   }
 }
 
-export function setToken(token: string | null) {
+export function setSignedIn(on: boolean) {
   try {
-    if (token) localStorage.setItem(KEY, token);
+    localStorage.removeItem(LEGACY_TOKEN);
+    if (on) localStorage.setItem(KEY, "1");
     else {
       localStorage.removeItem(KEY);
       localStorage.removeItem("sfg.chat"); // the open assistant conversation (KitchenAssistant): the next account starts fresh
     }
   } catch {
-    // storage blocked: the session lasts until the tab closes
+    // storage blocked: the gate follows the API's 401s instead
   }
   listeners.forEach((l) => l());
 }
@@ -38,8 +40,8 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** The token; `undefined` while it cannot be known yet (server render), `null` when signed out. */
-export const useToken = () => useSyncExternalStore<string | null | undefined>(subscribe, getToken, () => undefined);
+/** Signed in or not; `undefined` while it cannot be known yet (server render). */
+export const useSignedIn = () => useSyncExternalStore<boolean | undefined>(subscribe, isSignedIn, () => undefined);
 
 /** A readable message from a failed API call ({detail} from FastAPI, or a network error). */
 export function errorText(e: unknown): string {

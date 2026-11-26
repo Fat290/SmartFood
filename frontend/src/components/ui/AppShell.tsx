@@ -6,11 +6,12 @@ import {
   advisoryListNotificationsOptions,
   usersReadMeOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
-import { Bell, CalendarDays, ChefHat, House, Leaf, List, MessagesSquare, ScanLine, Settings, type LucideIcon } from "lucide-react";
+import { Bell, CalendarDays, ChefHat, House, Leaf, List, type LucideIcon, MessagesSquare, ScanLine, Settings, UtensilsCrossed } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
 import { KitchenCanvas } from "@/components/canvas/KitchenCanvas";
 import { AIScanner } from "@/components/ui/AIScanner";
+import { MealLog } from "@/components/ui/MealLog";
 import { BarcodeAdd } from "@/components/ui/BarcodeAdd";
 import { ShoppingList } from "@/components/ui/ShoppingList";
 import { ExpiryCalendar } from "@/components/ui/ExpiryCalendar";
@@ -24,7 +25,8 @@ import { NotificationsSheet } from "@/components/ui/NotificationsSheet";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
 import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
 import { errorText } from "@/lib/auth";
-import { gsap, motionDuration, useGSAP } from "@/lib/motion";
+import { PillMark } from "@/components/ui/PillMark";
+import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { useFoodStore } from "@/store/useFoodStore";
 import {
   ANGLES,
@@ -39,10 +41,13 @@ import {
   type Tab,
 } from "@/store/useSceneStore";
 
-// Segmented control and pill nav share the reference look: a grey track, the chosen segment a lifted white pill
+// Segmented control and pill nav share the reference look: a grey track, the chosen segment a lifted white pill (one
+// PillMark that slides between the segments)
+// No position in TRACK: a track that is `absolute` (the view angles) is already the PillMark's containing block, and a
+// `relative` here would override it
 const TRACK = "flex gap-0.5 rounded-full bg-ink/6 p-1";
 const SEGMENT =
-  "h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-white/60 aria-pressed:bg-white aria-pressed:shadow-lift";
+  "relative h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-white/60 aria-pressed:hover:bg-transparent";
 const ICON_BTN = "flex size-11 cursor-pointer items-center justify-center rounded-full transition-[transform,background-color] hover:bg-white active:scale-[0.94]";
 
 
@@ -171,6 +176,7 @@ function StudioCard() {
         <CompartmentBar />
       ) : home ? (
         <div role="group" aria-label={t("viewAngle")} className={`${TRACK} absolute bottom-4 left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 overflow-x-auto scrollbar-none max-lg:hidden`}>
+          <PillMark active={angle} />
           {(Object.keys(ANGLES) as Angle[]).map((a) => (
             <button key={a} type="button" aria-pressed={angle === a} onClick={() => setAngle(a)} className={SEGMENT}>
               {L.angle(a)}
@@ -189,6 +195,7 @@ const BAR: { tab: Tab; Icon: LucideIcon }[] = [
   { tab: "inventory", Icon: List },
   { tab: "scanner", Icon: ScanLine },
   { tab: "calendar", Icon: CalendarDays },
+  { tab: "meals", Icon: UtensilsCrossed },
   { tab: "recipes", Icon: ChefHat },
 ];
 
@@ -198,7 +205,7 @@ function BottomBar() {
   const setTab = useSceneStore((s) => s.setTab);
   return (
     <nav aria-label={t("sections")} className="fixed inset-x-0 bottom-0 z-30 border-t border-white/70 bg-white/92 pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <ul className="grid h-16 grid-cols-5">
+      <ul className="grid h-16 grid-cols-6">
         {BAR.map(({ tab: id, Icon }) => {
           const active = tab === id;
           const scan = id === "scanner";
@@ -229,13 +236,16 @@ function BottomBar() {
   );
 }
 
-function Panel({ title, lead, children }: { title: string; lead: string; children: ReactNode }) {
+function Panel({ title, lead, fill, children }: { title: string; lead: string; fill?: boolean; children: ReactNode }) {
   return (
     <section aria-label={title} className="bento-card card flex flex-col gap-4 p-5 lg:h-full">
       <CardHead title={title} lead={lead} />
       {/* Desktop only: the card scrolls inside the fixed-height row. On a phone the page scrolls; a scroll box here
-          (with overscroll-contain) would swallow the swipe and the page would never move */}
-      <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:masked-edges">{children}</div>
+          (with overscroll-contain) would swallow the swipe and the page would never move. `fill`: the child scrolls
+          its own parts instead (the scanner keeps its photo and save button in view) */}
+      <div className={fill ? "flex flex-col lg:min-h-0 lg:flex-1" : "lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:masked-edges"}>
+        {children}
+      </div>
     </section>
   );
 }
@@ -243,7 +253,8 @@ function Panel({ title, lead, children }: { title: string; lead: string; childre
 /** A two-way switch in the panel head: the chosen side is a lifted white pill. */
 function Switch<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className={`${TRACK} mb-3 w-fit max-w-full`}>
+    <div role="group" aria-label={label} className={`${TRACK} relative mb-3 w-fit max-w-full`}>
+      <PillMark active={value} />
       {options.map(([v, text]) => (
         <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={SEGMENT}>
           {text}
@@ -286,13 +297,11 @@ function ScannerPanel() {
     <Panel
       title={mode === "photo" ? t("scannerTitle") : t("barcodeTitle")}
       lead={mode === "photo" ? t("scannerLead") : t("barcodeLead")}
+      fill={mode === "photo"}
     >
       <Switch label={t("scanMode")} value={mode} onChange={setMode} options={[["photo", t("photo")], ["barcode", t("barcodeTitle")]]} />
       {mode === "photo" ? (
-        <div className="flex flex-col gap-6">
-          <AIScanner />
-          <ScanHistory />
-        </div>
+        <AIScanner aside={<ScanHistory />} />
       ) : (
         <BarcodeAdd />
       )}
@@ -316,6 +325,12 @@ function TabContent() {
       );
     case "scanner":
       return <ScannerPanel />;
+    case "meals":
+      return (
+        <Panel title={t("mealsTitle")} lead={t("mealsLead")}>
+          <MealLog />
+        </Panel>
+      );
     case "recipes":
       return <RecipesPanel />;
   }
@@ -337,10 +352,12 @@ export function AppShell() {
   const c = useTranslations("chat");
   const today = format.dateTime(new Date(), { weekday: "long", day: "numeric", month: "long" });
 
-  // Opening: the top bar, then the cards fade up 12 px, 60 ms apart; the camera flies in on its own once the model loads
+  // Opening: the top bar, then the cards pop up 18 px with a small overshoot, 60 ms apart; the camera flies in on its
+  // own once the model loads
   useGSAP(
     () => {
-      gsap.from(".shell-in, .bento-card", { autoAlpha: 0, y: 12, duration: motionDuration(0.5), stagger: 0.06, ease: "power3.out" });
+      gsap.from(".shell-in", { autoAlpha: 0, y: -12, duration: motionDuration(0.5), stagger: 0.06, ease: "power3.out" });
+      gsap.from(".bento-card", { autoAlpha: 0, y: 18, scale: 0.97, duration: motionDuration(0.6), stagger: 0.06, delay: motionDuration(0.1), ease: POP });
     },
     { scope: root },
   );
@@ -353,7 +370,7 @@ export function AppShell() {
       if (!dir) return;
       const duration = motionDuration(0.32);
       gsap.fromTo(panel.current, { x: 32 * dir, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration, ease: "power3.out", clearProps: "transform" });
-      gsap.fromTo(".bento-card", { autoAlpha: 0, x: 16 * dir }, { autoAlpha: 1, x: 0, duration, stagger: 0.04, ease: "power3.out" });
+      gsap.fromTo(".bento-card", { autoAlpha: 0, x: 24 * dir, scale: 0.97 }, { autoAlpha: 1, x: 0, scale: 1, duration: motionDuration(0.5), stagger: 0.05, ease: POP });
     },
     { dependencies: [tab], scope: panel },
   );
@@ -398,14 +415,17 @@ export function AppShell() {
             <ProfileButton onOpen={() => setSettings(true)} />
           </span>
           <nav aria-label={t("sections")} className="hidden lg:block">
-            <ul className={`${TRACK} w-max`}>
+            <ul className={`${TRACK} relative w-max`}>
+              <li aria-hidden className="contents">
+                <PillMark active={tab} />
+              </li>
               {TAB_IDS.map((id) => (
                 <li key={id}>
                   <button
                     type="button"
                     aria-current={tab === id ? "page" : undefined}
                     onClick={() => setTab(id)}
-                    className="h-10 cursor-pointer whitespace-nowrap rounded-full px-4 text-[14px] font-medium transition-[transform,background-color,color] hover:bg-white/60 active:scale-[0.97] aria-[current=page]:bg-white aria-[current=page]:shadow-lift"
+                    className="relative h-10 cursor-pointer whitespace-nowrap rounded-full px-4 text-[14px] font-medium transition-[transform,background-color,color] hover:bg-white/60 active:scale-[0.97] aria-[current=page]:hover:bg-transparent"
                   >
                     {L.tab(id)}
                   </button>

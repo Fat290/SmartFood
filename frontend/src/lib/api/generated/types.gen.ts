@@ -35,7 +35,7 @@ export type AuthResponse = {
     /**
      * Access Token
      *
-     * JWT to send as `Authorization: Bearer <token>`
+     * JWT for API clients (`Authorization: Bearer <token>`); the web app uses the httpOnly session cookie set with it
      */
     access_token: string;
     /**
@@ -96,6 +96,18 @@ export type BarcodeRead = {
      * Small front photo from Open Food Facts
      */
     image_url: string | null;
+};
+
+/**
+ * Body_meals_analyze_meal
+ */
+export type BodyMealsAnalyzeMeal = {
+    /**
+     * File
+     *
+     * Photo of the dish, JPEG, PNG or WebP, at most 10 MB
+     */
+    file: Blob | File;
 };
 
 /**
@@ -344,6 +356,12 @@ export type ConfirmItem = {
      */
     assessment_id?: string | null;
     /**
+     * Merged Assessment Ids
+     *
+     * Other detections of the same food shown as this one row; confirmed with it
+     */
+    merged_assessment_ids?: Array<string>;
+    /**
      * Name
      *
      * Name as reviewed by the user
@@ -493,6 +511,54 @@ export type DayOutcomeRead = {
      * Waste records that day
      */
     discarded: number;
+};
+
+/**
+ * DishDraftRead
+ *
+ * What the photo looks like to the model, for the user to correct. Only names and grams come from the model.
+ */
+export type DishDraftRead = {
+    /**
+     * Dish
+     *
+     * Dish name the model gave; empty when it saw no food
+     */
+    dish: string;
+    /**
+     * Ingredients
+     *
+     * Ingredients with their USDA match
+     */
+    ingredients: Array<DraftIngredientRead>;
+};
+
+/**
+ * DraftIngredientRead
+ */
+export type DraftIngredientRead = {
+    /**
+     * Label
+     *
+     * Ingredient name for the user (Vietnamese)
+     */
+    label: string;
+    /**
+     * Name
+     *
+     * Generic English name the USDA match was searched with
+     */
+    name: string;
+    /**
+     * Grams
+     *
+     * Weight the model guessed; the user corrects it
+     */
+    grams: number;
+    /**
+     * Best USDA match; null when none was found (not counted)
+     */
+    food: FoodRead | null;
 };
 
 /**
@@ -744,6 +810,32 @@ export type EntryUpdate = {
 };
 
 /**
+ * FoodRead
+ */
+export type FoodRead = {
+    /**
+     * Fdc Id
+     *
+     * USDA FoodData Central id
+     */
+    fdc_id: number;
+    /**
+     * Description
+     *
+     * USDA description, e.g. 'Rice noodles, cooked'
+     */
+    description: string;
+    /**
+     * Per 100G
+     *
+     * Shown nutrients per 100 g. Per nutrient [amount, unit], e.g. {"energy_kcal": [165.0, "kcal"], "protein": [31.0, "g"]}
+     */
+    per_100g: {
+        [key: string]: Array<unknown>;
+    };
+};
+
+/**
  * FreshnessEventRead
  */
 export type FreshnessEventRead = {
@@ -927,6 +1019,12 @@ export type KitchenProfile = {
      * Eating goals, e.g. lose weight, more protein
      */
     goals?: Array<string>;
+    /**
+     * Daily Kcal Target
+     *
+     * The user's own kcal/day target; null: none
+     */
+    daily_kcal_target?: number | null;
 };
 
 /**
@@ -971,6 +1069,12 @@ export type KitchenProfileUpdate = {
      * Eating goals
      */
     goals?: Array<string> | null;
+    /**
+     * Daily Kcal Target
+     *
+     * kcal/day target; null clears it
+     */
+    daily_kcal_target?: number | null;
 };
 
 /**
@@ -989,6 +1093,124 @@ export type LoginRequest = {
      * Account password
      */
     password: string;
+};
+
+/**
+ * MealCreate
+ */
+export type MealCreate = {
+    /**
+     * Dish Name
+     *
+     * Dish name
+     */
+    dish_name: string;
+    /**
+     * Eaten On
+     *
+     * Day it was eaten; default today
+     */
+    eaten_on?: string | null;
+    /**
+     * Ingredients
+     *
+     * What was in it
+     */
+    ingredients: Array<MealIngredientIn>;
+};
+
+/**
+ * MealDayRead
+ */
+export type MealDayRead = {
+    /**
+     * Day
+     *
+     * The day
+     */
+    day: string;
+    /**
+     * Meals
+     *
+     * Meals logged that day, first first
+     */
+    meals: Array<MealRead>;
+    /**
+     * Totals
+     *
+     * The day's sum. Per nutrient [amount, unit], e.g. {"energy_kcal": [165.0, "kcal"], "protein": [31.0, "g"]}
+     */
+    totals: {
+        [key: string]: Array<unknown>;
+    };
+    /**
+     * Target Kcal
+     *
+     * The user's own kcal/day target from the kitchen profile; null: none
+     */
+    target_kcal: number | null;
+};
+
+/**
+ * MealIngredientIn
+ */
+export type MealIngredientIn = {
+    /**
+     * Label
+     *
+     * Ingredient name as the user confirmed it
+     */
+    label: string;
+    /**
+     * Grams
+     *
+     * Grams eaten
+     */
+    grams: number;
+    /**
+     * Fdc Id
+     *
+     * USDA food to count it as; null: logged without figures
+     */
+    fdc_id?: number | null;
+};
+
+/**
+ * MealIngredientRead
+ */
+export type MealIngredientRead = {
+    /**
+     * Label
+     *
+     * Ingredient name
+     */
+    label: string;
+    /**
+     * Grams
+     *
+     * Grams eaten
+     */
+    grams: number;
+    /**
+     * Fdc Id
+     *
+     * USDA food it was counted as
+     */
+    fdc_id: number | null;
+    /**
+     * Description
+     *
+     * USDA description it was counted as
+     */
+    description: string | null;
+    /**
+     * Nutrients
+     *
+     * For these grams. Per nutrient [amount, unit], e.g. {"energy_kcal": [165.0, "kcal"], "protein": [31.0, "g"]}
+     */
+    nutrients: {
+        [key: string]: Array<unknown>;
+    };
 };
 
 /**
@@ -1043,6 +1265,50 @@ export type MealPlanRequest = {
      * Days to plan, today first
      */
     days?: number;
+};
+
+/**
+ * MealRead
+ */
+export type MealRead = {
+    /**
+     * Id
+     *
+     * Meal id
+     */
+    id: string;
+    /**
+     * Dish Name
+     *
+     * Dish name
+     */
+    dish_name: string;
+    /**
+     * Eaten On
+     *
+     * Day eaten
+     */
+    eaten_on: string;
+    /**
+     * Ingredients
+     *
+     * Ingredients with their figures
+     */
+    ingredients: Array<MealIngredientRead>;
+    /**
+     * Totals
+     *
+     * Whole meal, from USDA FoodData Central. Per nutrient [amount, unit], e.g. {"energy_kcal": [165.0, "kcal"], "protein": [31.0, "g"]}
+     */
+    totals: {
+        [key: string]: Array<unknown>;
+    };
+    /**
+     * Created At
+     *
+     * When it was logged
+     */
+    created_at: string;
 };
 
 /**
@@ -1201,6 +1467,24 @@ export type NotificationRead = {
      * When it was raised
      */
     scheduled_at: string;
+};
+
+/**
+ * OpinionRead
+ */
+export type OpinionRead = {
+    /**
+     * Name
+     *
+     * Food name this model gave
+     */
+    name: string;
+    /**
+     * Freshness
+     *
+     * State this model gave; null when it gave none
+     */
+    freshness: 'Fresh' | 'Semi-Fresh' | 'Rotten' | null;
 };
 
 /**
@@ -1550,6 +1834,20 @@ export type ScanItemRead = {
      */
     is_confirmed: boolean;
     /**
+     * What the ONNX models said (detector name, classifier state)
+     */
+    detector: OpinionRead | null;
+    /**
+     * What the Gemini cross-check said
+     */
+    llm: OpinionRead | null;
+    /**
+     * Disagree
+     *
+     * ONNX and Gemini gave a different food or state: ask the user to review it
+     */
+    disagree: boolean;
+    /**
      * Advice
      *
      * Hard-coded advice for the state (never generated)
@@ -1567,6 +1865,24 @@ export type ScanItemRead = {
      * The catalogue food is one of the 7 classifier foods
      */
     freshness_supported: boolean;
+    /**
+     * Default Unit
+     *
+     * Unit of the matching catalogue food; null when there is none
+     */
+    default_unit: 'pcs' | 'g' | 'kg' | 'ml' | 'l' | 'pack' | 'bunch' | 'bulb' | null;
+    /**
+     * Suggested Zone
+     *
+     * Where to keep it: the zone with the latest FoodKeeper date (not the freezer unless it is the only one)
+     */
+    suggested_zone: 'Fridge' | 'Freezer' | 'Pantry';
+    /**
+     * Storage
+     *
+     * USDA FoodKeeper per zone if bought today (date as if fresh; show none for Semi-Fresh or Rotten)
+     */
+    storage: Array<ZoneAdviceRead>;
 };
 
 /**
@@ -2437,12 +2753,37 @@ export type AuthGoogleLoginResponses = {
 
 export type AuthGoogleLoginResponse = AuthGoogleLoginResponses[keyof AuthGoogleLoginResponses];
 
+export type AuthLogoutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/logout';
+};
+
+export type AuthLogoutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AuthLogoutResponse = AuthLogoutResponses[keyof AuthLogoutResponses];
+
 export type UsersReadMeData = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/v1/users/me';
 };
+
+export type UsersReadMeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UsersReadMeError = UsersReadMeErrors[keyof UsersReadMeErrors];
 
 export type UsersReadMeResponses = {
     /**
@@ -2485,6 +2826,15 @@ export type UsersReadKitchenProfileData = {
     url: '/api/v1/users/me/kitchen-profile';
 };
 
+export type UsersReadKitchenProfileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UsersReadKitchenProfileError = UsersReadKitchenProfileErrors[keyof UsersReadKitchenProfileErrors];
+
 export type UsersReadKitchenProfileResponses = {
     /**
      * Successful Response
@@ -2525,6 +2875,15 @@ export type HouseholdsReadHouseholdData = {
     query?: never;
     url: '/api/v1/households/me';
 };
+
+export type HouseholdsReadHouseholdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type HouseholdsReadHouseholdError = HouseholdsReadHouseholdErrors[keyof HouseholdsReadHouseholdErrors];
 
 export type HouseholdsReadHouseholdResponses = {
     /**
@@ -2567,6 +2926,15 @@ export type HouseholdsRegenerateInviteCodeData = {
     url: '/api/v1/households/me/invite-code';
 };
 
+export type HouseholdsRegenerateInviteCodeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type HouseholdsRegenerateInviteCodeError = HouseholdsRegenerateInviteCodeErrors[keyof HouseholdsRegenerateInviteCodeErrors];
+
 export type HouseholdsRegenerateInviteCodeResponses = {
     /**
      * Successful Response
@@ -2607,6 +2975,15 @@ export type HouseholdsLeaveHouseholdData = {
     query?: never;
     url: '/api/v1/households/me/leave';
 };
+
+export type HouseholdsLeaveHouseholdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type HouseholdsLeaveHouseholdError = HouseholdsLeaveHouseholdErrors[keyof HouseholdsLeaveHouseholdErrors];
 
 export type HouseholdsLeaveHouseholdResponses = {
     /**
@@ -2653,6 +3030,15 @@ export type StorageListLocationsData = {
     query?: never;
     url: '/api/v1/storage/locations';
 };
+
+export type StorageListLocationsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StorageListLocationsError = StorageListLocationsErrors[keyof StorageListLocationsErrors];
 
 export type StorageListLocationsResponses = {
     /**
@@ -2965,6 +3351,15 @@ export type InventoryGetSummaryData = {
     url: '/api/v1/inventory/summary';
 };
 
+export type InventoryGetSummaryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InventoryGetSummaryError = InventoryGetSummaryErrors[keyof InventoryGetSummaryErrors];
+
 export type InventoryGetSummaryResponses = {
     /**
      * Successful Response
@@ -3197,6 +3592,15 @@ export type ShoppingListSuggestionsData = {
     query?: never;
     url: '/api/v1/shopping/suggestions';
 };
+
+export type ShoppingListSuggestionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ShoppingListSuggestionsError = ShoppingListSuggestionsErrors[keyof ShoppingListSuggestionsErrors];
 
 export type ShoppingListSuggestionsResponses = {
     /**
@@ -3538,6 +3942,15 @@ export type AdvisoryMarkAllNotificationsReadData = {
     url: '/api/v1/advisory/notifications/read-all';
 };
 
+export type AdvisoryMarkAllNotificationsReadErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdvisoryMarkAllNotificationsReadError = AdvisoryMarkAllNotificationsReadErrors[keyof AdvisoryMarkAllNotificationsReadErrors];
+
 export type AdvisoryMarkAllNotificationsReadResponses = {
     /**
      * Response Advisory Mark All Notifications Read
@@ -3648,6 +4061,15 @@ export type AssistantCreateConversationData = {
     url: '/api/v1/assistant/conversations';
 };
 
+export type AssistantCreateConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AssistantCreateConversationError = AssistantCreateConversationErrors[keyof AssistantCreateConversationErrors];
+
 export type AssistantCreateConversationResponses = {
     /**
      * Successful Response
@@ -3745,12 +4167,167 @@ export type AssistantSendMessageResponses = {
     200: unknown;
 };
 
+export type MealsAnalyzeMealData = {
+    body: BodyMealsAnalyzeMeal;
+    path?: never;
+    query?: never;
+    url: '/api/v1/meals/analyze';
+};
+
+export type MealsAnalyzeMealErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MealsAnalyzeMealError = MealsAnalyzeMealErrors[keyof MealsAnalyzeMealErrors];
+
+export type MealsAnalyzeMealResponses = {
+    /**
+     * Successful Response
+     */
+    200: DishDraftRead;
+};
+
+export type MealsAnalyzeMealResponse = MealsAnalyzeMealResponses[keyof MealsAnalyzeMealResponses];
+
+export type MealsSearchFoodsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         *
+         * English food name, e.g. 'rice noodles'
+         */
+        q: string;
+    };
+    url: '/api/v1/meals/foods';
+};
+
+export type MealsSearchFoodsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MealsSearchFoodsError = MealsSearchFoodsErrors[keyof MealsSearchFoodsErrors];
+
+export type MealsSearchFoodsResponses = {
+    /**
+     * Response Meals Search Foods
+     *
+     * Successful Response
+     */
+    200: Array<FoodRead>;
+};
+
+export type MealsSearchFoodsResponse = MealsSearchFoodsResponses[keyof MealsSearchFoodsResponses];
+
+export type MealsMealDayData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Day
+         *
+         * YYYY-MM-DD; default today
+         */
+        day?: string | null;
+    };
+    url: '/api/v1/meals';
+};
+
+export type MealsMealDayErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MealsMealDayError = MealsMealDayErrors[keyof MealsMealDayErrors];
+
+export type MealsMealDayResponses = {
+    /**
+     * Successful Response
+     */
+    200: MealDayRead;
+};
+
+export type MealsMealDayResponse = MealsMealDayResponses[keyof MealsMealDayResponses];
+
+export type MealsCreateMealData = {
+    body: MealCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/meals';
+};
+
+export type MealsCreateMealErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MealsCreateMealError = MealsCreateMealErrors[keyof MealsCreateMealErrors];
+
+export type MealsCreateMealResponses = {
+    /**
+     * Successful Response
+     */
+    201: MealRead;
+};
+
+export type MealsCreateMealResponse = MealsCreateMealResponses[keyof MealsCreateMealResponses];
+
+export type MealsDeleteMealData = {
+    body?: never;
+    path: {
+        /**
+         * Meal Id
+         */
+        meal_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meals/{meal_id}';
+};
+
+export type MealsDeleteMealErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MealsDeleteMealError = MealsDeleteMealErrors[keyof MealsDeleteMealErrors];
+
+export type MealsDeleteMealResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type MealsDeleteMealResponse = MealsDeleteMealResponses[keyof MealsDeleteMealResponses];
+
 export type NotificationsPushStatusData = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/v1/notifications/push';
 };
+
+export type NotificationsPushStatusErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type NotificationsPushStatusError = NotificationsPushStatusErrors[keyof NotificationsPushStatusErrors];
 
 export type NotificationsPushStatusResponses = {
     /**

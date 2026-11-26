@@ -23,7 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { gsap, motionDuration, useGSAP } from "@/lib/motion";
+import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { recipesSuggestMutation, usersReadKitchenProfileOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { shoppingAddItem } from "@/lib/api/generated/sdk.gen";
 import type { RecipeSuggestionRead, SuggestRequest } from "@/lib/api/generated/types.gen";
@@ -111,9 +111,9 @@ export function RecipeWizard() {
   useGSAP(
     () => {
       gsap.to(".step-fill", { scaleX: (i: number) => (i <= step ? 1 : 0), duration: motionDuration(0.45), ease: "power3.inOut", stagger: 0.06 });
-      gsap.fromTo(".step-body", { autoAlpha: 0, x: direction.current * 24 }, { autoAlpha: 1, x: 0, duration: motionDuration(0.35), ease: "power3.out" });
+      gsap.fromTo(".step-body", { autoAlpha: 0, x: direction.current * 24 }, { autoAlpha: 1, x: 0, duration: motionDuration(0.35), ease: POP });
       if (step === 2) {
-        gsap.fromTo(".recipe-card", { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: motionDuration(0.4), stagger: 0.08, delay: motionDuration(0.1), ease: "power3.out" });
+        gsap.fromTo(".recipe-card", { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: motionDuration(0.4), stagger: 0.08, delay: motionDuration(0.1), ease: POP });
         // The match figures count up as their card lands
         root.current!.querySelectorAll<HTMLElement>(".match-figure").forEach((el, i) => {
           const target = Number(el.dataset.value);

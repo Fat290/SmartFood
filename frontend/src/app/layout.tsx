@@ -27,7 +27,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${jakarta.variable} ${doto.variable} h-full antialiased`}>
-      <body className="min-h-full">
+      {/* Browser extensions add attributes to <body> before React loads (seen: __processed_…__="true"); this only
+          silences that one-level attribute mismatch, real hydration bugs below still report */}
+      <body className="min-h-full" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>

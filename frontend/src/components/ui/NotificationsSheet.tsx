@@ -11,8 +11,9 @@ import {
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import type { NotificationRead } from "@/lib/api/generated/types.gen";
 import { errorText } from "@/lib/auth";
+import { PillMark } from "@/components/ui/PillMark";
 import { useLabels } from "@/lib/i18n";
-import { gsap, motionDuration, useGSAP } from "@/lib/motion";
+import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { foodIcon, useShelfLife } from "@/components/ui/FridgeInventory";
 import { useFoodStore, type FoodItem } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -167,7 +168,7 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
 
   useGSAP(
     () => {
-      if (open) gsap.from(".notes-body", { x: 32, autoAlpha: 0, duration: motionDuration(0.32), ease: "power3.out", clearProps: "transform" });
+      if (open) gsap.from(".notes-body", { x: 32, autoAlpha: 0, duration: motionDuration(0.45), ease: POP, clearProps: "transform" });
     },
     { dependencies: [open], scope: dialog },
   );
@@ -227,9 +228,10 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
               <X size={20} strokeWidth={1.5} aria-hidden />
             </button>
           </div>
-          <div role="group" aria-label={t("filter")} className="flex w-fit gap-0.5 rounded-full bg-ink/6 p-1">
+          <div role="group" aria-label={t("filter")} className="relative flex w-fit gap-0.5 rounded-full bg-ink/6 p-1">
+            <PillMark active={view} />
             {(["todo", "all"] as const).map((v) => (
-              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className="h-9 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[background-color] hover:bg-white/60 aria-pressed:bg-white aria-pressed:shadow-lift">
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className="relative h-9 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[background-color] hover:bg-white/60 aria-pressed:hover:bg-transparent">
                 {t(`view.${v}`, { count: v === "todo" ? unread.length : cards.length })}
               </button>
             ))}

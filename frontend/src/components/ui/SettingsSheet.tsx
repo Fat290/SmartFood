@@ -1,5 +1,6 @@
 "use client";
 
+import { PillMark } from "@/components/ui/PillMark";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, LogOut, RefreshCw, UserMinus, X } from "lucide-react";
@@ -16,9 +17,10 @@ import {
   usersUpdateKitchenProfileMutation,
   usersUpdateMeMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
+import { authLogout } from "@/lib/api/generated/sdk.gen";
 import type { KitchenProfile } from "@/lib/api/generated/types.gen";
-import { errorText, setToken } from "@/lib/auth";
-import { gsap, motionDuration, useGSAP } from "@/lib/motion";
+import { errorText, setSignedIn } from "@/lib/auth";
+import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { LOCALES, setLocale, useLocale, type Locale } from "@/lib/i18n";
 import { useFoodStore } from "@/store/useFoodStore";
 import { PushToggle } from "@/components/ui/PushToggle";
@@ -83,9 +85,12 @@ function Account() {
         </p>
         <button
           type="button"
+          // The cookie is httpOnly: only the backend can clear it. Signed out here even if that call fails (offline)
           onClick={() => {
-            queryClient.clear();
-            setToken(null);
+            void authLogout().finally(() => {
+              queryClient.clear();
+              setSignedIn(false);
+            });
           }}
           className={`${SMALL_BTN} w-fit bg-pill hover:bg-ink/10`}
         >
@@ -354,7 +359,8 @@ function Language() {
   const locale = useLocale();
   return (
     <Section title={t("language")}>
-      <div role="group" aria-label={t("language")} className="flex gap-0.5 rounded-full bg-ink/6 p-1">
+      <div role="group" aria-label={t("language")} className="relative flex gap-0.5 rounded-full bg-ink/6 p-1">
+        <PillMark active={locale} />
         {(Object.keys(LOCALES) as Locale[]).map((l) => (
           <button
             key={l}
@@ -362,7 +368,7 @@ function Language() {
             lang={l}
             aria-pressed={locale === l}
             onClick={() => setLocale(l)}
-            className="h-9 flex-1 cursor-pointer rounded-full text-[13px] font-medium transition-[transform,background-color] hover:bg-white/60 active:scale-[0.97] aria-pressed:bg-white aria-pressed:shadow-lift"
+            className="relative h-9 flex-1 cursor-pointer rounded-full text-[13px] font-medium transition-[transform,background-color] hover:bg-white/60 active:scale-[0.97] aria-pressed:hover:bg-transparent"
           >
             {LOCALES[l]}
           </button>
@@ -385,7 +391,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
 
   useGSAP(
     () => {
-      if (open) gsap.from(".sheet-body", { x: 32, autoAlpha: 0, duration: motionDuration(0.32), ease: "power3.out", clearProps: "transform" });
+      if (open) gsap.from(".sheet-body", { x: 32, autoAlpha: 0, duration: motionDuration(0.45), ease: POP, clearProps: "transform" });
     },
     { dependencies: [open], scope: dialog },
   );

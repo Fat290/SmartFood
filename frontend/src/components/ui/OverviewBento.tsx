@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { CalendarDays, ChefHat, List, ScanLine, type LucideIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
@@ -57,10 +58,13 @@ export function Ticks({ value, filled, empty = "bg-ink/8" }: { value: number; fi
   );
 }
 
-const ACTION = "flex flex-col justify-between gap-4 rounded-2xl p-3.5 text-left text-[13px] font-medium leading-5 transition-[transform,background-color] active:scale-[0.97] cursor-pointer";
+const ACTION = "flex flex-col justify-between gap-4 rounded-2xl p-3.5 text-left text-[13px] font-medium leading-5 transition-[transform,background-color,translate] hover:-translate-y-0.5 active:scale-[0.97] cursor-pointer";
 
 // Score bands pick the mesh: green on track, orange when things should be used soon, pink-red when it is bad.
 // An aggregate of classifier states, never a day count
+// WebGL cannot render on the server
+export const LiquidBackdrop = dynamic(() => import("@/components/canvas/LiquidBackdrop"), { ssr: false });
+
 export const BANDS = [
   { from: 70, mesh: "mesh-fresh", label: "onTrack" },
   { from: 40, mesh: "mesh-ripe", label: "useSoonFirst" },
@@ -103,14 +107,21 @@ function FreshnessScore() {
   return (
     // The mesh follows the score band. Text sits where its contrast holds (DESIGN.md rule 4): ink on the light top,
     // the white figure on the saturated middle (24 px+, 3:1), white counts on the deep bottom (4.5:1)
-    <section aria-label={t("score")} className={`bento-card card ${band.mesh} sheen flex min-h-72 flex-col justify-between gap-5 p-6`}>
+    <section
+      aria-label={t("score")}
+      className={`bento-card card lift ${band.mesh} sheen relative isolate flex min-h-72 border-0 flex-col justify-between gap-4 overflow-hidden p-6 2xl:min-h-0 2xl:p-5`}
+    >
+      {/* Decoration: liquid colour over the whole card, its hue following the score; the CSS mesh shows without WebGL */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        <LiquidBackdrop score={score ?? 100} />
+      </span>
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-[15px] font-medium leading-5">{t("score")}</h2>
         <span className="rounded-full bg-lime px-2.5 py-1 text-[12px] font-medium leading-4">{t("items", { count: s?.total_items ?? 0 })}</span>
       </div>
       <div className="flex flex-col items-center gap-3 text-white">
         <p className="flex items-baseline gap-1 font-dot font-semibold leading-none">
-          <span ref={figure} className="text-[clamp(80px,8vw,120px)] tabular-nums">
+          <span ref={figure} className="text-[clamp(72px,5.5vw,104px)] tabular-nums">
             {score ?? "--"}
           </span>
           <span className="text-[24px]">/100</span>
@@ -151,7 +162,7 @@ function ExpiringNext() {
   const spoiled = items.filter((i) => i.freshness === "Rotten").length;
 
   return (
-    <section aria-label={t("expiringNext")} className="bento-card card flex min-h-64 flex-col gap-1 p-2">
+    <section aria-label={t("expiringNext")} className="bento-card card lift flex min-h-64 flex-col gap-1 p-2 2xl:min-h-0">
       <div className="px-3 pt-3 pb-1">
         <CardHead title={t("expiringNext")}>
           <button type="button" onClick={() => setTab("calendar")} className="cursor-pointer text-[12px] font-medium leading-4 text-body underline-offset-4 hover:text-ink hover:underline">
@@ -205,9 +216,9 @@ function StorageZones() {
   );
 
   return (
-    <section ref={root} aria-label={t("zones")} className="bento-card card flex min-h-64 flex-col gap-4 p-6">
+    <section ref={root} aria-label={t("zones")} className="bento-card card lift flex min-h-64 flex-col gap-4 p-6 2xl:min-h-0 2xl:gap-3 2xl:p-5">
       <CardHead title={t("zones")} lead={t("zonesLead")} />
-      <ul className="flex flex-1 flex-col justify-center gap-4">
+      <ul className="flex flex-1 flex-col justify-center gap-4 2xl:min-h-0 2xl:gap-3">
         {LOCATIONS.map((zone) => {
           const inZone = items.filter((i) => i.location === zone);
           const pct = freshnessScore(inZone);
@@ -241,8 +252,9 @@ const ACTIONS: { tab: Tab; Icon: LucideIcon; tint: string }[] = [
 function QuickActions() {
   const t = useTranslations("overview");
   const setTab = useSceneStore((s) => s.setTab);
+
   return (
-    <section aria-label={t("quick")} className="bento-card card flex min-h-64 flex-col gap-2 p-2">
+    <section aria-label={t("quick")} className="bento-card card lift flex min-h-64 flex-col gap-2 p-2 2xl:min-h-0">
       <div className="px-3 pt-3 pb-1">
         <CardHead title={t("quick")} />
       </div>
@@ -257,6 +269,7 @@ function QuickActions() {
                 {[96, 64, 36].map((d) => (
                   <span key={d} className="absolute left-0 top-0 -translate-1/2 rounded-full border border-white/70" style={{ width: d, height: d }} />
                 ))}
+
                 <Icon size={20} strokeWidth={1.75} className="absolute left-0 top-0 -translate-1/2 text-white" />
               </span>
             </button>
@@ -277,14 +290,16 @@ export function OverviewBento() {
   return (
     // The 3D kitchen is the hero of Home (60% on desktop, 2026-11-21): the figures stack in the narrower column beside
     // it, two side by side only where that column is wide enough; the chart comes last, after what needs action
-    <div className="grid gap-4 2xl:grid-cols-2">
-      <FreshnessScore />
-      <ExpiringNext />
-      <StorageZones />
-      <QuickActions />
-      <div className="2xl:col-span-2">
-        <ConsumptionChart />
+    // Wide screens (2026-11-26): the four cards are a 2x2 exactly as tall as the content row, so they fit one screen
+    // and read close to square; the chart follows below the fold
+    <div className="flex flex-col gap-4 2xl:h-full">
+      <div className="grid gap-4 2xl:h-full 2xl:shrink-0 2xl:grid-cols-2 2xl:grid-rows-2">
+        <FreshnessScore />
+        <ExpiringNext />
+        <StorageZones />
+        <QuickActions />
       </div>
+      <ConsumptionChart />
     </div>
   );
 }
@@ -304,7 +319,7 @@ export function ConsumptionChart() {
   const [report, setReport] = useState(false);
 
   return (
-    <section aria-label={t("consumption")} className="bento-card card flex h-52 shrink-0 flex-col gap-3 p-5">
+    <section aria-label={t("consumption")} className="bento-card card lift flex h-52 shrink-0 flex-col gap-3 p-5">
       <CardHead title={t("consumption")} lead={t("last7")}>
         <p className="flex gap-4 text-[12px] font-medium leading-4 text-body">
           <span className="flex items-center gap-1.5">

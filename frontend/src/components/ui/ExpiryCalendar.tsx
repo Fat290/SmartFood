@@ -6,7 +6,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { foodIcon } from "@/components/ui/FridgeInventory";
-import { Flip, gsap, motionDuration, useGSAP } from "@/lib/motion";
+import { Flip, gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { advisoryGetCalendarOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { byUrgency, dateKey, daysUntil, showsDays, toFoodItem, useFoodStore, type ItemState } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -67,14 +67,14 @@ export function ExpiryCalendar() {
       const state = selState.current;
       selState.current = null;
       if (state) Flip.from(state, { duration: motionDuration(0.35), ease: "power3.inOut", targets: ".day-sel" });
-      gsap.fromTo(".day-row", { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: motionDuration(0.3), stagger: 0.05, ease: "power3.out" });
+      gsap.fromTo(".day-row", { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: motionDuration(0.3), stagger: 0.05, ease: POP });
     },
     { dependencies: [selected], scope: root },
   );
   useGSAP(
     () => {
       if (!direction.current) return;
-      gsap.fromTo(".cal-grid", { x: direction.current * 24, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: motionDuration(0.3), ease: "power3.out" });
+      gsap.fromTo(".cal-grid", { x: direction.current * 24, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: motionDuration(0.3), ease: POP });
     },
     { dependencies: [month.y, month.m], scope: root },
   );

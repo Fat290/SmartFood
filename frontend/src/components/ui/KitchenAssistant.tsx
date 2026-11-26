@@ -36,7 +36,7 @@ import { assistantSendMessage } from "@/lib/api/generated/sdk.gen";
 import type { ActionRead, ChatEvent, MessageRead, SourceRead } from "@/lib/api/generated/types.gen";
 import { errorText } from "@/lib/auth";
 import { useLabels } from "@/lib/i18n";
-import { gsap, motionDuration, useGSAP } from "@/lib/motion";
+import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { byUrgency, useFoodStore } from "@/store/useFoodStore";
 
@@ -282,7 +282,7 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
 
   useGSAP(
     () => {
-      if (open) gsap.from(".chat-body", { y: 16, scale: 0.98, autoAlpha: 0, transformOrigin: "100% 100%", duration: motionDuration(0.3), ease: "power3.out", clearProps: "transform" });
+      if (open) gsap.from(".chat-body", { y: 16, scale: 0.98, autoAlpha: 0, transformOrigin: "100% 100%", duration: motionDuration(0.45), ease: POP, clearProps: "transform" });
     },
     { dependencies: [open], scope: dialog },
   );

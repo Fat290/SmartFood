@@ -1,11 +1,13 @@
 "use client";
 
+import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Clock, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { usersReadKitchenProfileOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { recipesPlanWeek, shoppingAddItem } from "@/lib/api/generated/sdk.gen";
 import type { IngredientRead } from "@/lib/api/generated/types.gen";
+import { popIn, useGSAP } from "@/lib/motion";
 
 const BTN = "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 text-[14px] font-medium transition-[transform,background-color,opacity] active:scale-[0.97]";
 
@@ -42,14 +44,20 @@ export function MealPlan() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [{ _id: "shoppingListItems" }] }),
   });
 
+  const root = useRef<HTMLDivElement>(null);
+  // The week pops in day by day once it is planned; opening a day pops its steps in
+  useGSAP(() => void (plan.isSuccess && popIn(".plan-in", { stagger: 0.05 })), { dependencies: [plan.isSuccess], scope: root });
+  const { contextSafe } = useGSAP({ scope: root });
+  const steps = contextSafe((d: HTMLDetailsElement) => void (d.open && popIn(d.querySelectorAll(".plan-step"), { stagger: 0.05 }, { y: 8 })));
+
   if (plan.isPending) return <p role="status" className="rounded-2xl bg-tile p-4 text-[13px] leading-5 text-body">{t("planning")}</p>;
   if (plan.isError) return <p role="alert" className="rounded-2xl bg-tile p-4 text-[13px] leading-5 text-rotten-ink">{r("failed")}</p>;
 
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={root} className="flex flex-col gap-4">
       {plan.data.unplanned.length ? (
-        <div className="flex flex-col gap-2 rounded-2xl bg-tile p-3">
+        <div className="plan-in flex flex-col gap-2 rounded-2xl bg-tile p-3">
           <p className="text-[12px] font-medium leading-4 text-body">{t("unplanned")}</p>
           <ul className="flex flex-wrap gap-1">
             {plan.data.unplanned.map((u) => (
@@ -68,13 +76,13 @@ export function MealPlan() {
           const date = new Date(y, m - 1, day); // local midnight: `new Date("YYYY-MM-DD")` is UTC and can shift the weekday
           const meal = d.meal;
           return (
-            <li key={d.day} className="flex gap-3 rounded-2xl bg-tile p-3">
+            <li key={d.day} className="plan-in flex gap-3 rounded-2xl bg-tile p-3">
               <span className={`flex w-11 shrink-0 flex-col items-center gap-0.5 pt-0.5 ${i === 0 ? "text-ink" : "text-body"}`}>
                 <span className="text-[12px] leading-4">{i === 0 ? t("today") : weekday.format(date)}</span>
                 <span className="text-[20px] font-light leading-6 tabular-nums">{day}</span>
               </span>
               {meal ? (
-                <details className="group min-w-0 flex-1">
+                <details onToggle={(e) => steps(e.currentTarget)} className="group min-w-0 flex-1">
                   <summary className="flex cursor-pointer list-none flex-col gap-1.5 [&::-webkit-details-marker]:hidden">
                     <span className="text-[15px] font-medium leading-5">{meal.name}</span>
                     <span className="flex items-center gap-1.5 text-[12px] text-body">
@@ -94,7 +102,7 @@ export function MealPlan() {
                   </summary>
                   <ol className="mt-3 flex flex-col gap-2 border-t border-ink/8 pt-3 text-[13px] leading-5">
                     {meal.instructions.map((s, n) => (
-                      <li key={s} className="flex gap-2">
+                      <li key={s} className="plan-step flex gap-2">
                         <span className="font-medium text-muted">{n + 1}</span>
                         {s}
                       </li>

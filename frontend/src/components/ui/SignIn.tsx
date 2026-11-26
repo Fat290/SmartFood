@@ -1,13 +1,13 @@
 "use client";
 
+import { PillMark } from "@/components/ui/PillMark";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Script from "next/script";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Leaf } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { authGoogleLoginMutation, authLoginMutation, authRegisterMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
-import type { AuthResponse } from "@/lib/api/generated/types.gen";
-import { errorText, setToken, useToken } from "@/lib/auth";
+import { errorText, setSignedIn, useSignedIn } from "@/lib/auth";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 // The seeded dev account (backend/scripts/seed_data.py); the button only exists in `pnpm dev`
@@ -16,7 +16,7 @@ const DEMO = process.env.NODE_ENV === "development" ? { email: "demo@example.com
 const PRIMARY =
   "flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-ink text-[14px] font-medium text-white transition-[transform,background-color,opacity] hover:bg-ink/85 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60";
 const SEGMENT =
-  "h-9 flex-1 cursor-pointer rounded-full text-[13px] font-medium transition-[transform,background-color] hover:bg-white/60 active:scale-[0.97] aria-pressed:bg-white aria-pressed:shadow-lift";
+  "relative h-9 flex-1 cursor-pointer rounded-full text-[13px] font-medium transition-[transform,background-color] hover:bg-white/60 active:scale-[0.97] aria-pressed:hover:bg-transparent";
 
 // Google Identity Services, only the calls used here (a browser library, not a backend response type)
 type Gsi = {
@@ -28,6 +28,11 @@ type Gsi = {
   };
 };
 
+// Google Identity Services keeps one configuration per page: initialize once (a second call logs "initialize() is
+// called multiple times"), then hand each credential to whichever button is on screen
+let gsiInitialized = false;
+let onCredential: ((idToken: string) => void) | null = null;
+
 function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(() => typeof window !== "undefined" && "google" in window);
@@ -36,9 +41,19 @@ function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
     latest.current = onToken;
   });
   useEffect(() => {
+    const forward = (idToken: string) => latest.current(idToken);
+    onCredential = forward;
+    return () => {
+      if (onCredential === forward) onCredential = null;
+    };
+  }, []);
+  useEffect(() => {
     const google = (window as unknown as { google?: Gsi }).google;
     if (!ready || !google || !box.current || !GOOGLE_CLIENT_ID) return;
-    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => latest.current(r.credential) });
+    if (!gsiInitialized) {
+      google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => onCredential?.(r.credential) });
+      gsiInitialized = true;
+    }
     google.accounts.id.renderButton(box.current, { theme: "outline", shape: "pill", size: "large", text: "continue_with", width: box.current.offsetWidth });
   }, [ready]);
   return (
@@ -53,9 +68,10 @@ function SignInScreen() {
   const t = useTranslations("signIn");
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<"signin" | "register">("signin");
-  const done = (data: AuthResponse) => {
+  // The backend has set the session cookie with this response; the token in the body is for API clients, not kept
+  const done = () => {
     queryClient.clear(); // nothing cached from another account survives
-    setToken(data.access_token);
+    setSignedIn(true);
   };
   const login = useMutation({ ...authLoginMutation(), onSuccess: done });
   const register = useMutation({ ...authRegisterMutation(), onSuccess: done });
@@ -85,7 +101,8 @@ function SignInScreen() {
           </div>
         </div>
 
-        <div role="group" aria-label={t("account")} className="flex gap-0.5 rounded-full bg-ink/6 p-1">
+        <div role="group" aria-label={t("account")} className="relative flex gap-0.5 rounded-full bg-ink/6 p-1">
+          <PillMark active={mode} />
           <button type="button" aria-pressed={mode === "signin"} onClick={() => setMode("signin")} className={SEGMENT}>
             {t("signIn")}
           </button>
@@ -161,9 +178,9 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-/** Shows the app only with a token; otherwise the sign-in screen. Blank during the server render (token unknown). */
+/** Shows the app once signed in; otherwise the sign-in screen. Blank during the server render (not known yet). */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const token = useToken();
-  if (token === undefined) return null;
-  return token ? children : <SignInScreen />;
+  const signedIn = useSignedIn();
+  if (signedIn === undefined) return null;
+  return signedIn ? children : <SignInScreen />;
 }

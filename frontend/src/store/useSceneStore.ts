@@ -1,4 +1,4 @@
-import { CalendarDays, ChefHat, LayoutGrid, List, ScanLine, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChefHat, LayoutGrid, List, type LucideIcon, ScanLine, UtensilsCrossed } from "lucide-react";
 import { create } from "zustand";
 
 /** The five tabs of the pill nav (the 3D Kitchen tab was dropped 2026-11-22: Overview has the kitchen) (DESIGN.md, Tabs). split: the 3D studio card's share of the content row on desktop. */
@@ -8,6 +8,7 @@ export const TABS = {
   calendar: { label: "Calendar", Icon: CalendarDays, split: "32%" },
   scanner: { label: "Scanner", Icon: ScanLine, split: "32%" },
   recipes: { label: "Recipes", Icon: ChefHat, split: "32%" },
+  meals: { label: "Meals", Icon: UtensilsCrossed, split: "32%" }, // meal log (2026-11-26): no 3D object, camera stays on the overview angle
 } satisfies Record<string, { label: string; Icon: LucideIcon; split: string }>;
 export type Tab = keyof typeof TABS;
 export const TAB_IDS = Object.keys(TABS) as Tab[];

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Check, Image as ImageIcon, Plus, Trash2, Upload } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { CalendarDays, Camera, Check, ChevronDown, Image as ImageIcon, Minus, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
 import { foodIcon, FRESH_DOT } from "@/components/ui/FridgeInventory";
 import { ScanParticles, type ParticleBox } from "@/components/ui/ScanParticles";
@@ -13,14 +13,13 @@ import {
   visionCreateScanMutation,
   visionGetScanOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
-import type { ScanItemRead } from "@/lib/api/generated/types.gen";
-import { gsap, motionDuration, useGSAP } from "@/lib/motion";
+import type { BoxRead, ConfirmItem, ScanItemRead, ZoneAdviceRead } from "@/lib/api/generated/types.gen";
+import { gsap, motionDuration, POP, popIn, useGSAP } from "@/lib/motion";
 import { CATEGORIES, FRESHNESS, LOCATIONS, type FoodLocation, type Freshness } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 import { errorText } from "@/lib/auth";
 import { preparePhoto } from "@/lib/image";
 
-type Box = { x: number; y: number; w: number; h: number; tag: "above" | "below" }; // percent of the photo
 /** A row on the review list: an AI detection (assessmentId) or an item the user added by hand. */
 type Row = {
   id: string;
@@ -31,36 +30,82 @@ type Row = {
   freshness: Freshness | null; // null: not judged from the photo (packaged, dry goods)
   bestBefore: string; // "" lets the backend use the catalogue shelf life
   confidence?: number;
-  box?: Box;
   confirmed: boolean;
+  zone: FoodLocation;
+  suggestedZone?: FoodLocation;
+  storage: ZoneAdviceRead[]; // USDA FoodKeeper per zone, from the backend
+  unit: NonNullable<ConfirmItem["unit"]>;
+  dateTouched?: boolean; // the user picked a date: a zone change no longer replaces it
+  disagree?: boolean; // the backend found the detector and Gemini gave a different food or state
+  mergedIds: string[]; // other detections of the same food shown as this row ("Apple x 10")
+  quantity: number;
+  boxes: BoxRead[]; // where each detection of this row is on the photo, drawn only while the row is picked
 };
 
 const SAMPLE_PHOTO = "/demo/scan-sample.jpg";
-const BOX_STROKE: Record<Freshness, string> = { Fresh: "border-fresh", "Semi-Fresh": "border-semi", Rotten: "border-rotten" };
+// FoodKeeper's date for a zone, "" when it has none (the backend then uses the catalogue default)
+const zoneDate = (storage: ZoneAdviceRead[], zone: FoodLocation) => storage.find((z) => z.zone === zone)?.use_by ?? "";
 const WAITING = ["pending", "processing"];
 
 const fromItem = (i: ScanItemRead): Row => ({
   id: i.assessment_id,
   assessmentId: i.assessment_id,
   foodItemId: i.food_item_id,
-  name: i.name,
+  name: i.name.charAt(0).toUpperCase() + i.name.slice(1), // detector classes and some Gemini names come lowercase
   category: i.category ?? "Other",
   freshness: i.freshness ?? null,
-  bestBefore: "",
+  bestBefore: zoneDate(i.storage, i.suggested_zone),
   confidence: Math.min(i.detection_confidence, i.freshness_confidence ?? i.detection_confidence),
-  box: { x: i.box.x * 100, y: i.box.y * 100, w: i.box.width * 100, h: i.box.height * 100, tag: i.box.y > 0.08 ? "above" : "below" },
+  zone: i.suggested_zone,
+  suggestedZone: i.suggested_zone,
+  storage: i.storage,
   // Rule 1 human-in-the-loop: the backend decides which detections the user must confirm
   confirmed: !i.needs_confirmation,
+  disagree: i.disagree,
+  mergedIds: [],
+  quantity: 1,
+  unit: i.default_unit ?? "pcs",
+  boxes: [i.box],
 });
+
+const UNITS = ["pcs", "g", "kg", "ml", "l", "pack", "bunch", "bulb"] as const satisfies readonly Row["unit"][];
+const LOW_CONFIDENCE = 0.6; // under this the card shows its one warning pill
+
+/** Same food in the same state is one row with a count: a market photo gives 29 detections but about 6 foods.
+ * The state stays part of the key, so 8 fresh and 2 spoiling apples are two rows with their own advice. */
+function groupItems(items: ScanItemRead[]): Row[] {
+  const rows = new Map<string, Row>();
+  for (const i of items) {
+    const key = `${i.name.trim().toLowerCase()}|${i.freshness ?? ""}`;
+    const row = rows.get(key);
+    if (!row) {
+      rows.set(key, fromItem(i));
+      continue;
+    }
+    const next = fromItem(i);
+    rows.set(key, {
+      ...row,
+      mergedIds: [...row.mergedIds, i.assessment_id],
+      quantity: row.quantity + 1,
+      boxes: [...row.boxes, i.box],
+      confidence: Math.min(row.confidence ?? 1, next.confidence ?? 1),
+      confirmed: row.confirmed && next.confirmed,
+      disagree: row.disagree || next.disagree,
+    });
+  }
+  return [...rows.values()];
+}
 
 // Stable references: `boxes` is a useGSAP dependency of ScanParticles, and a fresh [] on every render (upload done,
 // each status poll) would tear the particle cloud down and rebuild it from scratch
 const NO_BOXES: ParticleBox[] = [];
 const noop = () => {};
 
-/** 02_AI_Scanner: upload, the backend analyses in the background (polled), the user reviews and confirms. */
-export function AIScanner() {
+/** 02_AI_Scanner: upload, the backend analyses in the background (polled), the user reviews and confirms.
+ * `aside` (the scan history) sits under the photo on desktop and after the review list on a phone. */
+export function AIScanner({ aside }: { aside?: ReactNode }) {
   const t = useTranslations("scanner");
+  const format = useFormatter();
   const L = useLabels();
   const root = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -71,7 +116,6 @@ export function AIScanner() {
   const [edits, setEdits] = useState<Record<string, Partial<Row>>>({});
   const [removed, setRemoved] = useState<string[]>([]);
   const [manual, setManual] = useState<Row[]>([]);
-  const [zone, setZone] = useState<FoodLocation>("Fridge");
   const [saved, setSaved] = useState<number | null>(null);
 
   const upload = useMutation({ ...visionCreateScanMutation(), onSuccess: (scan) => setScanId(scan.id) });
@@ -95,11 +139,15 @@ export function AIScanner() {
   const [pickError, setPickError] = useState<string | null>(null); // a file refused before upload (lib/image.ts)
   const failed = pickError || upload.error || status === "failed";
   const rows: Row[] = [
-    ...(scan.data?.status === "done" ? scan.data.items : [])
-      .filter((i) => !removed.includes(i.assessment_id))
-      .map((i) => ({ ...fromItem(i), ...edits[i.assessment_id] })),
+    ...groupItems(scan.data?.status === "done" ? scan.data.items : [])
+      .filter((r) => !removed.includes(r.id))
+      .map((r) => ({ ...r, ...edits[r.id] })),
     ...manual,
   ];
+  const [picked, setPicked] = useState<string | null>(null); // the row whose boxes are drawn on the photo
+  const pickedBoxes = rows.find((r) => r.id === picked)?.boxes ?? [];
+  // "Confirm all" ticks what the user has looked over; a row where the two models disagree is still ticked by hand
+  const easy = rows.filter((r) => r.assessmentId !== undefined && !r.confirmed && !r.disagree);
 
   useEffect(() => {
     if (!photo || photo.sample) return;
@@ -109,25 +157,38 @@ export function AIScanner() {
 
   useGSAP(
     () => {
-      if (photo) gsap.fromTo(".scan-photo", { autoAlpha: 0, scale: 1.03 }, { autoAlpha: 1, scale: 1, duration: motionDuration(0.5), ease: "power3.out" });
+      if (photo) gsap.fromTo(".scan-photo", { autoAlpha: 0, scale: 1.06 }, { autoAlpha: 1, scale: 1, duration: motionDuration(0.6), ease: POP });
     },
     { dependencies: [photo?.scan], scope: root },
   );
 
-  // The analysis resolved: each box locks on with a small overshoot, its tag follows, then the review rows land
+  // While the backend works a light line sweeps down the photo, over and over (endless, so never under reduced motion)
+  useGSAP(
+    () => {
+      if (analysing && motionDuration(1)) gsap.fromTo(".scan-sweep", { yPercent: -100 }, { yPercent: 100, duration: 1.8, ease: "power1.inOut", repeat: -1 });
+    },
+    { dependencies: [analysing, photo?.scan], scope: root },
+  );
+
+  // The analysis resolved: every box locks on one after another, holds, then clears (a row's boxes come back when it
+  // is tapped); the review rows pop in from the right
   useGSAP(
     () => {
       if (!photo || analysing) return;
-      const tl = gsap.timeline({ defaults: { duration: motionDuration(0.35), ease: "power3.out" } });
-      tl.fromTo(".scan-box", { autoAlpha: 0, scale: 1.25 }, { autoAlpha: 1, scale: 1, stagger: 0.08, ease: "back.out(2)" })
-        .fromTo(".scan-tag", { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, stagger: 0.08 }, "<0.1")
-        .fromTo(".scan-row", { autoAlpha: 0, x: 12 }, { autoAlpha: 1, x: 0, stagger: 0.06 }, "<");
+      gsap
+        .timeline()
+        .fromTo(".lock-box", { autoAlpha: 0, scale: 1.25 }, { autoAlpha: 1, scale: 1, duration: motionDuration(0.4), ease: POP, stagger: 0.08 })
+        .to(".lock-box", { autoAlpha: 0, duration: motionDuration(0.4), delay: motionDuration(0.9) });
+      popIn(".scan-row", { stagger: 0.06, delay: motionDuration(0.15) }, { x: 20, y: 0 });
     },
     { dependencies: [photo?.scan, analysing], scope: root },
   );
+  // A tapped row: its boxes spring onto the photo
+  useGSAP(() => void (picked && popIn(".pick-box", { stagger: 0.05 }, { scale: 1.2, y: 0 })), { dependencies: [picked], scope: root });
 
   function reset(next: { url: string; sample: boolean } | null) {
     setScanId(null);
+    setPicked(null);
     setEdits({});
     setRemoved([]);
     setManual([]);
@@ -165,23 +226,26 @@ export function AIScanner() {
   const keep = rows.filter((r) => r.freshness !== "Rotten"); // spoiled food is never stored (the backend refuses it too)
   const unnamed = rows.some((r) => !r.name.trim());
   const unconfirmed = rows.some((r) => !r.confirmed);
-  const section = storage.data?.flatMap((l) => l.sections).find((s) => s.zone === zone);
-  const blocked = unnamed || unconfirmed || !section || confirm.isPending;
+  const sections = storage.data?.flatMap((l) => l.sections) ?? [];
+  const sectionOf = (z: FoodLocation) => sections.find((s) => s.zone === z);
+  const noPlace = keep.some((r) => !sectionOf(r.zone));
+  const blocked = unnamed || unconfirmed || noPlace || confirm.isPending;
 
   function save() {
-    if (!scanId || !section) return;
+    if (!scanId || noPlace) return;
     confirm.mutate({
       path: { scan_id: scanId },
       body: {
         items: keep.map((r) => ({
           assessment_id: r.assessmentId ?? null,
+          merged_assessment_ids: r.mergedIds,
           name: r.name.trim(),
           food_item_id: r.foodItemId ?? null,
-          storage_section_id: section.id,
-          quantity: 1,
-          // Catalogue foods take their own unit; the backend needs one for anything else
-          unit: r.foodItemId ? null : "pcs",
-          expiry_date: r.bestBefore || null,
+          storage_section_id: sectionOf(r.zone)!.id,
+          quantity: r.quantity,
+          unit: r.unit,
+          // Rule 1: no date is stored for Use soon or Spoiled food, even one picked before the state changed
+          expiry_date: r.freshness === "Fresh" || r.freshness === null ? r.bestBefore || null : null,
           freshness: r.freshness,
           category: r.category,
         })),
@@ -192,7 +256,7 @@ export function AIScanner() {
   const statusText = failed
     ? (pickError ?? scan.data?.error_message ?? (upload.error && "detail" in upload.error ? errorText(upload.error) : t("uploadFailed")))
     : saved !== null
-      ? t("saved", { count: saved, zone: L.zone(zone) })
+      ? t("saved", { count: saved })
       : analysing
         ? t("reading")
         : photo
@@ -200,39 +264,47 @@ export function AIScanner() {
           : t("start");
 
   return (
-    <div ref={root} className="grid gap-2 lg:grid-cols-[minmax(0,560fr)_minmax(0,454fr)]">
-      {/* Left: camera / photo with the detection overlay */}
-      <div className="flex flex-col gap-2">
-        <div className="drawer-row relative aspect-4/3 overflow-hidden rounded-2xl bg-tile">
+    // Desktop: fills the panel; the left column stays put, only the item list scrolls, the save button stays in view
+    <div ref={root} className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,460fr)_minmax(0,554fr)]">
+      {/* Left: camera / photo, then the scan history */}
+      <div className="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+        <div className="drawer-row relative aspect-4/3 shrink-0 overflow-hidden rounded-2xl bg-tile">
           {photo ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element -- local blob or a fixed sample, nothing to optimise */}
               <img src={photo.url} alt={photo.sample ? t("sampleAlt") : t("yourPhoto")} className="scan-photo absolute inset-0 size-full object-cover" />
               {/* Particles stand in while the backend works; minDuration far beyond any analysis keeps them until the
-                  result arrives, then the component unmounts and the boxes lock on */}
+                  result arrives, then the component unmounts */}
               {analysing ? <ScanParticles key={photo.scan} src={photo.url} boxes={NO_BOXES} minDuration={600} onDone={noop} /> : null}
               {analysing ? (
+                <span aria-hidden className="scan-sweep pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,transparent_70%,rgb(255_255_255/0.35)_97%,white_100%)]" />
+              ) : null}
+              {analysing ? (
                 <span role="status" className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink/80 px-3 py-1.5 text-[12px] leading-4 text-white">
-                  <span aria-hidden className="size-1.5 rounded-full bg-fresh" />
+                  <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-fresh" />
                   {t("readingItems")}
                 </span>
               ) : null}
-              {rows.map((r) =>
-                r.box ? (
-                  <div key={r.id} className="absolute" style={{ left: `${r.box.x}%`, top: `${r.box.y}%`, width: `${r.box.w}%`, height: `${r.box.h}%` }}>
-                    <div className={`scan-box absolute inset-0 rounded-md border-2 ${r.freshness ? BOX_STROKE[r.freshness] : "border-white"}`} />
+              {!analysing
+                ? rows.flatMap((r) => r.boxes).map((b, k) => (
                     <span
-                      className={`scan-tag absolute flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/85 py-1 pl-2 pr-2.5 text-[12px] leading-4 text-white ${
-                        r.box.tag === "above" ? "bottom-full left-0 mb-1" : "left-0 top-full mt-1"
-                      }`}
-                    >
-                      {r.freshness ? <span aria-hidden className={`size-1.5 rounded-full ${FRESH_DOT[r.freshness]}`} /> : null}
-                      {r.name}
-                      {r.freshness ? ` · ${L.state(r.freshness)}` : ""}
-                    </span>
-                  </div>
-                ) : null,
-              )}
+                      key={`lock-${k}`}
+                      aria-hidden
+                      className="lock-box pointer-events-none invisible absolute rounded-md border-2 border-white shadow-[0_0_0_2px_rgb(28_28_30/0.55)]"
+                      style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.width * 100}%`, height: `${b.height * 100}%` }}
+                    />
+                  ))
+                : null}
+              {!analysing
+                ? pickedBoxes.map((b, k) => (
+                    <span
+                      key={`${picked}-${k}`}
+                      aria-hidden
+                      className="pick-box pointer-events-none absolute rounded-md border-2 border-white shadow-[0_0_0_2px_rgb(28_28_30/0.55)]"
+                      style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.width * 100}%`, height: `${b.height * 100}%` }}
+                    />
+                  ))
+                : null}
               {photo.sample ? <span className="absolute right-2 top-2 rounded-full bg-white/85 px-2.5 py-1 text-[12px] font-medium">{t("sample")}</span> : null}
             </>
           ) : (
@@ -244,7 +316,7 @@ export function AIScanner() {
             </div>
           )}
         </div>
-        <div className="drawer-row grid grid-cols-2 gap-2">
+        <div className="drawer-row grid shrink-0 grid-cols-2 gap-2">
           <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink/8 bg-tile px-4 text-[14px] font-medium transition-[transform,background-color] hover:bg-pill active:scale-[0.97] has-focus-visible:outline-2 has-focus-visible:outline-ink">
             <input
               type="file"
@@ -280,26 +352,23 @@ export function AIScanner() {
           </button>
         </div>
         {/* Privacy notice (decided 2026-11-19): what leaves the device, and that nothing is stored without a confirm */}
-        <p className="drawer-row px-2 text-[12px] leading-4 text-body">
-          {t("privacy")}
-        </p>
+        <p className="drawer-row px-2 text-[12px] leading-4 text-body">{t("privacy")}</p>
+        {aside ? <div className="mt-4 max-lg:hidden">{aside}</div> : null}
       </div>
 
-      {/* Right: review list */}
-      <div className="flex min-h-0 flex-col gap-1">
-        <div className="drawer-row flex items-center justify-between gap-2 px-2 pb-1 text-[12px] leading-4">
-          <span className="font-medium text-body">{rows.length ? t("review", { count: rows.length }) : t("items")}</span>
-          {rows.length ? (
-            <label className="flex items-center gap-1.5 text-body">
-              {t("storeIn")}
-              <select value={zone} onChange={(e) => setZone(e.target.value as FoodLocation)} className="field min-h-8! w-24 rounded-lg text-[12px]">
-                {LOCATIONS.map((l) => (
-                  <option key={l} value={l}>
-                    {L.zone(l)}
-                  </option>
-                ))}
-              </select>
-            </label>
+      {/* Right: review list. Only the list scrolls on desktop; head and save button stay */}
+      <div className="flex flex-col gap-2 lg:min-h-0">
+        <div className="drawer-row flex min-h-8 items-center justify-between gap-2 px-2 text-[12px] font-medium leading-4 text-body">
+          <span>{rows.length ? t("review", { count: rows.length }) : t("items")}</span>
+          {easy.length ? (
+            <button
+              type="button"
+              onClick={() => setEdits((e) => ({ ...e, ...Object.fromEntries(easy.map((r) => [r.id, { ...e[r.id], confirmed: true }])) }))}
+              className="flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/6 px-3 text-ink transition-colors hover:bg-pill"
+            >
+              <Check size={14} strokeWidth={1.5} aria-hidden />
+              {t("confirmAll", { count: easy.length })}
+            </button>
           ) : null}
         </div>
         {rows.length === 0 ? (
@@ -312,87 +381,199 @@ export function AIScanner() {
             ) : null}
           </p>
         ) : null}
-        <ul className="flex flex-col gap-1">
-          {rows.map((r) => {
-            const Icon = foodIcon(r);
-            const mustConfirm = r.assessmentId !== undefined && !r.confirmed;
-            return (
-              <li key={r.id} className={`scan-row drawer-row flex flex-col gap-2 rounded-2xl bg-tile p-2 ${mustConfirm ? "ring-1 ring-semi" : ""}`}>
-                <div className="flex items-center gap-2">
-                  <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-ink/4 px-2 focus-within:bg-pill focus-within:ring-1 focus-within:ring-ink/10">
-                    <Icon size={16} strokeWidth={1.5} aria-hidden className="shrink-0 text-body" />
-                    <input
-                      value={r.name}
-                      onChange={(e) => update(r.id, { name: e.target.value, foodItemId: null })}
-                      aria-label={t("foodName")}
-                      placeholder={t("name")}
-                      maxLength={100}
-                      className="min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:font-normal placeholder:text-muted"
-                    />
-                  </label>
-                  {r.freshness === "Fresh" || r.freshness === null ? (
-                    <input
-                      type="date"
-                      value={r.bestBefore}
-                      onChange={(e) => update(r.id, { bestBefore: e.target.value })}
-                      aria-label={t("bestBeforeFor", { name: r.name || t("thisItem") })}
-                      className="h-9 w-36 shrink-0 rounded-lg bg-ink/4 px-2 text-[13px] outline-none focus:bg-white focus:ring-1 focus:ring-ink/10"
-                    />
-                  ) : (
-                    // Food-safety rule: no date promise for Use soon, and Spoiled is discarded, not stored
-                    <span className={`flex h-9 w-36 shrink-0 items-center rounded-lg px-2 text-[12px] ${r.freshness === "Rotten" ? "text-rotten-ink" : "text-semi-ink"}`}>
-                      {L.advice(r.freshness)}
+        {rows.length ? (
+          <ul className="flex flex-col gap-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:masked-edges">
+            {rows.map((r) => {
+              const Icon = foodIcon(r);
+              const name = r.name || t("thisItem");
+              const dated = r.freshness === "Fresh" || r.freshness === null; // rule 1: no date for Use soon / Spoiled
+              const keeper = zoneDate(r.storage, r.zone); // USDA FoodKeeper's date for the chosen zone
+              const review = r.assessmentId !== undefined && !r.confirmed && ((r.confidence ?? 1) < LOW_CONFIDENCE || !!r.disagree);
+              // One pill at most under the name: spoiled food shows its hard-coded advice (food-safety rule), else a
+              // low-confidence or models-disagree item asks for a second look
+              const warning =
+                r.freshness === "Rotten"
+                  ? { dot: "bg-rotten", ink: "text-rotten-ink", text: L.advice("Rotten") }
+                  : review
+                    ? { dot: "bg-semi", ink: "text-semi-ink", text: t("aiReview", { value: Math.round((r.confidence ?? 0) * 100) }) }
+                    : null;
+              const step = (by: number) => update(r.id, { quantity: Math.max(1, Math.min(999, r.quantity + by)) });
+              const pillBox = "relative flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/80 pl-3 pr-8 ring-1 ring-ink/8";
+              const pillSelect = "absolute inset-0 cursor-pointer appearance-none rounded-full opacity-0";
+              const chevron = <ChevronDown size={14} strokeWidth={1.5} aria-hidden className="pointer-events-none absolute right-3 text-body" />;
+              return (
+                <li
+                  key={r.id}
+                  onClick={() => setPicked(r.id)}
+                  onFocusCapture={() => setPicked(r.id)}
+                  className={`scan-row drawer-row flex flex-col gap-2 rounded-2xl p-2.5 ring-1 ${
+                    review ? "bg-tile ring-semi/40" : picked === r.id && r.boxes.length ? "bg-tile ring-ink/20" : "bg-tile ring-transparent"
+                  }`}
+                >
+                  {/* Row 1: tick, thumbnail, name with its one pill; amount, unit and remove on the right */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    {r.assessmentId !== undefined ? (
+                      // Rule 1 human-in-the-loop: every detection is ticked by the user before it is stored
+                      <label className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          checked={r.confirmed}
+                          onChange={(e) => update(r.id, { confirmed: e.target.checked })}
+                          aria-label={t("confirmItem", { name })}
+                          className="peer size-5 cursor-pointer appearance-none rounded-[6px] border border-ink/25 bg-white transition-colors checked:border-ink checked:bg-ink"
+                        />
+                        <Check size={14} strokeWidth={2} aria-hidden className="pointer-events-none absolute text-white opacity-0 peer-checked:opacity-100" />
+                      </label>
+                    ) : null}
+                    <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-[12px] bg-white/80 text-body">
+                      <Icon size={20} strokeWidth={1.5} />
                     </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 pl-1">
-                  {r.assessmentId !== undefined ? (
-                    <label className={`flex min-h-9 flex-1 cursor-pointer items-center gap-2 whitespace-nowrap text-[12px] font-medium ${r.confirmed ? "text-body" : "text-semi-ink"}`}>
-                      <input type="checkbox" checked={r.confirmed} onChange={(e) => update(r.id, { confirmed: e.target.checked })} className="size-4 shrink-0 accent-ink" />
-                      {r.confirmed ? t("confirmed") : t("confirm")}
-                      {r.confidence !== undefined ? ` · ${Math.round(r.confidence * 100)}%` : ""}
+                    <div className="flex min-w-24 flex-1 flex-col items-start gap-1">
+                      <label className="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg px-1 focus-within:bg-white/70">
+                        <input
+                          value={r.name}
+                          onChange={(e) => update(r.id, { name: e.target.value, foodItemId: null })}
+                          aria-label={t("foodName")}
+                          placeholder={t("name")}
+                          maxLength={100}
+                          className="h-8 min-w-12 max-w-full bg-transparent text-[15px] font-medium leading-5 outline-none [field-sizing:content] placeholder:font-normal placeholder:text-muted"
+                        />
+                        <Pencil size={14} strokeWidth={1.5} aria-hidden className="shrink-0 text-muted" />
+                      </label>
+                      {warning ? (
+                        <span className={`ml-1 flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/80 px-2 text-[12px] font-medium leading-4 ring-1 ring-ink/8 ${warning.ink}`}>
+                          <span aria-hidden className={`size-2 rounded-full ${warning.dot}`} />
+                          {warning.text}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                      <div className="flex h-9 items-center rounded-full bg-white/80 ring-1 ring-ink/8" role="group" aria-label={t("quantityOf", { name })}>
+                        <button
+                          type="button"
+                          onClick={() => step(-1)}
+                          disabled={r.quantity <= 1}
+                          aria-label={t("less", { name })}
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-full text-ink transition-colors hover:bg-pill disabled:cursor-not-allowed disabled:text-muted"
+                        >
+                          <Minus size={14} strokeWidth={1.5} aria-hidden />
+                        </button>
+                        <span aria-live="polite" className="min-w-6 text-center text-[14px] tabular-nums">
+                          {r.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => step(1)}
+                          disabled={r.quantity >= 999}
+                          aria-label={t("more", { name })}
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-full text-ink transition-colors hover:bg-pill disabled:cursor-not-allowed disabled:text-muted"
+                        >
+                          <Plus size={14} strokeWidth={1.5} aria-hidden />
+                        </button>
+                      </div>
+                      <label className={pillBox}>
+                        <span className="text-[12px] font-medium">{t(`unit.${r.unit}`)}</span>
+                        <select aria-label={t("unitOf", { name })} value={r.unit} onChange={(e) => update(r.id, { unit: e.target.value as Row["unit"] })} className={pillSelect}>
+                          {UNITS.map((u) => (
+                            <option key={u} value={u}>
+                              {t(`unit.${u}`)}
+                            </option>
+                          ))}
+                        </select>
+                        {chevron}
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={t("remove", { name })}
+                        onClick={() => remove(r.id)}
+                        className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-body transition-colors hover:bg-pill hover:text-rotten-ink"
+                      >
+                        <Trash2 size={18} strokeWidth={1.5} aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Row 2: freshness, where it goes, category, and the best-before date USDA FoodKeeper suggests there */}
+                  <div className="flex flex-wrap items-center gap-2 border-t border-ink/6 pt-2">
+                    <label className={pillBox}>
+                      <span aria-hidden className={`size-2 rounded-full ${r.freshness ? FRESH_DOT[r.freshness] : "bg-muted"}`} />
+                      <span className="text-[12px] font-medium">{r.freshness ? L.state(r.freshness) : L.state("Unchecked")}</span>
+                      <select
+                        aria-label={t("freshnessOf", { name })}
+                        value={r.freshness ?? ""}
+                        onChange={(e) => update(r.id, { freshness: (e.target.value || null) as Freshness | null })}
+                        className={pillSelect}
+                      >
+                        {FRESHNESS.map((st) => (
+                          <option key={st} value={st}>
+                            {L.state(st)}
+                          </option>
+                        ))}
+                        <option value="">{L.state("Unchecked")}</option>
+                      </select>
+                      {chevron}
                     </label>
-                  ) : (
-                    <span className="flex-1 text-[12px] text-muted">{t("byHand")}</span>
-                  )}
-                  <select aria-label={t("categoryOf", { name: r.name || t("thisItem") })} value={r.category} onChange={(e) => update(r.id, { category: e.target.value })} className="field min-h-9! w-28 rounded-lg text-[12px]">
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {L.category(c)}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label={t("freshnessOf", { name: r.name || t("thisItem") })}
-                    value={r.freshness ?? ""}
-                    onChange={(e) => update(r.id, { freshness: (e.target.value || null) as Freshness | null })}
-                    className="field min-h-9! w-28 rounded-lg text-[12px]"
-                  >
-                    {FRESHNESS.map((s) => (
-                      <option key={s} value={s}>
-                        {L.state(s)}
-                      </option>
-                    ))}
-                    <option value="">{L.state("Unchecked")}</option>
-                  </select>
-                  <button
-                    type="button"
-                    aria-label={t("remove", { name: r.name || t("thisItem") })}
-                    onClick={() => remove(r.id)}
-                    className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-pill hover:text-rotten-ink"
-                  >
-                    <Trash2 size={15} strokeWidth={1.5} aria-hidden />
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    <label className={pillBox}>
+                      <span className="text-[12px] font-medium">{L.zone(r.zone)}</span>
+                      <select
+                        aria-label={t("zoneOf", { name })}
+                        value={r.zone}
+                        // A new zone brings FoodKeeper's date for it, unless the user picked their own
+                        onChange={(e) => {
+                          const z = e.target.value as FoodLocation;
+                          update(r.id, { zone: z, ...(r.dateTouched ? {} : { bestBefore: zoneDate(r.storage, z) }) });
+                        }}
+                        className={pillSelect}
+                      >
+                        {LOCATIONS.map((l) => (
+                          <option key={l} value={l}>
+                            {L.zone(l)}
+                            {l === r.suggestedZone ? ` (${t("suggested")})` : ""}
+                          </option>
+                        ))}
+                      </select>
+                      {chevron}
+                    </label>
+                    <label className={pillBox}>
+                      <span className="text-[12px] font-medium">{L.category(r.category)}</span>
+                      <select aria-label={t("categoryOf", { name })} value={r.category} onChange={(e) => update(r.id, { category: e.target.value })} className={pillSelect}>
+                        {CATEGORIES.map((c) => (
+                          <option key={c} value={c}>
+                            {L.category(c)}
+                          </option>
+                        ))}
+                      </select>
+                      {chevron}
+                    </label>
+                    {dated ? (
+                      // Best before: FoodKeeper's date for this zone, marked as such until the user picks another
+                      <label className={`${pillBox} pr-3!`} title={r.storage.find((z) => z.zone === r.zone)?.window ? t("keepsFor", { window: r.storage.find((z) => z.zone === r.zone)!.window! }) : undefined}>
+                        <CalendarDays size={14} strokeWidth={1.5} aria-hidden className="text-body" />
+                        <span className="text-[12px] font-medium tabular-nums">
+                          {r.bestBefore ? format.dateTime(new Date(`${r.bestBefore}T00:00`), { day: "2-digit", month: "2-digit" }) : t("noDate")}
+                        </span>
+                        {r.bestBefore && r.bestBefore === keeper ? <span className="text-[12px] text-body">· {t("usdaHint")}</span> : null}
+                        <input
+                          type="date"
+                          value={r.bestBefore}
+                          onChange={(e) => update(r.id, { bestBefore: e.target.value, dateTouched: true })}
+                          onClick={(e) => e.currentTarget.showPicker?.()}
+                          aria-label={t("bestBeforeOf", { name })}
+                          className="absolute inset-0 cursor-pointer opacity-0"
+                        />
+                      </label>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
         {photo && !analysing && scan.data?.status === "done" ? (
           <button
             type="button"
-            onClick={() => setManual((rs) => [...rs, { id: Date.now().toString(36), name: "", category: "Other", freshness: null, bestBefore: "", confirmed: true }])}
-            className="drawer-row flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/15 text-[13px] text-body transition-colors hover:bg-tile"
+            onClick={() => setManual((rs) => [...rs, { id: Date.now().toString(36), name: "", category: "Other", freshness: null, bestBefore: "", confirmed: true, zone: "Fridge", storage: [], mergedIds: [], quantity: 1, unit: "pcs", boxes: [] }])}
+            className="drawer-row flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/15 text-[13px] text-body transition-colors hover:bg-tile"
           >
             <Plus size={16} strokeWidth={1.5} aria-hidden />
             {t("addItem")}
@@ -403,13 +584,12 @@ export function AIScanner() {
             {"detail" in (confirm.error as object) ? errorText(confirm.error) : t("saveFailed")}
           </p>
         ) : null}
-        <div className="min-h-2 flex-1" />
         {rows.length ? (
           <button
             type="button"
             disabled={blocked || keep.length === 0}
             onClick={save}
-            className="drawer-row flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-[14px] font-medium text-white transition-[transform,background-color,opacity] hover:bg-ink/85 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
+            className="drawer-row flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-[14px] font-medium text-white transition-[transform,background-color,opacity] hover:bg-ink/85 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Check size={16} strokeWidth={1.5} aria-hidden />
             {confirm.isPending
@@ -418,9 +598,10 @@ export function AIScanner() {
                 ? t("confirmFirst")
                 : unnamed
                   ? t("nameFirst")
-                  : t("save", { count: keep.length, zone: L.zone(zone) })}
+                  : t("save", { count: keep.length })}
           </button>
         ) : null}
+        {aside ? <div className="mt-4 lg:hidden">{aside}</div> : null}
       </div>
     </div>
   );
