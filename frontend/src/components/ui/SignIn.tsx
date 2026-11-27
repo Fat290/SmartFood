@@ -1,13 +1,14 @@
 "use client";
 
 import { PillMark } from "@/components/ui/PillMark";
+import { ShellSkeleton } from "@/components/ui/Skeleton";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Script from "next/script";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Leaf } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { authGoogleLoginMutation, authLoginMutation, authRegisterMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
-import { errorText, setSignedIn, useSignedIn } from "@/lib/auth";
+import { setSignedIn, useSignedIn } from "@/lib/auth";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 // The seeded dev account (backend/scripts/seed_data.py); the button only exists in `pnpm dev`
@@ -76,8 +77,6 @@ function SignInScreen() {
   const login = useMutation({ ...authLoginMutation(), onSuccess: done });
   const register = useMutation({ ...authRegisterMutation(), onSuccess: done });
   const google = useMutation({ ...authGoogleLoginMutation(), onSuccess: done });
-  const active = mode === "signin" ? login : register;
-  const error = active.error ?? google.error;
   const busy = login.isPending || register.isPending || google.isPending;
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -135,11 +134,6 @@ function SignInScreen() {
               className="field"
             />
           </Field>
-          {error ? (
-            <p role="alert" className="rounded-2xl bg-rotten/10 px-3 py-2 text-[13px] leading-5 text-rotten-ink">
-              {errorText(error)}
-            </p>
-          ) : null}
           <button type="submit" disabled={busy} aria-busy={busy} className={PRIMARY}>
             {busy ? t("working") : mode === "signin" ? t("signIn") : t("register")}
           </button>
@@ -181,6 +175,6 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 /** Shows the app once signed in; otherwise the sign-in screen. Blank during the server render (not known yet). */
 export function AuthGate({ children }: { children: ReactNode }) {
   const signedIn = useSignedIn();
-  if (signedIn === undefined) return null;
+  if (signedIn === undefined) return <ShellSkeleton />;
   return signedIn ? children : <SignInScreen />;
 }

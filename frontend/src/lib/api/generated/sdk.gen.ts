@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AdvisoryCalculatePredictionsData, AdvisoryCalculatePredictionsErrors, AdvisoryCalculatePredictionsResponses, AdvisoryGetCalendarData, AdvisoryGetCalendarErrors, AdvisoryGetCalendarResponses, AdvisoryListNotificationsData, AdvisoryListNotificationsErrors, AdvisoryListNotificationsResponses, AdvisoryMarkAllNotificationsReadData, AdvisoryMarkAllNotificationsReadErrors, AdvisoryMarkAllNotificationsReadResponses, AdvisoryMarkNotificationReadData, AdvisoryMarkNotificationReadErrors, AdvisoryMarkNotificationReadResponses, AdvisoryStorageAdviceData, AdvisoryStorageAdviceErrors, AdvisoryStorageAdviceResponses, AssistantCreateConversationData, AssistantCreateConversationErrors, AssistantCreateConversationResponses, AssistantDeleteConversationData, AssistantDeleteConversationErrors, AssistantDeleteConversationResponses, AssistantGetConversationData, AssistantGetConversationErrors, AssistantGetConversationResponses, AssistantListConversationsData, AssistantListConversationsErrors, AssistantListConversationsResponses, AssistantSendMessageData, AssistantSendMessageErrors, AssistantSendMessageResponses, AuthGoogleLoginData, AuthGoogleLoginErrors, AuthGoogleLoginResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthRegisterData, AuthRegisterErrors, AuthRegisterResponses, CatalogListCategoriesData, CatalogListCategoriesResponses, CatalogListItemsData, CatalogListItemsErrors, CatalogListItemsResponses, CatalogLookupBarcodeData, CatalogLookupBarcodeErrors, CatalogLookupBarcodeResponses, HouseholdsJoinHouseholdData, HouseholdsJoinHouseholdErrors, HouseholdsJoinHouseholdResponses, HouseholdsLeaveHouseholdData, HouseholdsLeaveHouseholdErrors, HouseholdsLeaveHouseholdResponses, HouseholdsReadHouseholdData, HouseholdsReadHouseholdErrors, HouseholdsReadHouseholdResponses, HouseholdsRegenerateInviteCodeData, HouseholdsRegenerateInviteCodeErrors, HouseholdsRegenerateInviteCodeResponses, HouseholdsRemoveMemberData, HouseholdsRemoveMemberErrors, HouseholdsRemoveMemberResponses, HouseholdsRenameHouseholdData, HouseholdsRenameHouseholdErrors, HouseholdsRenameHouseholdResponses, InventoryConsumeEntryData, InventoryConsumeEntryErrors, InventoryConsumeEntryResponses, InventoryCreateEntryData, InventoryCreateEntryErrors, InventoryCreateEntryResponses, InventoryDeleteEntryData, InventoryDeleteEntryErrors, InventoryDeleteEntryResponses, InventoryDiscardEntryData, InventoryDiscardEntryErrors, InventoryDiscardEntryResponses, InventoryEntryHistoryData, InventoryEntryHistoryErrors, InventoryEntryHistoryResponses, InventoryGetSummaryData, InventoryGetSummaryErrors, InventoryGetSummaryResponses, InventoryListEntriesData, InventoryListEntriesErrors, InventoryListEntriesResponses, InventoryUpdateEntryData, InventoryUpdateEntryErrors, InventoryUpdateEntryResponses, InventoryWasteReportCsvData, InventoryWasteReportCsvErrors, InventoryWasteReportCsvResponses, InventoryWasteReportData, InventoryWasteReportErrors, InventoryWasteReportResponses, MealsAnalyzeMealData, MealsAnalyzeMealErrors, MealsAnalyzeMealResponses, MealsCreateMealData, MealsCreateMealErrors, MealsCreateMealResponses, MealsDeleteMealData, MealsDeleteMealErrors, MealsDeleteMealResponses, MealsMealDayData, MealsMealDayErrors, MealsMealDayResponses, MealsSearchFoodsData, MealsSearchFoodsErrors, MealsSearchFoodsResponses, NotificationsPushStatusData, NotificationsPushStatusErrors, NotificationsPushStatusResponses, NotificationsSubscribeData, NotificationsSubscribeErrors, NotificationsSubscribeResponses, NotificationsUnsubscribeData, NotificationsUnsubscribeErrors, NotificationsUnsubscribeResponses, RecipesPlanWeekData, RecipesPlanWeekErrors, RecipesPlanWeekResponses, RecipesSuggestData, RecipesSuggestErrors, RecipesSuggestResponses, ShoppingAddItemData, ShoppingAddItemErrors, ShoppingAddItemResponses, ShoppingBuyItemData, ShoppingBuyItemErrors, ShoppingBuyItemResponses, ShoppingDeleteItemData, ShoppingDeleteItemErrors, ShoppingDeleteItemResponses, ShoppingListItemsData, ShoppingListItemsErrors, ShoppingListItemsResponses, ShoppingListSuggestionsData, ShoppingListSuggestionsErrors, ShoppingListSuggestionsResponses, ShoppingUpdateItemData, ShoppingUpdateItemErrors, ShoppingUpdateItemResponses, StorageListLocationsData, StorageListLocationsErrors, StorageListLocationsResponses, SystemHealthData, SystemHealthResponses, UsersReadKitchenProfileData, UsersReadKitchenProfileErrors, UsersReadKitchenProfileResponses, UsersReadMeData, UsersReadMeErrors, UsersReadMeResponses, UsersUpdateKitchenProfileData, UsersUpdateKitchenProfileErrors, UsersUpdateKitchenProfileResponses, UsersUpdateMeData, UsersUpdateMeErrors, UsersUpdateMeResponses, VisionConfirmScanData, VisionConfirmScanErrors, VisionConfirmScanResponses, VisionCreateScanData, VisionCreateScanErrors, VisionCreateScanResponses, VisionGetScanData, VisionGetScanErrors, VisionGetScanResponses, VisionListScansData, VisionListScansErrors, VisionListScansResponses } from './types.gen';
+import type { AdvisoryCalculatePredictionsData, AdvisoryCalculatePredictionsErrors, AdvisoryCalculatePredictionsResponses, AdvisoryGetCalendarData, AdvisoryGetCalendarErrors, AdvisoryGetCalendarResponses, AdvisoryListNotificationsData, AdvisoryListNotificationsErrors, AdvisoryListNotificationsResponses, AdvisoryMarkAllNotificationsReadData, AdvisoryMarkAllNotificationsReadErrors, AdvisoryMarkAllNotificationsReadResponses, AdvisoryMarkNotificationReadData, AdvisoryMarkNotificationReadErrors, AdvisoryMarkNotificationReadResponses, AdvisoryStorageAdviceData, AdvisoryStorageAdviceErrors, AdvisoryStorageAdviceResponses, AssistantCreateConversationData, AssistantCreateConversationErrors, AssistantCreateConversationResponses, AssistantDeleteConversationData, AssistantDeleteConversationErrors, AssistantDeleteConversationResponses, AssistantGetConversationData, AssistantGetConversationErrors, AssistantGetConversationResponses, AssistantListConversationsData, AssistantListConversationsErrors, AssistantListConversationsResponses, AssistantSendMessageData, AssistantSendMessageErrors, AssistantSendMessageResponses, AuthGoogleLoginData, AuthGoogleLoginErrors, AuthGoogleLoginResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthRegisterData, AuthRegisterErrors, AuthRegisterResponses, CatalogListCategoriesData, CatalogListCategoriesResponses, CatalogListItemsData, CatalogListItemsErrors, CatalogListItemsResponses, CatalogLookupBarcodeData, CatalogLookupBarcodeErrors, CatalogLookupBarcodeResponses, HouseholdsHouseholdEventsData, HouseholdsHouseholdEventsErrors, HouseholdsHouseholdEventsResponses, HouseholdsJoinHouseholdData, HouseholdsJoinHouseholdErrors, HouseholdsJoinHouseholdResponses, HouseholdsLeaveHouseholdData, HouseholdsLeaveHouseholdErrors, HouseholdsLeaveHouseholdResponses, HouseholdsReadHouseholdData, HouseholdsReadHouseholdErrors, HouseholdsReadHouseholdResponses, HouseholdsRegenerateInviteCodeData, HouseholdsRegenerateInviteCodeErrors, HouseholdsRegenerateInviteCodeResponses, HouseholdsRemoveMemberData, HouseholdsRemoveMemberErrors, HouseholdsRemoveMemberResponses, HouseholdsRenameHouseholdData, HouseholdsRenameHouseholdErrors, HouseholdsRenameHouseholdResponses, InventoryConsumeEntryData, InventoryConsumeEntryErrors, InventoryConsumeEntryResponses, InventoryCreateEntryData, InventoryCreateEntryErrors, InventoryCreateEntryResponses, InventoryDeleteEntryData, InventoryDeleteEntryErrors, InventoryDeleteEntryResponses, InventoryDiscardEntryData, InventoryDiscardEntryErrors, InventoryDiscardEntryResponses, InventoryEntryHistoryData, InventoryEntryHistoryErrors, InventoryEntryHistoryResponses, InventoryGetSummaryData, InventoryGetSummaryErrors, InventoryGetSummaryResponses, InventoryListEntriesData, InventoryListEntriesErrors, InventoryListEntriesResponses, InventoryUpdateEntryData, InventoryUpdateEntryErrors, InventoryUpdateEntryResponses, InventoryWasteReportCsvData, InventoryWasteReportCsvErrors, InventoryWasteReportCsvResponses, InventoryWasteReportData, InventoryWasteReportErrors, InventoryWasteReportResponses, MealsAnalyzeMealData, MealsAnalyzeMealErrors, MealsAnalyzeMealResponses, MealsCreateMealData, MealsCreateMealErrors, MealsCreateMealResponses, MealsDeleteMealData, MealsDeleteMealErrors, MealsDeleteMealResponses, MealsMealDayData, MealsMealDayErrors, MealsMealDayResponses, MealsSearchFoodsData, MealsSearchFoodsErrors, MealsSearchFoodsResponses, NotificationsPushStatusData, NotificationsPushStatusErrors, NotificationsPushStatusResponses, NotificationsSubscribeData, NotificationsSubscribeErrors, NotificationsSubscribeResponses, NotificationsUnsubscribeData, NotificationsUnsubscribeErrors, NotificationsUnsubscribeResponses, RecipesPlanWeekData, RecipesPlanWeekErrors, RecipesPlanWeekResponses, RecipesSuggestData, RecipesSuggestErrors, RecipesSuggestResponses, ShoppingAddIdeaData, ShoppingAddIdeaErrors, ShoppingAddIdeaResponses, ShoppingAddItemData, ShoppingAddItemErrors, ShoppingAddItemResponses, ShoppingAskIdeasData, ShoppingAskIdeasErrors, ShoppingAskIdeasResponses, ShoppingDeleteItemData, ShoppingDeleteItemErrors, ShoppingDeleteItemResponses, ShoppingDismissIdeaData, ShoppingDismissIdeaErrors, ShoppingDismissIdeaResponses, ShoppingListIdeasData, ShoppingListIdeasErrors, ShoppingListIdeasResponses, ShoppingListItemsData, ShoppingListItemsErrors, ShoppingListItemsResponses, ShoppingListSuggestionsData, ShoppingListSuggestionsErrors, ShoppingListSuggestionsResponses, ShoppingUpdateItemData, ShoppingUpdateItemErrors, ShoppingUpdateItemResponses, StorageListLocationsData, StorageListLocationsErrors, StorageListLocationsResponses, SystemHealthData, SystemHealthResponses, UsersReadKitchenProfileData, UsersReadKitchenProfileErrors, UsersReadKitchenProfileResponses, UsersReadMeData, UsersReadMeErrors, UsersReadMeResponses, UsersUpdateKitchenProfileData, UsersUpdateKitchenProfileErrors, UsersUpdateKitchenProfileResponses, UsersUpdateMeData, UsersUpdateMeErrors, UsersUpdateMeResponses, VisionConfirmScanData, VisionConfirmScanErrors, VisionConfirmScanResponses, VisionCreateScanData, VisionCreateScanErrors, VisionCreateScanResponses, VisionGetScanData, VisionGetScanErrors, VisionGetScanResponses, VisionListScansData, VisionListScansErrors, VisionListScansResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -125,6 +125,19 @@ export const usersUpdateKitchenProfile = <ThrowOnError extends boolean = false>(
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Household Events
+ *
+ * Live changes of the kitchen (server-sent events): one `data:` JSON line {area, action, name, count, by} each time
+ * a member adds, scans, uses or throws away food or edits the shared cart. The app reloads that part and, when
+ * someone else did it, says so. Reconnect after joining or leaving a kitchen.
+ */
+export const householdsHouseholdEvents = <ThrowOnError extends boolean = false>(options?: Options<HouseholdsHouseholdEventsData, ThrowOnError, unknown>): Promise<ServerSentEventsResult<HouseholdsHouseholdEventsResponses>> => (options?.client ?? client).sse.get<HouseholdsHouseholdEventsResponses, HouseholdsHouseholdEventsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/households/me/events',
+    ...options
 });
 
 /**
@@ -354,10 +367,58 @@ export const inventoryWasteReportCsv = <ThrowOnError extends boolean = false>(op
 });
 
 /**
+ * List Ideas
+ *
+ * The signed-in user's open ideas and whether they may ask for today's batch.
+ */
+export const shoppingListIdeas = <ThrowOnError extends boolean = false>(options?: Options<ShoppingListIdeasData, ThrowOnError>): RequestResult<ShoppingListIdeasResponses, ShoppingListIdeasErrors, ThrowOnError> => (options?.client ?? client).get<ShoppingListIdeasResponses, ShoppingListIdeasErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/shopping/ideas',
+    ...options
+});
+
+/**
+ * Ask Ideas
+ *
+ * Ask the AI for today's ideas (once a day per user, 429 after): from the user's eating profile, what ran out,
+ * what is in stock, what recipes miss and what they ate this week. Allergens, foods already on the list and any
+ * figure in a reason are filtered out by code.
+ */
+export const shoppingAskIdeas = <ThrowOnError extends boolean = false>(options?: Options<ShoppingAskIdeasData, ThrowOnError>): RequestResult<ShoppingAskIdeasResponses, ShoppingAskIdeasErrors, ThrowOnError> => (options?.client ?? client).post<ShoppingAskIdeasResponses, ShoppingAskIdeasErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/shopping/ideas',
+    ...options
+});
+
+/**
+ * Add Idea
+ *
+ * Put an idea on the shared list (summed with the same food already there); it leaves the user's ideas.
+ */
+export const shoppingAddIdea = <ThrowOnError extends boolean = false>(options: Options<ShoppingAddIdeaData, ThrowOnError>): RequestResult<ShoppingAddIdeaResponses, ShoppingAddIdeaErrors, ThrowOnError> => (options.client ?? client).post<ShoppingAddIdeaResponses, ShoppingAddIdeaErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/shopping/ideas/{idea_id}/add',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Dismiss Idea
+ */
+export const shoppingDismissIdea = <ThrowOnError extends boolean = false>(options: Options<ShoppingDismissIdeaData, ThrowOnError>): RequestResult<ShoppingDismissIdeaResponses, ShoppingDismissIdeaErrors, ThrowOnError> => (options.client ?? client).delete<ShoppingDismissIdeaResponses, ShoppingDismissIdeaErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/shopping/ideas/{idea_id}',
+    ...options
+});
+
+/**
  * List Items
  *
- * The household's list: open items first, then what was ticked off in the last 12 hours. The app shows the
- * whole list, so the default page is the largest one.
+ * The household's shared list: open items first, then the bought ones (they stay until a scan stocks them or they
+ * are removed). The app shows the whole list, so the default page is the largest one.
  */
 export const shoppingListItems = <ThrowOnError extends boolean = false>(options?: Options<ShoppingListItemsData, ThrowOnError>): RequestResult<ShoppingListItemsResponses, ShoppingListItemsErrors, ThrowOnError> => (options?.client ?? client).get<ShoppingListItemsResponses, ShoppingListItemsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -368,7 +429,8 @@ export const shoppingListItems = <ThrowOnError extends boolean = false>(options?
 /**
  * Add Item
  *
- * Add something to buy. A name already open on the list returns that item instead of a duplicate.
+ * Add something to buy. A food already open on the list (same name, a unit that converts) gets the amount added
+ * and this person among its adders instead of a second row.
  */
 export const shoppingAddItem = <ThrowOnError extends boolean = false>(options: Options<ShoppingAddItemData, ThrowOnError>): RequestResult<ShoppingAddItemResponses, ShoppingAddItemErrors, ThrowOnError> => (options.client ?? client).post<ShoppingAddItemResponses, ShoppingAddItemErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -392,26 +454,11 @@ export const shoppingDeleteItem = <ThrowOnError extends boolean = false>(options
 /**
  * Update Item
  *
- * Change the fields sent; is_done ticks it off without putting it into stock.
+ * Change the fields sent; is_done marks it bought (stocking it is a scan of the shopping).
  */
 export const shoppingUpdateItem = <ThrowOnError extends boolean = false>(options: Options<ShoppingUpdateItemData, ThrowOnError>): RequestResult<ShoppingUpdateItemResponses, ShoppingUpdateItemErrors, ThrowOnError> => (options.client ?? client).patch<ShoppingUpdateItemResponses, ShoppingUpdateItemErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/shopping/items/{item_id}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Buy Item
- *
- * Bought it: tick it off and put it into stock in its zone, not yet checked for freshness.
- */
-export const shoppingBuyItem = <ThrowOnError extends boolean = false>(options: Options<ShoppingBuyItemData, ThrowOnError>): RequestResult<ShoppingBuyItemResponses, ShoppingBuyItemErrors, ThrowOnError> => (options.client ?? client).post<ShoppingBuyItemResponses, ShoppingBuyItemErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/shopping/items/{item_id}/buy',
     ...options,
     headers: {
         'Content-Type': 'application/json',

@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { CalendarDays, ChefHat, List, ScanLine, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChefHat, Refrigerator, ScanLine, type LucideIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
 import { gsap, motionDuration, useGSAP } from "@/lib/motion";
@@ -246,7 +246,7 @@ const ACTIONS: { tab: Tab; Icon: LucideIcon; tint: string }[] = [
   { tab: "scanner", Icon: ScanLine, tint: "mesh-scan" },
   { tab: "recipes", Icon: ChefHat, tint: "tint-peach" },
   { tab: "calendar", Icon: CalendarDays, tint: "tint-sky" },
-  { tab: "inventory", Icon: List, tint: "tint-mint" },
+  { tab: "inventory", Icon: Refrigerator, tint: "tint-mint" },
 ];
 
 function QuickActions() {

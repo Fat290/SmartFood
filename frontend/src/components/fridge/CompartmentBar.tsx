@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { storageListLocationsOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { useLabels } from "@/lib/i18n";
 import { COMPARTMENTS, COMPARTMENT_IDS, useSceneStore } from "@/store/useSceneStore";
-import { sectionOf, sectionsOf } from "@/components/fridge/compartments";
+import { itemsIn, sectionOf, sectionsOf } from "@/components/fridge/compartments";
 
 /** The bar at the foot of the fridge viewport: each compartment with its set temperature and how much it holds
  * (real data only: the storage sections, no humidity, 2026-11-21). A tap filters the food list to it. */
@@ -17,7 +17,7 @@ export function CompartmentBar() {
   const selectCompartment = useSceneStore((s) => s.selectCompartment);
   const sections = sectionsOf(storage.data);
   return (
-    <div role="group" aria-label={t("compartments")} className="absolute inset-x-3 bottom-3 grid grid-cols-4 gap-1 rounded-3xl bg-white/90 p-1 shadow-pin">
+    <div role="group" aria-label={t("compartments")} className="absolute inset-x-3 bottom-3 grid grid-cols-2 gap-1 rounded-3xl bg-white/90 p-1 shadow-pin">
       {COMPARTMENT_IDS.map((c) => {
         const section = sectionOf(sections, c);
         const active = compartment === c;
@@ -35,7 +35,7 @@ export function CompartmentBar() {
               </span>
             </span>
             <span className={`text-[12px] leading-4 tabular-nums ${active ? "text-white/80" : "text-body"}`}>
-              {section?.temperature != null ? `${Number(section.temperature)}°C` : "--"} · {t("items", { count: section?.item_count ?? 0 })}
+              {section?.temperature != null ? `${Number(section.temperature)}°C` : "--"} · {t("items", { count: itemsIn(sections, c) })}
             </span>
           </button>
         );

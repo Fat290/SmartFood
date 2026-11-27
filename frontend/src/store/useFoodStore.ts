@@ -45,6 +45,10 @@ export type FoodItem = {
   section?: string;
   /** Added from an AI scan (its state came from the vision model, confirmed by the user) */
   fromScan?: boolean;
+  /** Who put it in the kitchen, i.e. whose it is in a shared kitchen, and when (ISO timestamp) */
+  addedBy?: string;
+  addedById?: string;
+  addedAt?: string;
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -94,6 +98,9 @@ export const toFoodItem = (e: EntryRead): FoodItem => ({
   sectionId: e.storage_section_id,
   section: e.section_name,
   fromScan: e.source_assessment_id !== null,
+  addedBy: e.added_by ?? undefined,
+  addedById: e.added_by_id ?? undefined,
+  addedAt: e.created_at,
 });
 
 const EMPTY: FoodItem[] = [];

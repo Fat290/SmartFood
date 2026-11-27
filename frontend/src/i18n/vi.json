@@ -54,9 +54,7 @@
     "close": "Đóng",
     "compartment": {
       "freezer": "Ngăn đông",
-      "chiller": "Ngăn mát",
-      "crisper": "Ngăn rau củ",
-      "door": "Cánh tủ"
+      "chiller": "Ngăn mát"
     },
     "section": {
       "Freezer": "Ngăn đông",
@@ -67,9 +65,7 @@
     },
     "compartmentShort": {
       "freezer": "Ngăn đông",
-      "chiller": "Ngăn mát",
-      "crisper": "Rau củ",
-      "door": "Cánh tủ"
+      "chiller": "Ngăn mát"
     }
   },
   "signIn": {
@@ -145,10 +141,11 @@
     "joinButton": "Tham gia",
     "joinMoves": "{count} món của bạn sẽ chuyển sang căn bếp đó và căn bếp hiện tại sẽ đóng.",
     "joinEmpty": "Căn bếp trống hiện tại của bạn sẽ đóng.",
-    "joinStays": "Đồ ăn của bạn ở lại đây với những người khác.",
     "joinConfirm": "Tham gia căn bếp có mã {code}? {what}",
     "leave": "Rời căn bếp này",
-    "leaveConfirm": "Rời căn bếp này? Bạn sẽ bắt đầu một căn bếp trống; đồ ăn ở lại đây."
+    "leaveConfirm": "Rời căn bếp này? Bạn sẽ bắt đầu một căn bếp trống; đồ ăn ở lại đây.",
+    "memberLocked": "Bạn đang ở {name}. Muốn vào bếp khác, hãy rời bếp này trước",
+    "ownerLocked": "Bếp của bạn đã có {count} thành viên nên bạn không vào bếp khác được. Muốn rời bếp, hãy xoá các thành viên trước"
   },
   "push": {
     "title": "Nhắc nhở trên thiết bị này",
@@ -177,20 +174,19 @@
     "unclear": "không rõ",
     "stateNow": "Trạng thái hiện tại",
     "unreadable": "Không đọc được ảnh",
-    "nothingFound": "Không thấy thực phẩm trong ảnh, hãy chụp gần hơn"
+    "nothingFound": "Không thấy thực phẩm trong ảnh, hãy chụp gần hơn",
+    "usedSome": "Dùng {amount}",
+    "threwSome": "Bỏ {amount}"
   },
   "shopping": {
     "addPlaceholder": "Thêm món cần mua",
     "add": "Thêm món cần mua",
-    "goesIn": "Cất vào",
     "addButton": "Thêm",
     "ranOut": "Vừa hết",
     "thrownAway": "đã bỏ",
     "usedUp": "đã dùng hết",
     "loading": "Đang tải…",
-    "empty": "Chưa có gì cần mua. Thêm ở trên, hoặc bấm một gợi ý",
-    "toBuy": "Cần mua",
-    "bought": "Đã mua {name}: cất vào {zone}",
+    "empty": "Chưa có gì cần mua. Thêm ở trên, hoặc chọn một gợi ý",
     "source": {
       "used_up": "đã hết",
       "discarded": "đã bỏ",
@@ -198,7 +194,42 @@
     },
     "remove": "Xoá {name}",
     "boughtTitle": "Đã mua",
-    "boughtLead": "Đã mua, đã vào kho (chưa kiểm tra)"
+    "boughtLead": "Quét để cất vào tủ, món đã quét sẽ tự rời giỏ",
+    "title": "Giỏ đi chợ",
+    "lead": "{count, plural, =0 {Chưa có gì cần mua} other {# món cần mua}} · dùng chung cả nhà",
+    "close": "Đóng",
+    "open": "Mở giỏ đi chợ",
+    "openCount": "Giỏ đi chợ, {count} món cần mua",
+    "ideasTitle": "Gợi ý cho bạn",
+    "askIdeas": "Gợi ý từ AI",
+    "asking": "AI đang chọn món cho bạn…",
+    "ideasEmpty": "Nhờ AI gợi ý từ mục tiêu ăn uống, món vừa hết, công thức và bữa ăn của bạn. Bạn chọn món muốn thêm",
+    "ideasTomorrow": "Bạn đã dùng lượt gợi ý hôm nay. Mai hỏi tiếp nhé",
+    "addIdea": "Thêm {name} vào giỏ",
+    "dismissIdea": "Bỏ gợi ý {name}",
+    "amountOf": "Số lượng {name}",
+    "less": "Bớt",
+    "more": "Thêm",
+    "markBought": "Đánh dấu đã mua {name}",
+    "unmark": "Chưa mua: {name}",
+    "addedBy": "Do {names} thêm",
+    "scanBought": "Quét để cất vào tủ",
+    "export": "Xuất hoá đơn để gửi",
+    "exportTitle": "Hoá đơn đi chợ",
+    "back": "Quay lại giỏ",
+    "exportLead": "Chọn món, thêm ghi chú rồi chia sẻ hoặc tải ảnh về",
+    "receiptFile": "gio-di-cho",
+    "receiptAlt": "Hoá đơn đi chợ gồm {count} món",
+    "pickItems": "Món trên hoá đơn",
+    "pickedOf": "{picked}/{all}",
+    "noteLabel": "Ghi chú cho người đi mua",
+    "notePlaceholder": "Vd: mua cà chua chín, sữa không đường",
+    "noteHeading": "Ghi chú",
+    "total": "Tổng: {count} món",
+    "share": "Chia sẻ",
+    "download": "Tải ảnh",
+    "shareFailed": "Không chia sẻ được ảnh, hãy tải về",
+    "nothingPicked": "Chọn ít nhất một món"
   },
   "barcode": {
     "label": "Mã vạch",
@@ -240,7 +271,8 @@
     "perWeek": "Theo tuần",
     "weekAria": "tuần {week}: {used} dùng, {thrown} bỏ",
     "csv": "Tải CSV",
-    "csvFailed": "Không tải được CSV, hãy thử lại"
+    "csvFailed": "Không tải được CSV, hãy thử lại",
+    "byMember": "Theo người"
   },
   "shell": {
     "requestFailed": "Yêu cầu thất bại",
@@ -284,10 +316,6 @@
       "recipes": "Nấu",
       "meals": "Bữa ăn"
     },
-    "shoppingTitle": "Danh sách đi chợ",
-    "shoppingLead": "Dùng chung với gia đình. Đánh dấu món đã mua, món đó sẽ vào kho",
-    "inventoryView": "Chế độ tồn kho",
-    "inStock": "Trong kho",
     "inventoryLead": "{count} món, gấp nhất trước",
     "zone": "Khu vực",
     "all": "Tất cả",
@@ -495,7 +523,8 @@
     "nameFirst": "Hãy đặt tên cho mọi món trước",
     "save": "Lưu {count} món",
     "photoType": "Chọn ảnh JPEG, PNG hoặc WebP",
-    "photoSize": "Ảnh lớn hơn 10 MB, kể cả sau khi đã thu nhỏ"
+    "photoSize": "Ảnh lớn hơn 10 MB, kể cả sau khi đã thu nhỏ",
+    "undoConfirm": "Hoàn tác xác nhận ({count})"
   },
   "recipes": {
     "steps": "Các bước",
@@ -606,7 +635,13 @@
       "all": "Tất cả",
       "expiring": "Sắp hết hạn",
       "scanned": "Đồ tươi AI",
-      "packaged": "Đồ đóng gói"
+      "packaged": "Đồ đóng gói",
+      "mine": "Của tôi",
+      "button": "Bộ lọc",
+      "where": "Ngăn",
+      "kind": "Loại",
+      "reset": "Đặt lại",
+      "done": "Xong"
     },
     "everywhere": "Mọi ngăn",
     "empty": "Chưa có gì ở đây. Quét hoặc thêm đồ để bắt đầu.",
@@ -637,7 +672,9 @@
     "actionsFor": "Thao tác với {name}",
     "emptyZone": "Trống",
     "otherSections": "Ngăn khác",
-    "more": "+{count} món"
+    "more": "+{count} món",
+    "addedBy": "{name} cất vào · {date}",
+    "filtersOn": "Bộ lọc, đang bật {count}"
   },
   "mealPlan": {
     "planning": "Đang lập thực đơn cho 7 ngày…",
@@ -698,5 +735,59 @@
       "carbohydrate": "Bột đường",
       "fiber": "Chất xơ"
     }
+  },
+  "notFound": {
+    "title": "Trang này hỏng mất rồi",
+    "lead": "Liên kết đã cũ hoặc địa chỉ bị gõ sai. Đồ trong tủ lạnh của bạn vẫn nằm nguyên chỗ cũ.",
+    "state": "Đã hỏng · còn 0 ngày",
+    "home": "Về tủ lạnh của tôi",
+    "code": "Lỗi 404"
+  },
+  "sync": {
+    "someone": "Một thành viên",
+    "stock": {
+      "added": "{who} vừa cất {name} vào tủ",
+      "updated": "{who} vừa sửa {name}",
+      "used": "{who} vừa dùng {name}",
+      "discarded": "{who} vừa bỏ {name}",
+      "removed": "{who} vừa xoá một món trong tủ",
+      "scanned": "{who} vừa quét {count} món vào tủ"
+    },
+    "shopping": {
+      "added": "{who} vừa thêm {name} vào giỏ",
+      "bought": "{who} đã mua {name}",
+      "unbought": "{who} bỏ đánh dấu đã mua {name}",
+      "updated": "{who} vừa sửa {name} trong giỏ",
+      "removed": "{who} vừa xoá một món khỏi giỏ"
+    },
+    "household": {
+      "joined": "{who} vừa vào bếp",
+      "left": "{who} vừa rời bếp",
+      "removed": "Bếp vừa có thay đổi thành viên"
+    }
+  },
+  "toast": {
+    "region": "Thông báo",
+    "close": "Đóng thông báo",
+    "signedIn": "Đăng nhập thành công",
+    "stockAdded": "Đã cất {name} vào tủ",
+    "stockUpdated": "Đã cập nhật {name}",
+    "stockRemoved": "Đã xoá món khỏi tủ",
+    "used": "Đã dùng {name}",
+    "discarded": "Đã bỏ {name}",
+    "scanSaved": "Đã lưu {count} món vào tủ",
+    "cartAdded": "Đã thêm {name} vào giỏ",
+    "bought": "Đã mua {name}",
+    "unbought": "Bỏ đánh dấu đã mua {name}",
+    "cartRemoved": "Đã xoá khỏi giỏ",
+    "ideasReady": "AI đã gợi ý {count} món cho bạn",
+    "mealRead": "AI đã đọc xong món {name}",
+    "scanReady": "Quét xong: {count} món đang chờ bạn duyệt",
+    "mealSaved": "Đã lưu bữa {name}",
+    "joined": "Đã vào bếp",
+    "left": "Đã rời bếp",
+    "memberRemoved": "Đã xoá thành viên",
+    "newCode": "Đã tạo mã mời mới",
+    "saved": "Đã lưu thay đổi"
   }
 }

@@ -3,7 +3,7 @@
 import { PillMark } from "@/components/ui/PillMark";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, LogOut, RefreshCw, UserMinus, X } from "lucide-react";
+import { Check, Copy, Lock, LogOut, RefreshCw, UserMinus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   householdsJoinHouseholdMutation,
@@ -246,6 +246,9 @@ function Household() {
   const h = home.data;
   const owner = me.data.household_role === "owner";
   const alone = h.members.length === 1;
+  // Only someone alone in their own kitchen may join another (user rule 2026-11-27): a member leaves first, an owner
+  // with members stays (and cannot leave while they have members)
+  const canJoin = owner && alone;
   const error = rename.error ?? regenerate.error ?? join.error ?? leave.error ?? remove.error;
 
   const copy = async () => {
@@ -260,7 +263,7 @@ function Household() {
   const submitJoin = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const code = String(new FormData(e.currentTarget).get("code")).trim();
-    const what = alone ? (itemCount ? t("joinMoves", { count: itemCount }) : t("joinEmpty")) : t("joinStays");
+    const what = itemCount ? t("joinMoves", { count: itemCount }) : t("joinEmpty");
     if (code && window.confirm(t("joinConfirm", { code: code.toUpperCase(), what }))) join.mutate({ body: { code } });
   };
 
@@ -319,27 +322,37 @@ function Household() {
         ))}
       </ul>
 
-      <form onSubmit={submitJoin} className="flex flex-col gap-1.5">
-        <label htmlFor="join-code" className="text-[13px] font-medium leading-5">
-          {t("join")}
-        </label>
-        <div className="flex gap-2">
-          <input id="join-code" name="code" required minLength={6} maxLength={10} autoComplete="off" autoCapitalize="characters" placeholder="ABC123" className="field font-mono uppercase" />
-          <button type="submit" disabled={join.isPending} className={`${SMALL_BTN} h-11 bg-ink px-4 text-white hover:bg-ink/85`}>
-            {t("joinButton")}
-          </button>
+      {canJoin ? (
+        <form onSubmit={submitJoin} className="flex flex-col gap-1.5">
+          <label htmlFor="join-code" className="text-[13px] font-medium leading-5">
+            {t("join")}
+          </label>
+          <div className="flex gap-2">
+            <input id="join-code" name="code" required minLength={6} maxLength={10} autoComplete="off" autoCapitalize="characters" placeholder="ABC123" className="field font-mono uppercase" />
+            <button type="submit" disabled={join.isPending} className={`${SMALL_BTN} h-11 bg-ink px-4 text-white hover:bg-ink/85`}>
+              {t("joinButton")}
+            </button>
+          </div>
+        </form>
+      ) : (
+        // Why there is no join box, and the one way out
+        <div className="flex flex-col gap-2 rounded-2xl bg-tile p-3">
+          <p className="flex gap-2 text-[13px] leading-5 text-body">
+            <Lock size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0" />
+            {owner ? t("ownerLocked", { count: h.members.length - 1 }) : t("memberLocked", { name: h.name })}
+          </p>
+          {!owner ? (
+            <button
+              type="button"
+              disabled={leave.isPending}
+              onClick={() => window.confirm(t("leaveConfirm")) && leave.mutate({})}
+              className={`${SMALL_BTN} w-fit bg-rotten/10 text-rotten-ink hover:bg-rotten/15`}
+            >
+              {t("leave")}
+            </button>
+          ) : null}
         </div>
-      </form>
-
-      {!alone ? (
-        <button
-          type="button"
-          onClick={() => window.confirm(t("leaveConfirm")) && leave.mutate({})}
-          className={`${SMALL_BTN} w-fit bg-rotten/10 text-rotten-ink hover:bg-rotten/15`}
-        >
-          {t("leave")}
-        </button>
-      ) : null}
+      )}
       {error ? <Failure error={error} /> : null}
     </Section>
   );

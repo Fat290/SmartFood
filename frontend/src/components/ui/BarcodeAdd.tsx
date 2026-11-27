@@ -206,11 +206,6 @@ export function BarcodeAdd() {
                 </select>
               </label>
             </div>
-            {save.error ? (
-              <p role="alert" className="text-[12px] leading-4 text-rotten-ink">
-                {errorText(save.error)}
-              </p>
-            ) : null}
             <button type="submit" disabled={save.isPending} className={`${BTN} bg-ink text-white hover:bg-ink/85`}>
               {t("add")}
             </button>

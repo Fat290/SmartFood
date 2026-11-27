@@ -54,9 +54,7 @@
     "close": "Close",
     "compartment": {
       "freezer": "Freezer",
-      "chiller": "Fridge shelf",
-      "crisper": "Crisper",
-      "door": "Door shelf"
+      "chiller": "Fridge"
     },
     "section": {
       "Freezer": "Freezer",
@@ -67,9 +65,7 @@
     },
     "compartmentShort": {
       "freezer": "Freezer",
-      "chiller": "Shelf",
-      "crisper": "Crisper",
-      "door": "Door"
+      "chiller": "Fridge"
     }
   },
   "signIn": {
@@ -145,10 +141,11 @@
     "joinButton": "Join",
     "joinMoves": "Your {count, plural, one {# item moves} other {# items move}} into that kitchen and your current one is closed.",
     "joinEmpty": "Your current, empty kitchen is closed.",
-    "joinStays": "Your items stay here with the others.",
     "joinConfirm": "Join the kitchen with code {code}? {what}",
     "leave": "Leave this kitchen",
-    "leaveConfirm": "Leave this kitchen? You start an empty one of your own; the food stays here."
+    "leaveConfirm": "Leave this kitchen? You start an empty one of your own; the food stays here.",
+    "memberLocked": "You are in {name}. To join another kitchen, leave this one first",
+    "ownerLocked": "Your kitchen has {count, plural, one {# member} other {# members}}, so you cannot join another. To leave it, remove them first"
   },
   "push": {
     "title": "Reminders on this device",
@@ -177,20 +174,19 @@
     "unclear": "unclear",
     "stateNow": "State now",
     "unreadable": "The photo could not be read",
-    "nothingFound": "No food found in that photo, try again closer"
+    "nothingFound": "No food found in that photo, try again closer",
+    "usedSome": "Used {amount}",
+    "threwSome": "Threw away {amount}"
   },
   "shopping": {
     "addPlaceholder": "Add an item",
     "add": "Add something to buy",
-    "goesIn": "Goes in",
     "addButton": "Add",
     "ranOut": "Ran out recently",
     "thrownAway": "thrown away",
     "usedUp": "used up",
     "loading": "Loading…",
-    "empty": "Nothing to buy. Add something above, or tap a suggestion",
-    "toBuy": "To buy",
-    "bought": "Bought {name}: put it in the {zone}",
+    "empty": "Nothing to buy yet. Add something above or take an idea",
     "source": {
       "used_up": "ran out",
       "discarded": "thrown away",
@@ -198,7 +194,42 @@
     },
     "remove": "Remove {name}",
     "boughtTitle": "Bought",
-    "boughtLead": "Bought, now in stock (not checked yet)"
+    "boughtLead": "Scan it into the fridge, then the scanned ones leave the cart",
+    "title": "Shopping cart",
+    "lead": "{count, plural, =0 {Nothing to buy} one {# thing to buy} other {# things to buy}} · shared with your household",
+    "close": "Close",
+    "open": "Open the shopping cart",
+    "openCount": "Shopping cart, {count} to buy",
+    "ideasTitle": "Ideas for you",
+    "askIdeas": "Ideas from AI",
+    "asking": "Picking foods for you…",
+    "ideasEmpty": "Ask the AI for ideas from your goals, what ran out, your recipes and meals. You add the ones you want",
+    "ideasTomorrow": "You have had today's ideas. Ask again tomorrow",
+    "addIdea": "Add {name} to the cart",
+    "dismissIdea": "Drop the idea {name}",
+    "amountOf": "Amount of {name}",
+    "less": "Less",
+    "more": "More",
+    "markBought": "Mark {name} bought",
+    "unmark": "Not bought yet: {name}",
+    "addedBy": "Added by {names}",
+    "scanBought": "Scan into the fridge",
+    "export": "Make a receipt to send",
+    "exportTitle": "Receipt to send",
+    "back": "Back to the cart",
+    "exportLead": "Pick the foods and add a note, then share the picture or save it",
+    "receiptFile": "shopping-list",
+    "receiptAlt": "Shopping receipt with {count} foods",
+    "pickItems": "Foods on the receipt",
+    "pickedOf": "{picked} of {all}",
+    "noteLabel": "Note for whoever shops",
+    "notePlaceholder": "e.g. ripe tomatoes, unsweetened milk",
+    "noteHeading": "Note",
+    "total": "Total: {count, plural, one {# food} other {# foods}}",
+    "share": "Share",
+    "download": "Save picture",
+    "shareFailed": "Could not share the picture; save it instead",
+    "nothingPicked": "Pick at least one food"
   },
   "barcode": {
     "label": "Barcode",
@@ -240,7 +271,8 @@
     "perWeek": "Per week",
     "weekAria": "week of {week}: {used} used, {thrown} thrown away",
     "csv": "Download CSV",
-    "csvFailed": "The CSV could not be downloaded, try again"
+    "csvFailed": "The CSV could not be downloaded, try again",
+    "byMember": "By person"
   },
   "shell": {
     "requestFailed": "Request failed",
@@ -284,10 +316,6 @@
       "recipes": "Cook",
       "meals": "Meals"
     },
-    "shoppingTitle": "Shopping list",
-    "shoppingLead": "Shared with your household. Tick what you bought and it goes into stock",
-    "inventoryView": "Inventory view",
-    "inStock": "In stock",
     "inventoryLead": "{count, plural, one {# item} other {# items}}, most urgent first",
     "zone": "Zone",
     "all": "All",
@@ -495,7 +523,8 @@
     "nameFirst": "Name every item first",
     "save": "Save {count, plural, one {# item} other {# items}}",
     "photoType": "Pick a JPEG, PNG or WebP photo",
-    "photoSize": "The photo is larger than 10 MB, even after shrinking it"
+    "photoSize": "The photo is larger than 10 MB, even after shrinking it",
+    "undoConfirm": "Undo confirm ({count})"
   },
   "recipes": {
     "steps": "Steps",
@@ -606,7 +635,13 @@
       "all": "All",
       "expiring": "Expiring",
       "scanned": "AI scanned",
-      "packaged": "Packaged"
+      "packaged": "Packaged",
+      "mine": "Mine",
+      "button": "Filters",
+      "where": "Where",
+      "kind": "Show",
+      "reset": "Reset",
+      "done": "Done"
     },
     "everywhere": "Everywhere",
     "empty": "Nothing here. Scan or add food to fill it.",
@@ -637,7 +672,9 @@
     "actionsFor": "Actions for {name}",
     "emptyZone": "Empty",
     "otherSections": "Other sections",
-    "more": "+{count} more"
+    "more": "+{count} more",
+    "addedBy": "Put in by {name} · {date}",
+    "filtersOn": "Filters, {count} on"
   },
   "mealPlan": {
     "planning": "Planning 7 days of dinners…",
@@ -698,5 +735,59 @@
       "carbohydrate": "Carbs",
       "fiber": "Fiber"
     }
+  },
+  "notFound": {
+    "title": "This page has gone off",
+    "lead": "The link is old or the address has a typo. Everything in your fridge is where you left it.",
+    "state": "Spoiled · 0 days left",
+    "home": "Back to my fridge",
+    "code": "Error 404"
+  },
+  "sync": {
+    "someone": "A member",
+    "stock": {
+      "added": "{who} put {name} in the fridge",
+      "updated": "{who} changed {name}",
+      "used": "{who} used {name}",
+      "discarded": "{who} threw away {name}",
+      "removed": "{who} removed a food from the kitchen",
+      "scanned": "{who} scanned {count, plural, one {# food} other {# foods}} into the fridge"
+    },
+    "shopping": {
+      "added": "{who} added {name} to the cart",
+      "bought": "{who} bought {name}",
+      "unbought": "{who} unmarked {name} as bought",
+      "updated": "{who} changed {name} in the cart",
+      "removed": "{who} removed a food from the cart"
+    },
+    "household": {
+      "joined": "{who} joined the kitchen",
+      "left": "{who} left the kitchen",
+      "removed": "The kitchen's members changed"
+    }
+  },
+  "toast": {
+    "region": "Notifications",
+    "close": "Close notification",
+    "signedIn": "Signed in",
+    "stockAdded": "Put {name} in the fridge",
+    "stockUpdated": "Updated {name}",
+    "stockRemoved": "Removed it from the kitchen",
+    "used": "Used {name}",
+    "discarded": "Threw away {name}",
+    "scanSaved": "Saved {count, plural, one {# food} other {# foods}} to the fridge",
+    "cartAdded": "Added {name} to the cart",
+    "bought": "Bought {name}",
+    "unbought": "{name} is not bought yet",
+    "cartRemoved": "Removed it from the cart",
+    "ideasReady": "The AI has {count, plural, one {# idea} other {# ideas}} for you",
+    "mealRead": "The AI has read {name}",
+    "scanReady": "Scan done: {count, plural, one {# food} other {# foods}} to review",
+    "mealSaved": "Saved {name}",
+    "joined": "Joined the kitchen",
+    "left": "Left the kitchen",
+    "memberRemoved": "Removed the member",
+    "newCode": "New invite code made",
+    "saved": "Saved"
   }
 }

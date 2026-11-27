@@ -1,5 +1,6 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/Skeleton";
 import { useDeferredValue, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, Check, ChevronLeft, ChevronRight, PenLine, Plus, Search, Trash2, UtensilsCrossed, X } from "lucide-react";
@@ -182,11 +183,6 @@ export function MealLog() {
             <Totals totals={draftTotals} />
             {uncounted ? <p className="text-[12px] leading-4 text-semi-ink">{t("uncounted", { count: uncounted })}</p> : null}
             <p className="text-[12px] leading-4 text-body">{t("disclaimer")}</p>
-            {save.error ? (
-              <p role="alert" className="text-[12px] leading-4 text-rotten-ink">
-                {"detail" in (save.error as object) ? errorText(save.error) : t("saveFailed")}
-              </p>
-            ) : null}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
@@ -240,6 +236,7 @@ export function MealLog() {
         </div>
         <DayTarget eaten={amount(log.data?.totals, "energy_kcal")} target={log.data?.target_kcal ?? null} />
         <Totals totals={log.data?.totals ?? {}} hideEnergy />
+        {log.isPending ? <RowsSkeleton rows={2} /> : null}
         {log.data && !log.data.meals.length ? <p className="rounded-2xl bg-tile p-4 text-[13px] leading-5 text-body">{t("empty")}</p> : null}
         <ul className="flex flex-col gap-2">
           {log.data?.meals.map((m) => (
@@ -260,7 +257,7 @@ function PartRow({ part, onChange, onRemove }: { part: Part; onChange: (patch: P
   const found = useQuery({ ...mealsSearchFoodsOptions({ query: { q: query } }), enabled: !!part.searching && query.length >= 2 });
   const kcal = Math.round(amount(scaled(part), "energy_kcal"));
   return (
-    <li data-flip={part.id} className="draft-in flex flex-col gap-2 rounded-xl bg-white/70 p-2 ring-1 ring-ink/6">
+    <li data-flip={part.id} className="draft-in flex flex-col gap-2 rounded-xl bg-white/70 p-2 ring-1 ring-inset ring-ink/6">
       <div className="flex flex-wrap items-center gap-2">
         <input
           value={part.label}
@@ -268,9 +265,9 @@ function PartRow({ part, onChange, onRemove }: { part: Part; onChange: (patch: P
           maxLength={80}
           placeholder={t("partName")}
           aria-label={t("partName")}
-          className="h-9 min-w-24 flex-1 rounded-lg bg-transparent px-1 text-[14px] font-medium outline-none placeholder:font-normal placeholder:text-muted focus:bg-pill"
+          className="h-9 min-w-24 flex-1 rounded-lg bg-transparent px-1 text-[14px] font-medium placeholder:font-normal placeholder:text-muted focus:bg-pill"
         />
-        <label className="flex h-9 items-center gap-1 rounded-full bg-pill px-3 text-[13px]">
+        <label className="focus-ring flex h-9 items-center gap-1 rounded-full bg-pill px-3 text-[13px]">
           <input
             type="number"
             min={1}
@@ -289,7 +286,7 @@ function PartRow({ part, onChange, onRemove }: { part: Part; onChange: (patch: P
       </div>
       {part.searching ? (
         <div className="flex flex-col gap-1.5">
-          <label className="flex h-9 items-center gap-2 rounded-full bg-pill px-3">
+          <label className="focus-ring flex h-9 items-center gap-2 rounded-full bg-pill px-3">
             <Search size={14} strokeWidth={1.5} aria-hidden className="text-body" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchUsda")} aria-label={t("searchUsda")} className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
             <button type="button" aria-label={t("closeSearch")} onClick={() => onChange({ searching: false })} className="cursor-pointer text-body">
@@ -343,7 +340,7 @@ function Totals({ totals, hideEnergy }: { totals: Nutrients; hideEnergy?: boolea
         </div>
       ) : null}
       {MACROS.map((k) => (
-        <div key={k} className="flex flex-col rounded-xl bg-white/70 px-2.5 py-1.5 ring-1 ring-ink/6">
+        <div key={k} className="flex flex-col rounded-xl bg-white/70 px-2.5 py-1.5 ring-1 ring-inset ring-ink/6">
           <dt className="text-[12px] font-medium leading-4 text-body">{t(`nutrient.${k}`)}</dt>
           <dd className="text-[15px] leading-5 tabular-nums">
             <Count value={amount(totals, k)} decimals={1} /> <span className="text-[12px] text-body">g</span>
@@ -383,7 +380,7 @@ function DayTarget({ eaten, target }: { eaten: number; target: number | null }) 
               setTarget.mutate({ body: { daily_kcal_target: value.trim() ? n : null } }, { onSuccess: () => setEditing(false) });
             }}
           >
-            <input type="number" min={800} max={6000} value={value} onChange={(e) => setValue(e.target.value)} aria-label={t("target")} placeholder="2000" className="h-9 w-20 rounded-full bg-pill px-3 text-right text-[13px] tabular-nums outline-none" />
+            <input type="number" min={800} max={6000} value={value} onChange={(e) => setValue(e.target.value)} aria-label={t("target")} placeholder="2000" className="h-9 w-20 rounded-full bg-pill px-3 text-right text-[13px] tabular-nums" />
             <button type="submit" aria-label={t("saveTarget")} className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-ink text-white">
               <Check size={14} strokeWidth={1.5} aria-hidden />
             </button>

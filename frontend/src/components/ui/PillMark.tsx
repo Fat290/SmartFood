@@ -1,23 +1,43 @@
 "use client";
 
 import { useRef } from "react";
-import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
+import { useGSAP } from "@/lib/motion";
 
-/** Put the mark over its track's chosen segment: a springy slide, or a plain jump the first time and on a resize. */
+/** Put the mark over its track's chosen segment: a soft slide, or a plain jump the first time and on a resize. */
 function place(mark: HTMLElement | null, slide: boolean) {
   if (!mark) return;
-  const on = mark.offsetParent?.querySelector<HTMLElement>('[aria-pressed="true"], [aria-current="page"]');
-  if (!on) return void gsap.set(mark, { autoAlpha: 0 });
-  const to = { x: on.offsetLeft, y: on.offsetTop, width: on.offsetWidth, height: on.offsetHeight, autoAlpha: 1 };
-  if (slide && mark.dataset.placed) gsap.to(mark, { ...to, duration: motionDuration(0.45), ease: POP, overwrite: true });
-  else gsap.set(mark, to);
+  const track = mark.offsetParent;
+  const chosen = track?.querySelector<HTMLElement>('[aria-pressed="true"], [aria-current="page"]');
+  const on = chosen?.querySelector<HTMLElement>("[data-pill]") ?? chosen; // a [data-pill] inside wraps only part (an icon)
+  if (!on) return void (mark.style.visibility = "hidden");
+  // Layout offsets up to the track (not getBoundingClientRect: the pressed button is scaled for a moment)
+  let x = 0;
+  let y = 0;
+  for (let e: Element | null = on; e && e !== track && e instanceof HTMLElement; e = e.offsetParent) {
+    x += e.offsetLeft;
+    y += e.offsetTop;
+  }
+  const jump = !slide || !mark.dataset.placed;
+  if (jump) mark.style.transition = "none";
+  Object.assign(mark.style, {
+    translate: `${x}px ${y}px`,
+    width: `${on.offsetWidth}px`,
+    height: `${on.offsetHeight}px`,
+    visibility: "visible",
+  });
+  if (jump) {
+    void mark.offsetWidth; // commit the jump before the transition comes back
+    mark.style.transition = "";
+  }
   mark.dataset.placed = "1";
 }
 
-/** The lifted white pill of a segmented track, as one element that slides (with a small overshoot) to the chosen
- * segment instead of jumping. Put it first in a `relative` track whose segments are `relative` (so they paint above
- * it) and mark the chosen one with aria-pressed="true" or aria-current="page". `active` re-runs the move. */
-export function PillMark({ active }: { active: unknown }) {
+/** The pill of a segmented track, as one element that slides to the chosen segment instead of jumping. A CSS
+ * transition on `translate` (2026-11-27): it runs on the compositor, so the slide stays smooth while React renders the
+ * new tab (the GSAP tween stuttered there), with a soft ease-out and no overshoot. Put it first in a `relative` track
+ * whose segments are `relative` (so they paint above it) and mark the chosen one with aria-pressed="true" or
+ * aria-current="page" (a `data-pill` element inside it takes the pill instead, e.g. only the icon). `active` re-runs the move; `look` replaces the white lifted fill. */
+export function PillMark({ active, look = "bg-white shadow-lift" }: { active: unknown; look?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useGSAP(() => place(ref.current, true), { dependencies: [active] });
   // The track changes size (web font loaded, window resized): follow without a slide
@@ -28,5 +48,11 @@ export function PillMark({ active }: { active: unknown }) {
     size.observe(mark.offsetParent);
     return () => size.disconnect();
   });
-  return <span ref={ref} aria-hidden className="pill-mark pointer-events-none invisible absolute left-0 top-0 rounded-full bg-white shadow-lift" />;
+  return (
+    <span
+      ref={ref}
+      aria-hidden
+      className={`pill-mark pointer-events-none invisible absolute left-0 top-0 rounded-full duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] motion-safe:transition-[translate,width,height] ${look}`}
+    />
+  );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { ExpiringPriority, priorityOf } from "@/components/fridge/ExpiringPriority";
 import { HealthCard } from "@/components/fridge/HealthCard";
 import { InventoryList } from "@/components/fridge/InventoryList";
@@ -12,8 +12,9 @@ import { useSceneStore } from "@/store/useSceneStore";
 /** Fridge Preservation Studio (the Inventory tab, 2026-11-21), the right side of the 42 / 58 split: the fridge's
  * health and what to use first, the food list with its quick actions, and the Preservation Inspector of the food
  * picked in the list. The 3D studio card on the left zooms into the compartment picked by pin or chip. */
-export function FridgeStudio({ switcher }: { switcher: ReactNode }) {
+export function FridgeStudio() {
   const items = useFoodStore((s) => s.items);
+  const loading = useFoodStore((s) => s.isLoading);
   const compartment = useSceneStore((s) => s.compartment);
   const [picked, setPicked] = useState<string | null>(null);
   const inFridge = items.filter((i) => i.location !== "Pantry");
@@ -28,7 +29,7 @@ export function FridgeStudio({ switcher }: { switcher: ReactNode }) {
         <HealthCard items={scope} />
         <ExpiringPriority items={scope} onPick={setPicked} />
       </div>
-      <InventoryList items={items} selectedId={item?.id ?? null} onSelect={setPicked} switcher={switcher} />
+      <InventoryList items={items} selectedId={item?.id ?? null} onSelect={setPicked} loading={loading} />
       <PreservationInspector item={item} />
     </div>
   );

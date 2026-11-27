@@ -1,30 +1,37 @@
 "use client";
 
-import { createElement, useRef, useState, type ReactNode } from "react";
-import { Plus, Search } from "lucide-react";
+import { useShared, Who } from "@/components/ui/Who";
+import { RowsSkeleton } from "@/components/ui/Skeleton";
+import { createElement, useId, useRef, useState } from "react";
+import { Plus, Search, SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
 import { leave, popIn, useGSAP, useListMotion } from "@/lib/motion";
 import { foodIcon, useShelfLife } from "@/components/ui/FridgeInventory";
 import { CardHead, StatusPill } from "@/components/ui/OverviewBento";
-import { PillMark } from "@/components/ui/PillMark";
 import { compartmentOf } from "@/components/fridge/compartments";
 import { priorityOf } from "@/components/fridge/ExpiringPriority";
 import { byUrgency, useFoodStore, type FoodItem } from "@/store/useFoodStore";
 import { COMPARTMENTS, COMPARTMENT_IDS, useSceneStore, type Compartment } from "@/store/useSceneStore";
 
-const FILTERS = ["all", "expiring", "scanned", "packaged"] as const;
+// "mine" (the foods I put in) only in a shared kitchen
+const FILTERS = ["all", "expiring", "scanned", "packaged", "mine"] as const;
 type Filter = (typeof FILTERS)[number];
-const SEGMENT =
-  "relative h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-white/60 aria-pressed:hover:bg-transparent";
+
+// A choice in the Filters box: the chosen one is ink (it reads at a glance on the white box)
+const CHIP =
+  "h-9 cursor-pointer rounded-full bg-tile px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-pill aria-pressed:bg-ink aria-pressed:text-white";
 
 const ACTION =
   "h-11 shrink-0 cursor-pointer rounded-full border px-3.5 text-[13px] font-medium transition-[transform,background-color] active:scale-[0.97] hover:bg-pill disabled:opacity-50";
 
-function Row({ item, selected, onSelect }: { item: FoodItem; selected: boolean; onSelect: () => void }) {
+function Row({ item, selected, onSelect, shared }: { item: FoodItem; selected: boolean; onSelect: () => void; shared: boolean }) {
   const t = useTranslations("fridge");
+  const L = useLabels();
   const shelfLife = useShelfLife();
   const life = shelfLife(item);
+  const c = compartmentOf(item);
+  const inner = c && item.section !== COMPARTMENTS[c].sections[0] ? item.section : null;
   const consumeFood = useFoodStore((s) => s.consumeFood);
   const discardFood = useFoodStore((s) => s.discardFood);
   const busy = useFoodStore((s) => s.busy);
@@ -38,10 +45,17 @@ function Row({ item, selected, onSelect }: { item: FoodItem; selected: boolean; 
           {createElement(foodIcon(item), { size: 18, strokeWidth: 1.5, "aria-hidden": true })}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-medium leading-5">{item.name}</span>
-          <span className={`flex items-center gap-1.5 truncate text-[13px] font-medium leading-4 tabular-nums ${life.tone}`}>
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[15px] font-medium leading-5">{item.name}</span>
+            {shared && item.addedBy ? <Who name={item.addedBy} size={18} /> : null}
+          </span>
+          {/* Inside the fridge, the crisper or the door shelf, then its days left (the list groups by freezer / fridge /
+              pantry, so the main shelf and the freezer need no name). Not on a phone: the row is narrow and the days
+              left or the discard advice must stay whole */}
+          <span className="flex items-center gap-1.5 truncate text-[13px] font-medium leading-4 tabular-nums">
+            {inner ? <span className="text-body max-sm:hidden">{L.section(inner)} ·</span> : null}
             {life.tone === "text-soon-ink" ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-soon" /> : null}
-            {life.text}
+            <span className={life.tone}>{life.text}</span>
           </span>
         </span>
         <span className="max-sm:hidden">
@@ -69,32 +83,39 @@ function Row({ item, selected, onSelect }: { item: FoodItem; selected: boolean; 
 
 /** The fridge studio's food list: filters, the compartment of the 3D pins, chunked by section (Miller), most
  * urgent first, each row opening the food in the Preservation Inspector. */
-export function InventoryList({ items, selectedId, onSelect, switcher }: { items: FoodItem[]; selectedId: string | null; onSelect: (id: string) => void; switcher: ReactNode }) {
+export function InventoryList({ items, loading, selectedId, onSelect }: { items: FoodItem[]; loading: boolean; selectedId: string | null; onSelect: (id: string) => void }) {
   const t = useTranslations("fridge");
   const L = useLabels();
   const root = useRef<HTMLElement>(null);
   const [filter, setFilter] = useState<Filter>("all");
-  const [pantry, setPantry] = useState(false);
   const [query, setQuery] = useState("");
   const f = useTranslations("food");
   const compartment = useSceneStore((s) => s.compartment);
   const selectCompartment = useSceneStore((s) => s.selectCompartment);
   const setTab = useSceneStore((s) => s.setTab);
 
+  const { shared, meId } = useShared();
+  const filterBox = useId();
+  const active = (compartment ? 1 : 0) + (filter !== "all" ? 1 : 0); // filters on, shown on the Filters button
   const soon = new Set(priorityOf(items).map((i) => i.id));
   const shown = [...items]
-    .filter((i) => (compartment ? compartmentOf(i) === compartment : pantry ? i.location === "Pantry" : true))
+    .filter((i) => !compartment || compartmentOf(i) === compartment)
     .filter((i) => !query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase()))
-    .filter((i) => filter === "all" || (filter === "expiring" ? soon.has(i.id) || i.freshness === "Rotten" : filter === "scanned" ? i.fromScan : i.category === "Dry Goods"))
+    .filter((i) =>
+      filter === "all" || (filter === "mine" ? i.addedById === meId : filter === "expiring" ? soon.has(i.id) || i.freshness === "Rotten" : filter === "scanned" ? i.fromScan : i.category === "Dry Goods"),
+    )
     .sort(byUrgency);
-  const groups = [...new Set(shown.map((i) => i.section ?? ""))].map((section) => ({ section, items: shown.filter((i) => (i.section ?? "") === section) }));
-  const place = (c: Compartment | "pantry" | null) => {
-    setPantry(c === "pantry");
-    selectCompartment(c === "pantry" ? null : c);
-  };
+  // Grouped by where it is (freezer, fridge, then the pantry and anything else), not by the fridge's inner sections
+  const groupOf = (i: FoodItem) => compartmentOf(i) ?? i.location;
+  const groups = [...COMPARTMENT_IDS, ...new Set(shown.map(groupOf))]
+    .filter((g, k, all) => all.indexOf(g) === k)
+    .map((g) => ({ g, items: shown.filter((i) => groupOf(i) === g) }))
+    .filter((x) => x.items.length);
+  const label = (g: string) => (g in COMPARTMENTS ? L.compartment(g as Compartment) : L.zone(g as FoodItem["location"]));
+  const countIn = (c: Compartment) => items.filter((i) => compartmentOf(i) === c).length;
 
   // A new filter or compartment (a pin, the bar or the chips): the rows pop in, 30 ms apart
-  useGSAP(() => void popIn(".food-row", { stagger: 0.03 }), { dependencies: [filter, compartment, pantry, query], scope: root });
+  useGSAP(() => void popIn(".food-row", { stagger: 0.03 }), { dependencies: [filter, compartment, query], scope: root });
   // Used up, thrown away or added: the other rows slide to their new place
   const list = useRef<HTMLDivElement>(null);
   useListMotion(list, items.map((i) => i.id).join());
@@ -109,57 +130,84 @@ export function InventoryList({ items, selectedId, onSelect, switcher }: { items
             {t("scanMore")}
           </button>
         </CardHead>
-        <div className="flex flex-wrap items-center gap-2 [&>[role=group]]:mb-0">
-          {switcher}
-          <label className="flex h-11 min-w-48 flex-1 items-center gap-2 rounded-full bg-tile px-4 text-body transition-colors focus-within:bg-pill">
-          <Search size={16} strokeWidth={1.5} aria-hidden className="text-muted" />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={f("search")} aria-label={f("search")} className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted" />
+        {/* Search, and beside it one Filters box (2026-11-27) holding where (all / freezer / fridge, the same choice as the
+            bar under the 3D fridge) and what kind; a popover tethered to its button (.use-menu), light-dismissed */}
+        <div className="flex items-center gap-2">
+          <label className="focus-ring flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-tile px-4 text-body transition-colors focus-within:bg-pill">
+            <Search size={16} strokeWidth={1.5} aria-hidden className="text-muted" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={f("search")} aria-label={f("search")} className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-muted" />
           </label>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div role="group" aria-label={t("filter")} className="relative flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-ink/6 p-1 scrollbar-none">
-            <PillMark active={filter} />
-            {FILTERS.map((f) => (
-              <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={SEGMENT}>
-                {t(`filters.${f}`)}
-              </button>
-            ))}
+          <button
+            type="button"
+            popoverTarget={filterBox}
+            aria-label={active ? t("filtersOn", { count: active }) : t("filters.button")}
+            className={`flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[14px] font-medium transition-[transform,background-color] active:scale-[0.97] ${active ? "bg-ink text-white hover:bg-ink/85" : "bg-tile hover:bg-pill"}`}
+          >
+            <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden />
+            <span className="max-sm:hidden">{t("filters.button")}</span>
+            {active ? <span className="flex size-5 items-center justify-center rounded-full bg-lime text-[11px] text-ink tabular-nums">{active}</span> : null}
+          </button>
+          <div id={filterBox} popover="auto" className="use-menu w-[min(20rem,calc(100vw-2rem))] rounded-2xl border-0 bg-white p-3 shadow-[0_16px_40px_-12px_rgb(16_16_20/0.3)] ring-1 ring-ink/6">
+            <div className="flex flex-col gap-3">
+              <div role="group" aria-label={t("compartments")} className="flex flex-col gap-1.5">
+                <span className="px-1 text-[12px] font-medium leading-4 text-body">{t("filters.where")}</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[null, ...COMPARTMENT_IDS].map((c) => (
+                    <button key={c ?? "all"} type="button" aria-pressed={compartment === c} onClick={() => selectCompartment(c)} className={CHIP}>
+                      {c === null ? t("everywhere") : L.compartment(c)}
+                      {c ? <span className="ml-1.5 tabular-nums opacity-70">{countIn(c)}</span> : null}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div role="group" aria-label={t("filter")} className="flex flex-col gap-1.5">
+                <span className="px-1 text-[12px] font-medium leading-4 text-body">{t("filters.kind")}</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {FILTERS.filter((k) => k !== "mine" || shared).map((k) => (
+                    <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={CHIP}>
+                      {t(`filters.${k}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex justify-between gap-2 border-t border-ink/6 pt-2.5">
+                <button
+                  type="button"
+                  disabled={!active}
+                  onClick={() => {
+                    selectCompartment(null);
+                    setFilter("all");
+                  }}
+                  className="h-9 cursor-pointer rounded-full px-3 text-[13px] font-medium text-body hover:bg-pill disabled:cursor-default disabled:opacity-40"
+                >
+                  {t("filters.reset")}
+                </button>
+                <button type="button" popoverTarget={filterBox} popoverTargetAction="hide" className="h-9 cursor-pointer rounded-full bg-ink px-4 text-[13px] font-medium text-white hover:bg-ink/85">
+                  {t("filters.done")}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-        {/* Phone only: on desktop the viewport's compartment bar and pins choose the compartment */}
-        <div role="group" aria-label={t("compartments")} className="flex gap-1.5 overflow-x-auto scrollbar-none lg:hidden">
-          {[null, ...COMPARTMENT_IDS, "pantry" as const].map((c) => {
-            const active = c === "pantry" ? pantry : c === null ? !compartment && !pantry : compartment === c;
-            return (
-              <button
-                key={c ?? "all"}
-                type="button"
-                aria-pressed={active}
-                onClick={() => place(c)}
-                className="h-11 shrink-0 cursor-pointer rounded-full border border-ink/8 px-3.5 text-[13px] font-medium transition-[background-color,color] hover:bg-white aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
-              >
-                {c === null ? t("everywhere") : c === "pantry" ? L.zone("Pantry") : `${COMPARTMENTS[c].n} ${L.compartment(c)}`}
-              </button>
-            );
-          })}
         </div>
       </div>
       {/* No scroll box of its own: the whole right column scrolls (a short inner box under the KPI cards felt stuck) */}
       <div ref={list} className="relative flex flex-col gap-3 px-1 pb-1">
         {groups.length ? (
           groups.map((g) => (
-            <div key={g.section} className="flex flex-col gap-1">
+            <div key={g.g} className="flex flex-col gap-1">
               <p className="flex justify-between px-2 text-[12px] font-medium leading-4 text-body">
-                <span>{L.section(g.section)}</span>
+                <span>{label(g.g)}</span>
                 <span className="tabular-nums">{g.items.length}</span>
               </p>
               <ul className="flex flex-col gap-1">
                 {g.items.map((item) => (
-                  <Row key={item.id} item={item} selected={item.id === selectedId} onSelect={() => onSelect(item.id)} />
+                  <Row key={item.id} item={item} shared={shared} selected={item.id === selectedId} onSelect={() => onSelect(item.id)} />
                 ))}
               </ul>
             </div>
           ))
+        ) : loading ? (
+          <RowsSkeleton rows={5} />
         ) : (
           <p className="rounded-2xl bg-tile px-4 py-6 text-center text-[13px] leading-5 text-body">{t("empty")}</p>
         )}

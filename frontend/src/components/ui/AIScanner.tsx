@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Camera, Check, ChevronDown, Image as ImageIcon, Minus, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { CalendarDays, Camera, Check, ChevronDown, Image as ImageIcon, Minus, Pencil, Plus, Trash2, Undo2, Upload } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
 import { foodIcon, FRESH_DOT } from "@/components/ui/FridgeInventory";
@@ -18,6 +18,7 @@ import { gsap, motionDuration, POP, popIn, useGSAP } from "@/lib/motion";
 import { CATEGORIES, FRESHNESS, LOCATIONS, type FoodLocation, type Freshness } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 import { errorText } from "@/lib/auth";
+import { toast } from "@/lib/toast";
 import { preparePhoto } from "@/lib/image";
 
 /** A row on the review list: an AI detection (assessmentId) or an item the user added by hand. */
@@ -117,6 +118,7 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
   const [removed, setRemoved] = useState<string[]>([]);
   const [manual, setManual] = useState<Row[]>([]);
   const [saved, setSaved] = useState<number | null>(null);
+  const [undo, setUndo] = useState<string[] | null>(null); // the rows the last Confirm all ticked
 
   const upload = useMutation({ ...visionCreateScanMutation(), onSuccess: (scan) => setScanId(scan.id) });
   const scan = useQuery({
@@ -125,6 +127,11 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
     refetchInterval: (q) => (q.state.data && !WAITING.includes(q.state.data.status) ? false : 1000),
   });
   const storage = useQuery(storageListLocationsOptions());
+  const found = scan.data?.status === "done" ? scan.data.items.length : null;
+  // The AI finished: a note, useful when you are on another tab while it works
+  useEffect(() => {
+    if (scanId && found !== null) toast({ tone: "info", key: "toast.scanReady", values: { count: found } });
+  }, [scanId, found]);
   const confirm = useMutation({
     ...visionConfirmScanMutation(),
     onSuccess: (res) => {
@@ -190,6 +197,7 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
     setScanId(null);
     setPicked(null);
     setEdits({});
+    setUndo(null);
     setRemoved([]);
     setManual([]);
     upload.reset();
@@ -215,6 +223,7 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
   }
 
   const update = (id: string, patch: Partial<Row>) => {
+    if ("confirmed" in patch) setUndo(null);
     if (manual.some((r) => r.id === id)) setManual((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
     else setEdits((e) => ({ ...e, [id]: { ...e[id], ...patch } }));
   };
@@ -358,12 +367,28 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
 
       {/* Right: review list. Only the list scrolls on desktop; head and save button stay */}
       <div className="flex flex-col gap-2 lg:min-h-0">
-        <div className="drawer-row flex min-h-8 items-center justify-between gap-2 px-2 text-[12px] font-medium leading-4 text-body">
-          <span>{rows.length ? t("review", { count: rows.length }) : t("items")}</span>
-          {easy.length ? (
+        <div className="drawer-row flex min-h-8 flex-wrap items-center gap-2 px-2 text-[12px] font-medium leading-4 text-body">
+          <span className="mr-auto">{rows.length ? t("review", { count: rows.length }) : t("items")}</span>
+          {undo ? (
+            // Undo the last Confirm all: exactly the rows it ticked go back to unconfirmed
             <button
               type="button"
-              onClick={() => setEdits((e) => ({ ...e, ...Object.fromEntries(easy.map((r) => [r.id, { ...e[r.id], confirmed: true }])) }))}
+              onClick={() => {
+                setEdits((e) => ({ ...e, ...Object.fromEntries(undo.map((id) => [id, { ...e[id], confirmed: false }])) }));
+                setUndo(null);
+              }}
+              className="flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/6 px-3 text-ink transition-colors hover:bg-pill"
+            >
+              <Undo2 size={14} strokeWidth={1.5} aria-hidden />
+              {t("undoConfirm", { count: undo.length })}
+            </button>
+          ) : easy.length ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEdits((e) => ({ ...e, ...Object.fromEntries(easy.map((r) => [r.id, { ...e[r.id], confirmed: true }])) }));
+                setUndo(easy.map((r) => r.id));
+              }}
               className="flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/6 px-3 text-ink transition-colors hover:bg-pill"
             >
               <Check size={14} strokeWidth={1.5} aria-hidden />
@@ -398,15 +423,16 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
                     ? { dot: "bg-semi", ink: "text-semi-ink", text: t("aiReview", { value: Math.round((r.confidence ?? 0) * 100) }) }
                     : null;
               const step = (by: number) => update(r.id, { quantity: Math.max(1, Math.min(999, r.quantity + by)) });
-              const pillBox = "relative flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/80 pl-3 pr-8 ring-1 ring-ink/8";
-              const pillSelect = "absolute inset-0 cursor-pointer appearance-none rounded-full opacity-0";
+              const pillBox = "focus-ring relative flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/80 pl-3 pr-8 ring-1 ring-ink/8";
+              // Laid over its pill, clear (not opacity 0, which would hide the styled list too); the pill shows the value
+              const pillSelect = "absolute inset-0 cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 text-transparent [&::picker-icon]:hidden";
               const chevron = <ChevronDown size={14} strokeWidth={1.5} aria-hidden className="pointer-events-none absolute right-3 text-body" />;
               return (
                 <li
                   key={r.id}
                   onClick={() => setPicked(r.id)}
                   onFocusCapture={() => setPicked(r.id)}
-                  className={`scan-row drawer-row flex flex-col gap-2 rounded-2xl p-2.5 ring-1 ${
+                  className={`scan-row drawer-row flex flex-col gap-2 rounded-2xl p-2.5 ring-1 ring-inset ${
                     review ? "bg-tile ring-semi/40" : picked === r.id && r.boxes.length ? "bg-tile ring-ink/20" : "bg-tile ring-transparent"
                   }`}
                 >
@@ -420,16 +446,18 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
                           checked={r.confirmed}
                           onChange={(e) => update(r.id, { confirmed: e.target.checked })}
                           aria-label={t("confirmItem", { name })}
-                          className="peer size-5 cursor-pointer appearance-none rounded-[6px] border border-ink/25 bg-white transition-colors checked:border-ink checked:bg-ink"
+                          // The look follows the state, not :checked: the row could be confirmed (its Review pill gone) while
+                          // a browser kept painting the restyled box empty
+                          className={`size-5 cursor-pointer appearance-none rounded-[6px] border transition-colors ${r.confirmed ? "border-ink bg-ink" : "border-ink/25 bg-white"}`}
                         />
-                        <Check size={14} strokeWidth={2} aria-hidden className="pointer-events-none absolute text-white opacity-0 peer-checked:opacity-100" />
+                        {r.confirmed ? <Check size={14} strokeWidth={2.5} aria-hidden className="pointer-events-none absolute text-white" /> : null}
                       </label>
                     ) : null}
                     <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-[12px] bg-white/80 text-body">
                       <Icon size={20} strokeWidth={1.5} />
                     </span>
                     <div className="flex min-w-24 flex-1 flex-col items-start gap-1">
-                      <label className="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg px-1 focus-within:bg-white/70">
+                      <label className="focus-ring flex min-w-0 max-w-full items-center gap-1.5 rounded-lg px-1 focus-within:bg-white/70">
                         <input
                           value={r.name}
                           onChange={(e) => update(r.id, { name: e.target.value, foodItemId: null })}
@@ -578,11 +606,6 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
             <Plus size={16} strokeWidth={1.5} aria-hidden />
             {t("addItem")}
           </button>
-        ) : null}
-        {confirm.error ? (
-          <p role="alert" className="px-2 text-[12px] leading-4 text-rotten-ink">
-            {"detail" in (confirm.error as object) ? errorText(confirm.error) : t("saveFailed")}
-          </p>
         ) : null}
         {rows.length ? (
           <button

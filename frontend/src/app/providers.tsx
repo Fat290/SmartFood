@@ -3,20 +3,42 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { client } from "@/lib/api/generated/client.gen";
-import { isSignedIn, setSignedIn } from "@/lib/auth";
+import { errorText, isSignedIn, setSignedIn } from "@/lib/auth";
 import { I18nProvider, currentLocale } from "@/lib/i18n";
+import { errorNotice, successNotice } from "@/lib/notices";
+import { toast } from "@/lib/toast";
+import { Toaster } from "@/components/ui/Toaster";
+
+// Registered once per page: a hot reload runs this module again, and a second copy of the response interceptor
+// showed every note twice. The ids survive the reload on globalThis, so the old copies are taken off first
+const registered = globalThis as { __sfgInterceptors?: [number, number] };
+if (registered.__sfgInterceptors) {
+  client.interceptors.request.eject(registered.__sfgInterceptors[0]);
+  client.interceptors.response.eject(registered.__sfgInterceptors[1]);
+}
 
 // The API words its validation errors (422) in the app's language
-client.interceptors.request.use((request) => {
+const requestId = client.interceptors.request.use((request) => {
   request.headers.set("Accept-Language", currentLocale());
   return request;
 });
 
-// An expired or revoked session cookie: sign out, and the AuthGate shows the sign-in screen
-client.interceptors.response.use((response) => {
+// An expired or revoked session cookie: sign out, and the AuthGate shows the sign-in screen. Every write also says how
+// it went in a note at the top right (2026-11-27): one place for the whole app instead of a message per screen
+const responseId = client.interceptors.response.use(async (response, request, opts) => {
   if (response.status === 401 && isSignedIn()) setSignedIn(false);
+  if (request.method === "GET") return response;
+  const path = new URL(request.url).pathname.replace(/^\/api\/v1/, "");
+  const data = await response.clone().json().catch(() => null);
+  if (response.ok) {
+    const note = successNotice(request.method, path, opts.body, data);
+    if (note) toast(note);
+  } else if ((response.status !== 401 || path.startsWith("/auth/")) && errorNotice(path)) {
+    toast({ tone: "error", text: errorText(data) }); // a 401 elsewhere is the sign-out above, not an error to read
+  }
   return response;
 });
+registered.__sfgInterceptors = [requestId, responseId];
 
 /** One QueryClient per browser tab (useState, so a re-render never makes a second one). */
 export function Providers({ children }: { children: ReactNode }) {
@@ -27,7 +49,10 @@ export function Providers({ children }: { children: ReactNode }) {
   }, []);
   return (
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>{children}</I18nProvider>
+      <I18nProvider>
+        {children}
+        <Toaster />
+      </I18nProvider>
     </QueryClientProvider>
   );
 }

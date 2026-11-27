@@ -1,5 +1,6 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/Skeleton";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -390,7 +391,13 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
                     </li>
                   ))
                 ) : (
-                  <li className="px-3 py-2 text-[13px] text-body">{conversations.isPending ? t("loading") : t("noConversations")}</li>
+                  conversations.isPending ? (
+                  <li>
+                    <RowsSkeleton rows={3} />
+                  </li>
+                ) : (
+                  <li className="px-3 py-2 text-[13px] text-body">{t("noConversations")}</li>
+                )
                 )}
               </ul>
             ) : (

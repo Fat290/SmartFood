@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { advisoryCalculatePredictions, advisoryGetCalendar, advisoryListNotifications, advisoryMarkAllNotificationsRead, advisoryMarkNotificationRead, advisoryStorageAdvice, assistantCreateConversation, assistantDeleteConversation, assistantGetConversation, assistantListConversations, authGoogleLogin, authLogin, authLogout, authRegister, catalogListCategories, catalogListItems, catalogLookupBarcode, householdsJoinHousehold, householdsLeaveHousehold, householdsReadHousehold, householdsRegenerateInviteCode, householdsRemoveMember, householdsRenameHousehold, inventoryConsumeEntry, inventoryCreateEntry, inventoryDeleteEntry, inventoryDiscardEntry, inventoryEntryHistory, inventoryGetSummary, inventoryListEntries, inventoryUpdateEntry, inventoryWasteReport, inventoryWasteReportCsv, mealsAnalyzeMeal, mealsCreateMeal, mealsDeleteMeal, mealsMealDay, mealsSearchFoods, notificationsPushStatus, notificationsSubscribe, notificationsUnsubscribe, type Options, recipesPlanWeek, recipesSuggest, shoppingAddItem, shoppingBuyItem, shoppingDeleteItem, shoppingListItems, shoppingListSuggestions, shoppingUpdateItem, storageListLocations, systemHealth, usersReadKitchenProfile, usersReadMe, usersUpdateKitchenProfile, usersUpdateMe, visionConfirmScan, visionCreateScan, visionGetScan, visionListScans } from '../sdk.gen';
-import type { AdvisoryCalculatePredictionsData, AdvisoryCalculatePredictionsError, AdvisoryCalculatePredictionsResponse, AdvisoryGetCalendarData, AdvisoryGetCalendarError, AdvisoryGetCalendarResponse, AdvisoryListNotificationsData, AdvisoryListNotificationsError, AdvisoryListNotificationsResponse, AdvisoryMarkAllNotificationsReadData, AdvisoryMarkAllNotificationsReadError, AdvisoryMarkAllNotificationsReadResponse, AdvisoryMarkNotificationReadData, AdvisoryMarkNotificationReadError, AdvisoryMarkNotificationReadResponse, AdvisoryStorageAdviceData, AdvisoryStorageAdviceError, AdvisoryStorageAdviceResponse, AssistantCreateConversationData, AssistantCreateConversationError, AssistantCreateConversationResponse, AssistantDeleteConversationData, AssistantDeleteConversationError, AssistantDeleteConversationResponse, AssistantGetConversationData, AssistantGetConversationError, AssistantGetConversationResponse, AssistantListConversationsData, AssistantListConversationsError, AssistantListConversationsResponse, AuthGoogleLoginData, AuthGoogleLoginError, AuthGoogleLoginResponse, AuthLoginData, AuthLoginError, AuthLoginResponse, AuthLogoutData, AuthLogoutResponse, AuthRegisterData, AuthRegisterError, AuthRegisterResponse, CatalogListCategoriesData, CatalogListCategoriesResponse, CatalogListItemsData, CatalogListItemsError, CatalogListItemsResponse, CatalogLookupBarcodeData, CatalogLookupBarcodeError, CatalogLookupBarcodeResponse, HouseholdsJoinHouseholdData, HouseholdsJoinHouseholdError, HouseholdsJoinHouseholdResponse, HouseholdsLeaveHouseholdData, HouseholdsLeaveHouseholdError, HouseholdsLeaveHouseholdResponse, HouseholdsReadHouseholdData, HouseholdsReadHouseholdError, HouseholdsReadHouseholdResponse, HouseholdsRegenerateInviteCodeData, HouseholdsRegenerateInviteCodeError, HouseholdsRegenerateInviteCodeResponse, HouseholdsRemoveMemberData, HouseholdsRemoveMemberError, HouseholdsRemoveMemberResponse, HouseholdsRenameHouseholdData, HouseholdsRenameHouseholdError, HouseholdsRenameHouseholdResponse, InventoryConsumeEntryData, InventoryConsumeEntryError, InventoryConsumeEntryResponse, InventoryCreateEntryData, InventoryCreateEntryError, InventoryCreateEntryResponse, InventoryDeleteEntryData, InventoryDeleteEntryError, InventoryDeleteEntryResponse, InventoryDiscardEntryData, InventoryDiscardEntryError, InventoryDiscardEntryResponse, InventoryEntryHistoryData, InventoryEntryHistoryError, InventoryEntryHistoryResponse, InventoryGetSummaryData, InventoryGetSummaryError, InventoryGetSummaryResponse, InventoryListEntriesData, InventoryListEntriesError, InventoryListEntriesResponse, InventoryUpdateEntryData, InventoryUpdateEntryError, InventoryUpdateEntryResponse, InventoryWasteReportCsvData, InventoryWasteReportCsvError, InventoryWasteReportData, InventoryWasteReportError, InventoryWasteReportResponse, MealsAnalyzeMealData, MealsAnalyzeMealError, MealsAnalyzeMealResponse, MealsCreateMealData, MealsCreateMealError, MealsCreateMealResponse, MealsDeleteMealData, MealsDeleteMealError, MealsDeleteMealResponse, MealsMealDayData, MealsMealDayError, MealsMealDayResponse, MealsSearchFoodsData, MealsSearchFoodsError, MealsSearchFoodsResponse, NotificationsPushStatusData, NotificationsPushStatusError, NotificationsPushStatusResponse, NotificationsSubscribeData, NotificationsSubscribeError, NotificationsSubscribeResponse, NotificationsUnsubscribeData, NotificationsUnsubscribeError, NotificationsUnsubscribeResponse, RecipesPlanWeekData, RecipesPlanWeekError, RecipesPlanWeekResponse, RecipesSuggestData, RecipesSuggestError, RecipesSuggestResponse, ShoppingAddItemData, ShoppingAddItemError, ShoppingAddItemResponse, ShoppingBuyItemData, ShoppingBuyItemError, ShoppingBuyItemResponse, ShoppingDeleteItemData, ShoppingDeleteItemError, ShoppingDeleteItemResponse, ShoppingListItemsData, ShoppingListItemsError, ShoppingListItemsResponse, ShoppingListSuggestionsData, ShoppingListSuggestionsError, ShoppingListSuggestionsResponse, ShoppingUpdateItemData, ShoppingUpdateItemError, ShoppingUpdateItemResponse, StorageListLocationsData, StorageListLocationsError, StorageListLocationsResponse, SystemHealthData, SystemHealthResponse, UsersReadKitchenProfileData, UsersReadKitchenProfileError, UsersReadKitchenProfileResponse, UsersReadMeData, UsersReadMeError, UsersReadMeResponse, UsersUpdateKitchenProfileData, UsersUpdateKitchenProfileError, UsersUpdateKitchenProfileResponse, UsersUpdateMeData, UsersUpdateMeError, UsersUpdateMeResponse, VisionConfirmScanData, VisionConfirmScanError, VisionConfirmScanResponse, VisionCreateScanData, VisionCreateScanError, VisionCreateScanResponse, VisionGetScanData, VisionGetScanError, VisionGetScanResponse, VisionListScansData, VisionListScansError, VisionListScansResponse } from '../types.gen';
+import { advisoryCalculatePredictions, advisoryGetCalendar, advisoryListNotifications, advisoryMarkAllNotificationsRead, advisoryMarkNotificationRead, advisoryStorageAdvice, assistantCreateConversation, assistantDeleteConversation, assistantGetConversation, assistantListConversations, authGoogleLogin, authLogin, authLogout, authRegister, catalogListCategories, catalogListItems, catalogLookupBarcode, householdsJoinHousehold, householdsLeaveHousehold, householdsReadHousehold, householdsRegenerateInviteCode, householdsRemoveMember, householdsRenameHousehold, inventoryConsumeEntry, inventoryCreateEntry, inventoryDeleteEntry, inventoryDiscardEntry, inventoryEntryHistory, inventoryGetSummary, inventoryListEntries, inventoryUpdateEntry, inventoryWasteReport, inventoryWasteReportCsv, mealsAnalyzeMeal, mealsCreateMeal, mealsDeleteMeal, mealsMealDay, mealsSearchFoods, notificationsPushStatus, notificationsSubscribe, notificationsUnsubscribe, type Options, recipesPlanWeek, recipesSuggest, shoppingAddIdea, shoppingAddItem, shoppingAskIdeas, shoppingDeleteItem, shoppingDismissIdea, shoppingListIdeas, shoppingListItems, shoppingListSuggestions, shoppingUpdateItem, storageListLocations, systemHealth, usersReadKitchenProfile, usersReadMe, usersUpdateKitchenProfile, usersUpdateMe, visionConfirmScan, visionCreateScan, visionGetScan, visionListScans } from '../sdk.gen';
+import type { AdvisoryCalculatePredictionsData, AdvisoryCalculatePredictionsError, AdvisoryCalculatePredictionsResponse, AdvisoryGetCalendarData, AdvisoryGetCalendarError, AdvisoryGetCalendarResponse, AdvisoryListNotificationsData, AdvisoryListNotificationsError, AdvisoryListNotificationsResponse, AdvisoryMarkAllNotificationsReadData, AdvisoryMarkAllNotificationsReadError, AdvisoryMarkAllNotificationsReadResponse, AdvisoryMarkNotificationReadData, AdvisoryMarkNotificationReadError, AdvisoryMarkNotificationReadResponse, AdvisoryStorageAdviceData, AdvisoryStorageAdviceError, AdvisoryStorageAdviceResponse, AssistantCreateConversationData, AssistantCreateConversationError, AssistantCreateConversationResponse, AssistantDeleteConversationData, AssistantDeleteConversationError, AssistantDeleteConversationResponse, AssistantGetConversationData, AssistantGetConversationError, AssistantGetConversationResponse, AssistantListConversationsData, AssistantListConversationsError, AssistantListConversationsResponse, AuthGoogleLoginData, AuthGoogleLoginError, AuthGoogleLoginResponse, AuthLoginData, AuthLoginError, AuthLoginResponse, AuthLogoutData, AuthLogoutResponse, AuthRegisterData, AuthRegisterError, AuthRegisterResponse, CatalogListCategoriesData, CatalogListCategoriesResponse, CatalogListItemsData, CatalogListItemsError, CatalogListItemsResponse, CatalogLookupBarcodeData, CatalogLookupBarcodeError, CatalogLookupBarcodeResponse, HouseholdsJoinHouseholdData, HouseholdsJoinHouseholdError, HouseholdsJoinHouseholdResponse, HouseholdsLeaveHouseholdData, HouseholdsLeaveHouseholdError, HouseholdsLeaveHouseholdResponse, HouseholdsReadHouseholdData, HouseholdsReadHouseholdError, HouseholdsReadHouseholdResponse, HouseholdsRegenerateInviteCodeData, HouseholdsRegenerateInviteCodeError, HouseholdsRegenerateInviteCodeResponse, HouseholdsRemoveMemberData, HouseholdsRemoveMemberError, HouseholdsRemoveMemberResponse, HouseholdsRenameHouseholdData, HouseholdsRenameHouseholdError, HouseholdsRenameHouseholdResponse, InventoryConsumeEntryData, InventoryConsumeEntryError, InventoryConsumeEntryResponse, InventoryCreateEntryData, InventoryCreateEntryError, InventoryCreateEntryResponse, InventoryDeleteEntryData, InventoryDeleteEntryError, InventoryDeleteEntryResponse, InventoryDiscardEntryData, InventoryDiscardEntryError, InventoryDiscardEntryResponse, InventoryEntryHistoryData, InventoryEntryHistoryError, InventoryEntryHistoryResponse, InventoryGetSummaryData, InventoryGetSummaryError, InventoryGetSummaryResponse, InventoryListEntriesData, InventoryListEntriesError, InventoryListEntriesResponse, InventoryUpdateEntryData, InventoryUpdateEntryError, InventoryUpdateEntryResponse, InventoryWasteReportCsvData, InventoryWasteReportCsvError, InventoryWasteReportData, InventoryWasteReportError, InventoryWasteReportResponse, MealsAnalyzeMealData, MealsAnalyzeMealError, MealsAnalyzeMealResponse, MealsCreateMealData, MealsCreateMealError, MealsCreateMealResponse, MealsDeleteMealData, MealsDeleteMealError, MealsDeleteMealResponse, MealsMealDayData, MealsMealDayError, MealsMealDayResponse, MealsSearchFoodsData, MealsSearchFoodsError, MealsSearchFoodsResponse, NotificationsPushStatusData, NotificationsPushStatusError, NotificationsPushStatusResponse, NotificationsSubscribeData, NotificationsSubscribeError, NotificationsSubscribeResponse, NotificationsUnsubscribeData, NotificationsUnsubscribeError, NotificationsUnsubscribeResponse, RecipesPlanWeekData, RecipesPlanWeekError, RecipesPlanWeekResponse, RecipesSuggestData, RecipesSuggestError, RecipesSuggestResponse, ShoppingAddIdeaData, ShoppingAddIdeaError, ShoppingAddIdeaResponse, ShoppingAddItemData, ShoppingAddItemError, ShoppingAddItemResponse, ShoppingAskIdeasData, ShoppingAskIdeasError, ShoppingAskIdeasResponse, ShoppingDeleteItemData, ShoppingDeleteItemError, ShoppingDeleteItemResponse, ShoppingDismissIdeaData, ShoppingDismissIdeaError, ShoppingDismissIdeaResponse, ShoppingListIdeasData, ShoppingListIdeasError, ShoppingListIdeasResponse, ShoppingListItemsData, ShoppingListItemsError, ShoppingListItemsResponse, ShoppingListSuggestionsData, ShoppingListSuggestionsError, ShoppingListSuggestionsResponse, ShoppingUpdateItemData, ShoppingUpdateItemError, ShoppingUpdateItemResponse, StorageListLocationsData, StorageListLocationsError, StorageListLocationsResponse, SystemHealthData, SystemHealthResponse, UsersReadKitchenProfileData, UsersReadKitchenProfileError, UsersReadKitchenProfileResponse, UsersReadMeData, UsersReadMeError, UsersReadMeResponse, UsersUpdateKitchenProfileData, UsersUpdateKitchenProfileError, UsersUpdateKitchenProfileResponse, UsersUpdateMeData, UsersUpdateMeError, UsersUpdateMeResponse, VisionConfirmScanData, VisionConfirmScanError, VisionConfirmScanResponse, VisionCreateScanData, VisionCreateScanError, VisionCreateScanResponse, VisionGetScanData, VisionGetScanError, VisionGetScanResponse, VisionListScansData, VisionListScansError, VisionListScansResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -646,13 +646,90 @@ export const inventoryWasteReportCsvOptions = (options: Options<InventoryWasteRe
     queryKey: inventoryWasteReportCsvQueryKey(options)
 });
 
+export const shoppingListIdeasQueryKey = (options?: Options<ShoppingListIdeasData>) => createQueryKey('shoppingListIdeas', options);
+
+/**
+ * List Ideas
+ *
+ * The signed-in user's open ideas and whether they may ask for today's batch.
+ */
+export const shoppingListIdeasOptions = (options?: Options<ShoppingListIdeasData>) => queryOptions<ShoppingListIdeasResponse, ShoppingListIdeasError, ShoppingListIdeasResponse, ReturnType<typeof shoppingListIdeasQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await shoppingListIdeas({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: shoppingListIdeasQueryKey(options)
+});
+
+/**
+ * Ask Ideas
+ *
+ * Ask the AI for today's ideas (once a day per user, 429 after): from the user's eating profile, what ran out,
+ * what is in stock, what recipes miss and what they ate this week. Allergens, foods already on the list and any
+ * figure in a reason are filtered out by code.
+ */
+export const shoppingAskIdeasMutation = (options?: Partial<Options<ShoppingAskIdeasData>>): UseMutationOptions<ShoppingAskIdeasResponse, ShoppingAskIdeasError, Options<ShoppingAskIdeasData>> => {
+    const mutationOptions: UseMutationOptions<ShoppingAskIdeasResponse, ShoppingAskIdeasError, Options<ShoppingAskIdeasData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await shoppingAskIdeas({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Add Idea
+ *
+ * Put an idea on the shared list (summed with the same food already there); it leaves the user's ideas.
+ */
+export const shoppingAddIdeaMutation = (options?: Partial<Options<ShoppingAddIdeaData>>): UseMutationOptions<ShoppingAddIdeaResponse, ShoppingAddIdeaError, Options<ShoppingAddIdeaData>> => {
+    const mutationOptions: UseMutationOptions<ShoppingAddIdeaResponse, ShoppingAddIdeaError, Options<ShoppingAddIdeaData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await shoppingAddIdea({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Dismiss Idea
+ */
+export const shoppingDismissIdeaMutation = (options?: Partial<Options<ShoppingDismissIdeaData>>): UseMutationOptions<ShoppingDismissIdeaResponse, ShoppingDismissIdeaError, Options<ShoppingDismissIdeaData>> => {
+    const mutationOptions: UseMutationOptions<ShoppingDismissIdeaResponse, ShoppingDismissIdeaError, Options<ShoppingDismissIdeaData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await shoppingDismissIdea({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const shoppingListItemsQueryKey = (options?: Options<ShoppingListItemsData>) => createQueryKey('shoppingListItems', options);
 
 /**
  * List Items
  *
- * The household's list: open items first, then what was ticked off in the last 12 hours. The app shows the
- * whole list, so the default page is the largest one.
+ * The household's shared list: open items first, then the bought ones (they stay until a scan stocks them or they
+ * are removed). The app shows the whole list, so the default page is the largest one.
  */
 export const shoppingListItemsOptions = (options?: Options<ShoppingListItemsData>) => queryOptions<ShoppingListItemsResponse, ShoppingListItemsError, ShoppingListItemsResponse, ReturnType<typeof shoppingListItemsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -672,8 +749,8 @@ export const shoppingListItemsInfiniteQueryKey = (options?: Options<ShoppingList
 /**
  * List Items
  *
- * The household's list: open items first, then what was ticked off in the last 12 hours. The app shows the
- * whole list, so the default page is the largest one.
+ * The household's shared list: open items first, then the bought ones (they stay until a scan stocks them or they
+ * are removed). The app shows the whole list, so the default page is the largest one.
  */
 export const shoppingListItemsInfiniteOptions = (options?: Options<ShoppingListItemsData>) => {
     const opts = infiniteQueryOptions<ShoppingListItemsResponse, ShoppingListItemsError, InfiniteData<ShoppingListItemsResponse>, QueryKey<Options<ShoppingListItemsData>>, number | Pick<QueryKey<Options<ShoppingListItemsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
@@ -703,7 +780,8 @@ export const shoppingListItemsInfiniteOptions = (options?: Options<ShoppingListI
 /**
  * Add Item
  *
- * Add something to buy. A name already open on the list returns that item instead of a duplicate.
+ * Add something to buy. A food already open on the list (same name, a unit that converts) gets the amount added
+ * and this person among its adders instead of a second row.
  */
 export const shoppingAddItemMutation = (options?: Partial<Options<ShoppingAddItemData>>): UseMutationOptions<ShoppingAddItemResponse, ShoppingAddItemError, Options<ShoppingAddItemData>> => {
     const mutationOptions: UseMutationOptions<ShoppingAddItemResponse, ShoppingAddItemError, Options<ShoppingAddItemData>> = {
@@ -739,31 +817,12 @@ export const shoppingDeleteItemMutation = (options?: Partial<Options<ShoppingDel
 /**
  * Update Item
  *
- * Change the fields sent; is_done ticks it off without putting it into stock.
+ * Change the fields sent; is_done marks it bought (stocking it is a scan of the shopping).
  */
 export const shoppingUpdateItemMutation = (options?: Partial<Options<ShoppingUpdateItemData>>): UseMutationOptions<ShoppingUpdateItemResponse, ShoppingUpdateItemError, Options<ShoppingUpdateItemData>> => {
     const mutationOptions: UseMutationOptions<ShoppingUpdateItemResponse, ShoppingUpdateItemError, Options<ShoppingUpdateItemData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await shoppingUpdateItem({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
-/**
- * Buy Item
- *
- * Bought it: tick it off and put it into stock in its zone, not yet checked for freshness.
- */
-export const shoppingBuyItemMutation = (options?: Partial<Options<ShoppingBuyItemData>>): UseMutationOptions<ShoppingBuyItemResponse, ShoppingBuyItemError, Options<ShoppingBuyItemData>> => {
-    const mutationOptions: UseMutationOptions<ShoppingBuyItemResponse, ShoppingBuyItemError, Options<ShoppingBuyItemData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await shoppingBuyItem({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

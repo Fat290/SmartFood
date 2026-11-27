@@ -1,5 +1,6 @@
 "use client";
 
+import { Bone } from "@/components/ui/Skeleton";
 import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
@@ -10,6 +11,7 @@ import { popIn, useGSAP } from "@/lib/motion";
 /** The three latest scans with their photo, under the Scanner (moved from the dropped 3D Kitchen tab, 2026-11-22). */
 export function ScanHistory() {
   const t = useTranslations("focus");
+  const c = useTranslations("common");
   const format = useFormatter();
   const scans = useQuery(visionListScansOptions({ query: { limit: 3 } }));
   const root = useRef<HTMLElement>(null);
@@ -30,6 +32,12 @@ export function ScanHistory() {
             </li>
           ))}
         </ul>
+      ) : scans.isPending ? (
+        <span role="status" aria-label={c("loading")} className="skeleton-in grid grid-cols-3 gap-1">
+          {[0, 1, 2].map((k) => (
+            <Bone key={k} i={k} className="aspect-4/3 rounded-2xl" />
+          ))}
+        </span>
       ) : null}
     </section>
   );

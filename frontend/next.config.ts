@@ -5,14 +5,16 @@ import type { NextConfig } from "next";
 // would turn off the static / partial prerendering (cacheComponents); move to nonces if the pages become dynamic
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const DEV = process.env.NODE_ENV !== "production";
+// Dev on a phone over Wi-Fi (http://192.168.x.x:3000): the API is the same machine on port 8000 (client-config.ts)
+const LAN_API = DEV && !process.env.NEXT_PUBLIC_API_URL ? " http://*:8000" : "";
 const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ""} https://accounts.google.com`, // dev: React refresh evals
   "style-src 'self' 'unsafe-inline' https://accounts.google.com",
   // Photos: blob previews, local media from the backend, Cloudinary, Open Food Facts product shots, Google avatars
-  `img-src 'self' data: blob: ${API} https://res.cloudinary.com https://images.openfoodfacts.org https://*.googleusercontent.com`,
+  `img-src 'self' data: blob: ${API}${LAN_API} https://res.cloudinary.com https://images.openfoodfacts.org https://*.googleusercontent.com`,
   // blob: the 3D kitchen's GLB textures and the scan photo preview are read back from blob URLs; dev: hot reload socket
-  `connect-src 'self' blob: ${API} https://accounts.google.com${DEV ? " ws: wss:" : ""}`,
+  `connect-src 'self' blob: ${API}${LAN_API} https://accounts.google.com${DEV ? " ws: wss:" : ""}`,
   "frame-src https://accounts.google.com", // the Google sign-in button and popup
   "font-src 'self' data:",
   "worker-src 'self' blob:",
@@ -32,6 +34,9 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // next dev serves its client code only to localhost unless listed: a phone on the home Wi-Fi got the server HTML but
+  // no JS, so the app stayed on its loading skeleton (the 3D kitchen never loaded). Private LAN addresses only
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
   partialPrefetching: true,
   // Service worker (PWA guide): always fetch the latest version, served as JavaScript
   async headers() {

@@ -337,6 +337,39 @@
         ]
       }
     },
+    "/api/v1/households/me/events": {
+      "get": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Household Events",
+        "description": "Live changes of the kitchen (server-sent events): one `data:` JSON line {area, action, name, count, by} each time\na member adds, scans, uses or throws away food or edits the shared cart. The app reloads that part and, when\nsomeone else did it, says so. Reconnect after joining or leaving a kitchen.",
+        "operationId": "households_household_events",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/households/me": {
       "get": {
         "tags": [
@@ -1319,13 +1352,203 @@
         }
       }
     },
+    "/api/v1/shopping/ideas": {
+      "get": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "List Ideas",
+        "description": "The signed-in user's open ideas and whether they may ask for today's batch.",
+        "operationId": "shopping_list_ideas",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeasRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Ask Ideas",
+        "description": "Ask the AI for today's ideas (once a day per user, 429 after): from the user's eating profile, what ran out,\nwhat is in stock, what recipes miss and what they ate this week. Allergens, foods already on the list and any\nfigure in a reason are filtered out by code.",
+        "operationId": "shopping_ask_ideas",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeasRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopping/ideas/{idea_id}/add": {
+      "post": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Add Idea",
+        "description": "Put an idea on the shared list (summed with the same food already there); it leaves the user's ideas.",
+        "operationId": "shopping_add_idea",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idea_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idea Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdeaAdd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingItemRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopping/ideas/{idea_id}": {
+      "delete": {
+        "tags": [
+          "shopping"
+        ],
+        "summary": "Dismiss Idea",
+        "operationId": "shopping_dismiss_idea",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idea_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idea Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/shopping/items": {
       "get": {
         "tags": [
           "shopping"
         ],
         "summary": "List Items",
-        "description": "The household's list: open items first, then what was ticked off in the last 12 hours. The app shows the\nwhole list, so the default page is the largest one.",
+        "description": "The household's shared list: open items first, then the bought ones (they stay until a scan stocks them or they\nare removed). The app shows the whole list, so the default page is the largest one.",
         "operationId": "shopping_list_items",
         "security": [
           {
@@ -1393,7 +1616,7 @@
           "shopping"
         ],
         "summary": "Add Item",
-        "description": "Add something to buy. A name already open on the list returns that item instead of a duplicate.",
+        "description": "Add something to buy. A food already open on the list (same name, a unit that converts) gets the amount added\nand this person among its adders instead of a second row.",
         "operationId": "shopping_add_item",
         "security": [
           {
@@ -1440,7 +1663,7 @@
           "shopping"
         ],
         "summary": "Update Item",
-        "description": "Change the fields sent; is_done ticks it off without putting it into stock.",
+        "description": "Change the fields sent; is_done marks it bought (stocking it is a scan of the shopping).",
         "operationId": "shopping_update_item",
         "security": [
           {
@@ -1518,65 +1741,6 @@
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/shopping/items/{item_id}/buy": {
-      "post": {
-        "tags": [
-          "shopping"
-        ],
-        "summary": "Buy Item",
-        "description": "Bought it: tick it off and put it into stock in its zone, not yet checked for freshness.",
-        "operationId": "shopping_buy_item",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "item_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Item Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BuyRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EntryRead"
-                }
-              }
-            }
           },
           "422": {
             "description": "Validation Error",
@@ -3169,25 +3333,6 @@
         ],
         "title": "BoxRead"
       },
-      "BuyRequest": {
-        "properties": {
-          "expiry_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expiry Date",
-            "description": "Best-before on the pack; defaults from the catalogue"
-          }
-        },
-        "type": "object",
-        "title": "BuyRequest"
-      },
       "CalendarDay": {
         "properties": {
           "day": {
@@ -4115,6 +4260,31 @@
             "format": "date-time",
             "title": "Created At",
             "description": "When it was added"
+          },
+          "added_by_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By Id",
+            "description": "Who put it in the kitchen (whose it is)"
+          },
+          "added_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By",
+            "description": "Their full name"
           }
         },
         "type": "object",
@@ -4138,7 +4308,9 @@
           "advice",
           "days_left",
           "source_assessment_id",
-          "created_at"
+          "created_at",
+          "added_by_id",
+          "added_by"
         ],
         "title": "EntryRead"
       },
@@ -4293,22 +4465,46 @@
       },
       "FreshnessEventRead": {
         "properties": {
-          "freshness_state": {
+          "kind": {
             "type": "string",
             "enum": [
-              "Fresh",
-              "Semi-Fresh",
-              "Rotten"
+              "state",
+              "used",
+              "discarded"
+            ],
+            "title": "Kind",
+            "description": "A state set, or some used or thrown away"
+          },
+          "freshness_state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Fresh",
+                  "Semi-Fresh",
+                  "Rotten"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Freshness State",
-            "description": "State set at that time"
+            "description": "State set at that time (kind state)"
           },
           "source": {
-            "type": "string",
-            "enum": [
-              "scan",
-              "user",
-              "recheck"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "scan",
+                  "user",
+                  "recheck"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Source",
             "description": "scan (confirmed from a scan), user (set by hand) or recheck"
@@ -4318,13 +4514,63 @@
             "format": "date-time",
             "title": "Recorded At",
             "description": "When"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Who did it"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "How much was used or thrown away"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Unit of quantity"
           }
         },
         "type": "object",
         "required": [
+          "kind",
           "freshness_state",
           "source",
-          "recorded_at"
+          "recorded_at",
+          "by",
+          "quantity",
+          "unit"
         ],
         "title": "FreshnessEventRead"
       },
@@ -4407,6 +4653,115 @@
           "name"
         ],
         "title": "HouseholdUpdate"
+      },
+      "IdeaAdd": {
+        "properties": {
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 9999.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "The amount chosen; defaults to the idea's"
+          }
+        },
+        "type": "object",
+        "title": "IdeaAdd"
+      },
+      "IdeaRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Idea id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "What to buy"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity",
+            "description": "How much, for the household"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "g",
+              "kg",
+              "ml",
+              "l",
+              "pack",
+              "bunch",
+              "bulb"
+            ],
+            "title": "Unit",
+            "description": "Unit of quantity"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "Fridge",
+              "Freezer",
+              "Pantry"
+            ],
+            "title": "Zone",
+            "description": "Where it is kept once bought"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "Aisle it goes under"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Why, in one line without any figure; may be empty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "quantity",
+          "unit",
+          "zone",
+          "category",
+          "reason"
+        ],
+        "title": "IdeaRead"
+      },
+      "IdeasRead": {
+        "properties": {
+          "ideas": {
+            "items": {
+              "$ref": "#/components/schemas/IdeaRead"
+            },
+            "type": "array",
+            "title": "Ideas",
+            "description": "The user's open ideas"
+          },
+          "can_ask": {
+            "type": "boolean",
+            "title": "Can Ask",
+            "description": "False once today's batch has been asked for"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ideas",
+          "can_ask"
+        ],
+        "title": "IdeasRead"
       },
       "IngredientRead": {
         "properties": {
@@ -5057,6 +5412,32 @@
           "created_at"
         ],
         "title": "MealRead"
+      },
+      "MemberOutcomeRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Who"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used",
+            "description": "Usage records they made"
+          },
+          "discarded": {
+            "type": "integer",
+            "title": "Discarded",
+            "description": "Waste records they made"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "used",
+          "discarded"
+        ],
+        "title": "MemberOutcomeRead"
       },
       "MemberRead": {
         "properties": {
@@ -6216,7 +6597,7 @@
           "is_done": {
             "type": "boolean",
             "title": "Is Done",
-            "description": "Ticked off"
+            "description": "Bought (ticked off); it stays until a scan stocks it or it is removed"
           },
           "done_at": {
             "anyOf": [
@@ -6236,6 +6617,19 @@
             "format": "date-time",
             "title": "Created At",
             "description": "When it was added"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "Aisle it is grouped under: the catalogue category, or Other"
+          },
+          "added_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added By",
+            "description": "Full names of everyone who added it to the shared list"
           }
         },
         "type": "object",
@@ -6249,7 +6643,9 @@
           "source",
           "is_done",
           "done_at",
-          "created_at"
+          "created_at",
+          "category",
+          "added_by"
         ],
         "title": "ShoppingItemRead"
       },
@@ -6332,7 +6728,7 @@
               }
             ],
             "title": "Is Done",
-            "description": "Tick off (or back on) without putting it into stock"
+            "description": "Mark bought (or not); stocking it is a scan"
           }
         },
         "type": "object",
@@ -6992,6 +7388,14 @@
             "type": "array",
             "title": "Weeks",
             "description": "Per week touching the month, oldest first"
+          },
+          "by_member": {
+            "items": {
+              "$ref": "#/components/schemas/MemberOutcomeRead"
+            },
+            "type": "array",
+            "title": "By Member",
+            "description": "Uses and throw-aways per person (counts, no rank)"
           }
         },
         "type": "object",
@@ -7002,7 +7406,8 @@
           "waste_rate",
           "by_category",
           "top_discarded",
-          "weeks"
+          "weeks",
+          "by_member"
         ],
         "title": "WasteReportRead"
       },

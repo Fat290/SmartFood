@@ -7,7 +7,7 @@
   --color-pill: rgb(16 16 20 / 0.07); /* badges, hover step, input fill */
   --color-tile: rgb(16 16 20 / 0.04); /* rows and tiles inside a card */
   --color-ink: #1c1c1e;
-  --color-body: #6e6e73; /* labels, secondary text: 5.1:1 on white, 4.6:1 on canvas */
+  --color-body: #616166; /* labels, secondary text: 6.1:1 on white; one step darker since 2026-11-27 so it stays >= 4.5:1 where the glass takes on the page colour */
   --color-muted: #8e8e93; /* placeholders, disabled */
   --color-lime: #e4f35c; /* chips only (counts, "Best"); text on lime is ink */
   /* Status, taken from the three meshes: dots, ticks, bars. The -ink step is for status text on white (>= 4.5:1) */
@@ -40,13 +40,20 @@
 /* No backdrop-filter (2026-11-21): the page behind is already soft colour blobs, so blurring it changed little, but
    every sliding or fading card and every scroll on a phone re-blurred the backdrop each frame (the main jank).
    A slightly more opaque white keeps the glass look */
+/* Liquid glass (user decision 2026-11-27): clear white over the drifting colour of the page (body::before), a light
+   catch across the top left, a bright rim on top and a faint one below like the edge of real glass. Still no
+   backdrop-filter: the colour behind is soft already, so the glass shows it without the per-frame re-blur */
 @utility card {
-  border: 1px solid rgb(255 255 255 / 0.7);
+  border: 1px solid rgb(255 255 255 / 0.75);
   border-radius: 24px;
-  background: rgb(255 255 255 / 0.7);
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 40%),
+    rgb(255 255 255 / 0.42);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.85),
-    0 12px 32px -12px rgb(16 16 20 / 0.12);
+    inset 0 1px 1px rgb(255 255 255 / 0.95),
+    inset 0 -1px 1px rgb(255 255 255 / 0.45),
+    inset 0 0 24px rgb(255 255 255 / 0.25),
+    0 16px 40px -16px rgb(16 16 20 / 0.16);
 }
 
 /* Small cards rise 4 px on hover and spring back (user decision 2026-11-26: livelier motion). `translate`, not
@@ -63,7 +70,7 @@
 /* Sheets and panels that float over the app (notifications, settings, the assistant, reports): without a backdrop
    blur the cards behind would show through, so these are near-opaque */
 dialog .card {
-  background: rgb(250 250 251 / 0.97);
+  background: rgb(250 250 251); /* solid: at 97 % the page's dark text and badges still showed through on a phone */
 }
 
 /* Frosted sheen for gradient surfaces: a white wash over the top of the element, under its content */
@@ -171,41 +178,126 @@ dialog .card {
   color: var(--color-ink);
 }
 
-/* Branded select where the browser supports it; elsewhere the native picker stays, which is fine */
+/* Pickers (2026-11-27, modern-web-guidance: branded-select-styling, animated-select-picker, browser-ui-theming).
+   Every <select> draws its list in the app's glass: rounded, a soft shadow, a hover step, the chosen option semibold
+   on a tint with a tick, and the list fades and drops in. Where base-select is missing (Firefox) the native picker
+   stays, which is fine. The date picker cannot be restyled, so accent-color makes its chosen day ink, not blue */
+:root {
+  accent-color: var(--color-ink);
+  color-scheme: light;
+}
 @supports (appearance: base-select) {
-  select.field,
-  select.field::picker(select) {
+  select,
+  ::picker(select) {
     appearance: base-select;
   }
   select.field {
     display: flex;
     align-items: center;
   }
-  select.field::picker(select) {
-    margin-top: 6px;
-    border: 1px solid rgb(17 17 17 / 0.06);
-    border-radius: 16px;
-    background: #fff;
-    padding: 4px;
-    box-shadow: 0 8px 24px rgb(17 17 17 / 0.08);
-  }
+  /* The lucide chevron the pills use, not the default solid triangle */
   select.field::picker-icon {
+    content: "";
+    width: 14px;
+    height: 14px;
     margin-left: auto;
-    color: var(--color-muted);
-    font-size: 10px;
+    background: var(--color-body);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: rotate 200ms;
   }
-  select.field option {
+  select.field:open::picker-icon {
+    rotate: 180deg;
+  }
+  ::picker(select) {
+    min-width: anchor-size(width);
+    margin-block: 6px;
+    border: 1px solid rgb(255 255 255 / 0.8);
+    border-radius: 16px;
+    background: rgb(252 252 252 / 0.98);
+    color: var(--color-ink);
+    padding: 4px;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255),
+      0 16px 40px -12px rgb(16 16 20 / 0.28),
+      0 2px 6px rgb(16 16 20 / 0.06);
+    font: 500 14px/20px var(--font-sans);
+    opacity: 0;
+    translate: 0 -4px;
+    transition:
+      display 180ms,
+      overlay 180ms,
+      opacity 180ms,
+      translate 180ms;
+    transition-behavior: allow-discrete; /* own line: in the shorthand, older browsers drop the whole transition */
+  }
+  :open::picker(select) {
+    opacity: 1;
+    translate: 0 0;
+  }
+  @starting-style {
+    :open::picker(select) {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+  option {
+    display: flex;
+    min-height: 40px;
+    align-items: center;
+    gap: 8px;
     border-radius: 12px;
-    padding: 8px 12px;
+    padding: 0 12px;
+    color: var(--color-ink);
+    cursor: pointer;
   }
-  select.field option:hover,
-  select.field option:checked {
+  option:hover,
+  option:focus-visible {
     background: var(--color-pill);
+    outline: none;
+  }
+  /* The chosen one: semibold on a tint with a tick at the end, not colour alone */
+  option:checked {
+    background: rgb(16 16 20 / 0.06);
+    font-weight: 600;
+  }
+  option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--color-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::picker(select) {
+      translate: none;
+    }
   }
 }
 
 html {
   background: var(--color-canvas);
+}
+
+/* The page behind the glass (2026-11-27, reverses the flat page of 2026-11-22): pale fields of green, orange and
+   lime (the pink one went 2026-11-27: the lower cards turned pink), drifting slowly. One fixed layer, moved by transform only (compositor, painted once);
+   it rests under reduced motion */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -25%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(36% 30% at 26% 30%, rgb(63 160 71 / 0.32), transparent 70%),
+    radial-gradient(32% 28% at 76% 24%, rgb(240 122 26 / 0.26), transparent 70%),
+    radial-gradient(28% 24% at 22% 78%, rgb(228 243 92 / 0.34), transparent 70%);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: page-drift 40s ease-in-out infinite alternate;
+  }
+}
+@keyframes page-drift {
+  to {
+    translate: 6% -4%;
+    rotate: 8deg;
+  }
 }
 
 body {
@@ -214,13 +306,100 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
+/* In the base layer (2026-11-27): unlayered, it beat every Tailwind utility, so a bare input inside a pill field drew
+   a hard rectangle round its text box despite outline-none. The ring follows each control's own corners */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* A field made of a pill and a bare control inside it (search, the scan row's name, a select or date laid over a
+   pill): the ring goes round the whole pill, with its corners, and the control inside draws none */
+@utility focus-ring {
+  &:has(:focus-visible) {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  & :focus-visible {
+    outline: none;
+  }
 }
 
 /* Reduced motion: GSAP tweens jump to their end state through motionDuration(); CSS transitions here are
    160 ms colour and press feedback, so they stay rather than being zeroed globally (modern-web-guidance: motion) */
+
+/* Liquid glass (phone tab bar, 2026-11-27): a clear pane that blurs and brightens what scrolls under it, a bright rim
+   on top and a faint one below like the edge of real glass. Only this small bar blurs (the cards dropped their blur
+   for performance, 2026-11-21) */
+@utility glass {
+  background: rgb(255 255 255 / 0.45);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid rgb(255 255 255 / 0.65);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.9),
+    inset 0 -1px 1px rgb(255 255 255 / 0.35),
+    0 12px 32px -12px rgb(16 16 20 / 0.28);
+}
+
+/* Loading placeholders (Skeleton.tsx): a block one step darker than a tile, with a soft light sweeping across it. The
+   blocks start --i × 90 ms apart, so the sweep runs over the screen as a wave instead of every block flashing at once.
+   Only transform moves (compositor); under reduced motion the blocks stay still and role="status" still says loading */
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgb(16 16 20 / 0.06);
+  border-radius: 8px;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    translate: -100% 0;
+    background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.75) 50%, transparent 80%);
+    @media (prefers-reduced-motion: no-preference) {
+      animation: skeleton-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) calc(var(--i, 0) * 90ms) infinite;
+    }
+  }
+}
+@keyframes skeleton-sweep {
+  60%,
+  to {
+    translate: 100% 0;
+  }
+}
+
+/* A placeholder fades in only after 200 ms, so a fast response never flashes it (opacity only, kept under reduced
+   motion) */
+.skeleton-in {
+  animation: skeleton-in 300ms 200ms both;
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The fridge line drawing while the 3D kitchen loads: the outline draws itself, holds, and undraws */
+.fridge-draw path {
+  stroke-dasharray: 1;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: fridge-draw 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+}
+@keyframes fridge-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  45%,
+  65% {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -1;
+  }
+}
 
 /* Row "Use" menu (InventoryList): a popover tethered to its button, below it and right-aligned, flipping at the
    viewport edges. Without CSS anchor positioning it keeps the UA's centred placement, still usable for two buttons
@@ -231,5 +410,16 @@ body {
     margin: 4px 0 0; /* the UA's margin: auto is what centres a popover; keep it where anchoring is missing */
     position-area: block-end span-inline-start;
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+/* A note's clock (Toaster.tsx): the bar runs out in 5 s and its end closes the note, so what you see is the time left.
+   It runs under reduced motion too: it moves slowly and is the only way to see how long the note stays */
+.toast-bar {
+  animation: toast-time 5s linear forwards;
+}
+@keyframes toast-time {
+  to {
+    scale: 0 1;
   }
 }

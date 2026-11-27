@@ -47,7 +47,7 @@ export function ExpiringPriority({ items, onPick }: { items: FoodItem[]; onPick:
           );
         })}
       </ul>
-      <button type="button" onClick={() => setTab("recipes")} className="m-1 mt-0 h-11 cursor-pointer self-end rounded-full bg-sage px-5 text-[14px] font-medium text-white transition-[transform,background-color] hover:bg-sage/85 active:scale-[0.97]">
+      <button type="button" onClick={() => setTab("recipes")} className="m-1 mt-0 h-11 cursor-pointer self-end rounded-full bg-ink px-5 text-[14px] font-medium text-white transition-[transform,background-color] hover:bg-ink/85 active:scale-[0.97]">
         {t("cookNow")}
       </button>
     </section>

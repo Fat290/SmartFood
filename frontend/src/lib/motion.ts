@@ -6,6 +6,9 @@ import { useGSAP } from "@gsap/react";
 import { Flip } from "gsap/Flip";
 
 gsap.registerPlugin(useGSAP, Flip);
+// The app animates "whatever of this is on screen" (rows, notes, cards): an empty list is normal, not a mistake, so GSAP's
+// "target not found" warning only buried real messages in the console
+gsap.config({ nullTargetWarn: false });
 
 /** 0 when the user prefers reduced motion, so tweens jump straight to the end state. */
 export function motionDuration(seconds: number) {

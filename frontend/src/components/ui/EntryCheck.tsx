@@ -1,5 +1,6 @@
 "use client";
 
+import { useShared } from "@/components/ui/Who";
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Camera } from "lucide-react";
@@ -25,6 +26,8 @@ function pick(items: ScanItemRead[], name: string): ScanItemRead | undefined {
  * the user taps the state they agree with (human-in-the-loop), and that is what is saved, marked as a re-check.
  */
 export function EntryCheck({ item }: { item: FoodItem }) {
+  const { shared } = useShared();
+  const u = useTranslations("scanner");
   const t = useTranslations("entryCheck");
   const L = useLabels();
   const format = useFormatter();
@@ -67,11 +70,17 @@ export function EntryCheck({ item }: { item: FoodItem }) {
           <ol className="flex flex-col gap-1.5 border-l border-ink/10 pl-3">
             {history.data.map((e, i) => (
               <li key={i} className="relative text-[12px] leading-4">
-                <span aria-hidden className={`absolute -left-[17px] top-1 size-2 rounded-full ring-2 ring-white ${DOT[e.freshness_state]}`} />
-                <span className="font-medium">{L.state(e.freshness_state)}</span>
+                <span
+                  aria-hidden
+                  className={`absolute -left-[17px] top-1 size-2 rounded-full ring-2 ring-white ${e.freshness_state ? DOT[e.freshness_state] : e.kind === "discarded" ? "bg-rotten" : "bg-ink/40"}`}
+                />
+                <span className="font-medium">
+                  {e.freshness_state ? L.state(e.freshness_state) : t(e.kind === "used" ? "usedSome" : "threwSome", { amount: `${e.quantity ?? ""} ${e.unit ? u(`unit.${e.unit}`) : ""}`.trim() })}
+                </span>
                 <span className="text-body">
                   {" "}
-                  · {t(`source.${e.source}`)} · {format.dateTime(new Date(e.recorded_at), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  {e.source ? `· ${t(`source.${e.source}`)} ` : ""}
+                  {shared && e.by ? `· ${e.by} ` : ""}· {format.dateTime(new Date(e.recorded_at), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                 </span>
               </li>
             ))}

@@ -241,7 +241,7 @@ export function RecipeWizard() {
                 const urgent = r.matched_ingredients.filter((u) => u.use_soon && u.entry_id);
                 return (
                   // Concentric: card 16 with p-2, so the button inside is 8
-                  <li key={r.recipe_id} className={`recipe-card flex flex-col gap-2 rounded-2xl bg-tile p-2 ${best ? "ring-1 ring-ink" : ""}`}>
+                  <li key={r.recipe_id} className={`recipe-card flex flex-col gap-2 rounded-2xl bg-tile p-2 ${best ? "ring-1 ring-inset ring-ink" : ""}`}>
                     <div className="flex flex-1 flex-col gap-3 p-2">
                       <div className="flex items-end gap-2">
                         <span className="match-figure text-[32px] font-light leading-none tabular-nums" data-value={r.match_percentage}>

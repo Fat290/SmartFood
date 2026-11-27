@@ -1,10 +1,10 @@
-import { CalendarDays, ChefHat, LayoutGrid, List, type LucideIcon, ScanLine, UtensilsCrossed } from "lucide-react";
+import { CalendarDays, ChefHat, LayoutGrid, type LucideIcon, Refrigerator, ScanLine, UtensilsCrossed } from "lucide-react";
 import { create } from "zustand";
 
 /** The five tabs of the pill nav (the 3D Kitchen tab was dropped 2026-11-22: Overview has the kitchen) (DESIGN.md, Tabs). split: the 3D studio card's share of the content row on desktop. */
 export const TABS = {
   overview: { label: "Overview", Icon: LayoutGrid, split: "60%" }, // the kitchen is the hero of Home (2026-11-21)
-  inventory: { label: "Inventory", Icon: List, split: "42%" },
+  inventory: { label: "Inventory", Icon: Refrigerator, split: "42%" },
   calendar: { label: "Calendar", Icon: CalendarDays, split: "32%" },
   scanner: { label: "Scanner", Icon: ScanLine, split: "32%" },
   recipes: { label: "Recipes", Icon: ChefHat, split: "32%" },
@@ -34,15 +34,14 @@ export const FRIDGE_PARTS = {
 } as const;
 export type FridgePart = keyof typeof FRIDGE_PARTS;
 
-/** Fridge Preservation Studio (the Inventory tab, 2026-11-21): the four compartments, pins 01-04. `section` is the
- * storage section they stand for (backend inventory DEFAULT_STORAGE). A pin only filters the food beside it: the
- * camera stays on the closed fridge and no door opens (2026-11-22). */
+/** Fridge Preservation Studio (the Inventory tab, 2026-11-21): the two compartments of the fridge (user decision
+ * 2026-11-27: freezer and fridge; the shelf, crisper and door shelf are all in the fridge). `sections` are the storage
+ * sections they stand for (backend inventory DEFAULT_STORAGE), the first the main one (its temperature, "Move to").
+ * Picking one only filters the food: the doors open on their own click in the 3D card. */
 export const COMPARTMENTS = {
-  freezer: { n: "01", section: "Freezer" },
-  chiller: { n: "02", section: "Upper Shelf" },
-  crisper: { n: "03", section: "Crisper Drawer" },
-  door: { n: "04", section: "Door Shelf" },
-} satisfies Record<string, { n: string; section: string }>;
+  freezer: { n: "01", sections: ["Freezer"] },
+  chiller: { n: "02", sections: ["Upper Shelf", "Crisper Drawer", "Door Shelf"] },
+} satisfies Record<string, { n: string; sections: string[] }>;
 export type Compartment = keyof typeof COMPARTMENTS;
 export const COMPARTMENT_IDS = Object.keys(COMPARTMENTS) as Compartment[];
 

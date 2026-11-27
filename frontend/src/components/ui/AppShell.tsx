@@ -1,21 +1,24 @@
 "use client";
 
+import { API_URL } from "@/lib/api/client-config";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   advisoryListNotificationsOptions,
+  shoppingListItemsOptions,
   usersReadMeOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
-import { Bell, CalendarDays, ChefHat, House, Leaf, List, type LucideIcon, MessagesSquare, ScanLine, Settings, UtensilsCrossed } from "lucide-react";
+import { Bell, CalendarDays, ChefHat, House, Leaf, type LucideIcon, MessagesSquare, Refrigerator, ScanLine, ShoppingCart, UtensilsCrossed } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
 import { KitchenCanvas } from "@/components/canvas/KitchenCanvas";
 import { AIScanner } from "@/components/ui/AIScanner";
 import { MealLog } from "@/components/ui/MealLog";
 import { BarcodeAdd } from "@/components/ui/BarcodeAdd";
-import { ShoppingList } from "@/components/ui/ShoppingList";
+import { ShoppingSheet } from "@/components/ui/ShoppingList";
+import { KitchenSync } from "@/components/ui/KitchenSync";
 import { ExpiryCalendar } from "@/components/ui/ExpiryCalendar";
-import { CardHead, OverviewBento } from "@/components/ui/OverviewBento";
+import { CardHead, LiquidBackdrop, OverviewBento } from "@/components/ui/OverviewBento";
 import { MealPlan } from "@/components/ui/MealPlan";
 import { RecipeWizard } from "@/components/ui/RecipeWizard";
 import { ScanHistory } from "@/components/ui/ScanHistory";
@@ -24,7 +27,6 @@ import { FridgeStudio } from "@/components/fridge/FridgeStudio";
 import { NotificationsSheet } from "@/components/ui/NotificationsSheet";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
 import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
-import { errorText } from "@/lib/auth";
 import { PillMark } from "@/components/ui/PillMark";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { useFoodStore } from "@/store/useFoodStore";
@@ -56,26 +58,18 @@ function ApiStatus() {
   const t = useTranslations("shell");
   const queryClient = useQueryClient();
   const error = useFoodStore((s) => s.error);
-  const failed = useMutationState({ filters: { status: "error" }, select: (m) => m.state.error });
-  const last = failed.at(-1);
-  if (!error && !last) return null;
-  const detail = (e: unknown) => (e && typeof e === "object" && "detail" in e ? errorText(e) : e instanceof Error ? e.message : t("requestFailed"));
+  if (!error) return null;
   return (
     <div role="alert" className="card flex items-center gap-3 border-rotten/30 px-4 py-3 text-[13px] font-medium leading-5 text-rotten-ink">
       <span className="min-w-0 flex-1">
-        {error
-          ? t("unreachable", { url: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000" })
-          : detail(last)}
+        {t("unreachable", { url: API_URL })}
       </span>
       <button
         type="button"
-        onClick={() => {
-          queryClient.getMutationCache().clear();
-          queryClient.invalidateQueries();
-        }}
+        onClick={() => void queryClient.invalidateQueries()}
         className="h-9 shrink-0 cursor-pointer rounded-full bg-ink px-4 text-white transition-[transform,background-color] hover:bg-ink/85 active:scale-[0.97]"
       >
-        {error ? t("retry") : t("dismiss")}
+        {t("retry")}
       </button>
     </div>
   );
@@ -99,6 +93,23 @@ function NotifyButton({ onOpen }: { onOpen: () => void }) {
       {unread ? (
         <span aria-hidden className="absolute right-1 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-canvas bg-rotten px-1 text-[10px] font-medium leading-none tabular-nums text-white">
           {unread > 9 ? "9+" : unread}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/** The cart: how many things the household still has to buy (GET /shopping/items); opens the shopping sheet. */
+function CartButton({ onOpen }: { onOpen: () => void }) {
+  const t = useTranslations("shopping");
+  const list = useQuery(shoppingListItemsOptions());
+  const toBuy = (list.data ?? []).filter((i) => !i.is_done).length;
+  return (
+    <button type="button" onClick={onOpen} aria-haspopup="dialog" aria-label={toBuy ? t("openCount", { count: toBuy }) : t("open")} className={`${ICON_BTN} relative`}>
+      <ShoppingCart size={20} strokeWidth={1.5} aria-hidden />
+      {toBuy ? (
+        <span aria-hidden className="absolute right-1 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-canvas bg-ink px-1 text-[10px] font-medium leading-none tabular-nums text-white">
+          {toBuy > 9 ? "9+" : toBuy}
         </span>
       ) : null}
     </button>
@@ -188,12 +199,12 @@ function StudioCard() {
   );
 }
 
-// Phone tab bar (DESIGN.md, Mobile): five destinations in the thumb zone, Scan raised in the middle.
-// 3D Kitchen has no slot: it opens from the Home preview, and Home stays lit while it is open
+// Phone tab bar (DESIGN.md, Mobile; floating pill since 2026-11-26): five destinations in a white pill floating over the
+// thumb zone, the chosen one under a sliding grey pill; Scan, the main action, is its own liquid circle beside it (six
+// items in one bar left the raised Scan off centre). 3D Kitchen has no slot: it opens from the Home preview
 const BAR: { tab: Tab; Icon: LucideIcon }[] = [
   { tab: "overview", Icon: House },
-  { tab: "inventory", Icon: List },
-  { tab: "scanner", Icon: ScanLine },
+  { tab: "inventory", Icon: Refrigerator },
   { tab: "calendar", Icon: CalendarDays },
   { tab: "meals", Icon: UtensilsCrossed },
   { tab: "recipes", Icon: ChefHat },
@@ -204,34 +215,44 @@ function BottomBar() {
   const tab = useSceneStore((s) => s.tab);
   const setTab = useSceneStore((s) => s.setTab);
   return (
-    <nav aria-label={t("sections")} className="fixed inset-x-0 bottom-0 z-30 border-t border-white/70 bg-white/92 pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <ul className="grid h-16 grid-cols-6">
-        {BAR.map(({ tab: id, Icon }) => {
-          const active = tab === id;
-          const scan = id === "scanner";
-          return (
-            <li key={id} className="flex">
-              <button
-                type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() => setTab(id)}
-                className={`flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[12px] font-medium leading-4 transition-[color,transform] active:scale-[0.94] ${
-                  active ? "text-ink" : "text-body"
-                }`}
-              >
-                {scan ? (
-                  <span className={`-mt-7 flex size-14 items-center justify-center rounded-full bg-[radial-gradient(circle_at_50%_42%,#e2457e,#f08bb0_80%)] text-white shadow-lift ring-4 ring-canvas ${active ? "" : "saturate-75"}`}>
-                    <Icon size={24} strokeWidth={1.5} aria-hidden />
-                  </span>
-                ) : (
-                  <Icon size={22} strokeWidth={active ? 2 : 1.5} aria-hidden />
-                )}
-                {t(`bar.${id}`)}
-              </button>
-            </li>
-          );
-        })}
+    // Liquid glass (2026-11-27): the content scrolls on under the clear bar, blurred
+    <nav aria-label={t("sections")} className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+      <ul className="glass pointer-events-auto relative flex h-14 min-w-0 flex-1 rounded-full p-1">
+        <li aria-hidden className="contents">
+          <PillMark active={tab} look="bg-white/90 shadow-[inset_0_1px_0_rgb(255_255_255),0_2px_8px_rgb(16_16_20/0.14)]" />
+        </li>
+        {BAR.map(({ tab: id, Icon }) => (
+          <li key={id} className="flex min-w-0 flex-1">
+            <button
+              type="button"
+              aria-current={tab === id ? "page" : undefined}
+              aria-label={t(`bar.${id}`)}
+              onClick={() => setTab(id)}
+              className="relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full text-ink/75 transition-[color,transform] active:scale-[0.94] aria-[current=page]:text-ink"
+            >
+              {/* Icons only (user decision 2026-11-27); the name is the aria-label. The pill wraps the icon in a 56 x 40
+                  capsule: around a whole 57 px tab it was nearly round */}
+              <span data-pill className="flex h-10 w-14 items-center justify-center">
+                <Icon size={24} strokeWidth={tab === id ? 2 : 1.5} aria-hidden />
+              </span>
+            </button>
+          </li>
+        ))}
       </ul>
+      <button
+        type="button"
+        aria-current={tab === "scanner" ? "page" : undefined}
+        aria-label={t("bar.scanner")}
+        onClick={() => setTab("scanner")}
+        className="pointer-events-auto relative isolate flex size-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-rotten text-white shadow-[0_10px_28px_-10px_rgb(16_16_20/0.35)] transition-transform active:scale-[0.92]"
+      >
+        <span aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+          <LiquidBackdrop score={0} />
+        </span>
+        {/* Glass over the liquid: a light catch at the top left and a clear rim, so it reads as a drop, not a disc */}
+        <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-[radial-gradient(90%_60%_at_35%_8%,rgb(255_255_255/0.55),transparent_60%)] shadow-[inset_0_1px_1px_rgb(255_255_255/0.85),inset_0_0_0_1px_rgb(255_255_255/0.3)]" />
+        <ScanLine size={24} strokeWidth={1.75} aria-hidden />
+      </button>
     </nav>
   );
 }
@@ -264,20 +285,8 @@ function Switch<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
-function InventoryPanel() {
-  const t = useTranslations("shell");
-  const [view, setView] = useState<"stock" | "shopping">("stock");
-  const switcher = <Switch label={t("inventoryView")} value={view} onChange={setView} options={[["stock", t("inStock")], ["shopping", t("shoppingTitle")]]} />;
-  if (view === "shopping")
-    return (
-      <Panel title={t("shoppingTitle")} lead={t("shoppingLead")}>
-        {switcher}
-        <ShoppingList />
-      </Panel>
-    );
-  // Fridge Preservation Studio (2026-11-21), in place of the plain list; the shopping list stays one switch away
-  return <FridgeStudio switcher={switcher} />;
-}
+// Fridge Preservation Studio (2026-11-21); the shopping list moved to its own cart sheet (2026-11-27)
+const InventoryPanel = () => <FridgeStudio />;
 
 function RecipesPanel() {
   const t = useTranslations("shell");
@@ -349,6 +358,7 @@ export function AppShell() {
   const [settings, setSettings] = useState(false);
   const [notes, setNotes] = useState(false);
   const [chat, setChat] = useState(false);
+  const [cart, setCart] = useState(false);
   const c = useTranslations("chat");
   const today = format.dateTime(new Date(), { weekday: "long", day: "numeric", month: "long" });
 
@@ -376,15 +386,16 @@ export function AppShell() {
   );
 
   return (
-    <div ref={root} className="flex min-h-dvh lg:h-dvh lg:overflow-hidden">
+    // overflow-x clip: a tab sliding in from the right (x +32 px) widened the page past the screen for a moment, and the
+    // phone browser re-fit its viewport, so the fixed tab bar jumped (Meals, Cook). clip, not hidden: no scroll box
+    <div ref={root} className="flex min-h-dvh overflow-x-clip lg:h-dvh lg:overflow-hidden">
       <aside aria-label={t("tools")} className="shell-in relative z-30 hidden w-14 shrink-0 flex-col items-center gap-2 py-4 lg:flex">
         <span aria-hidden className="mb-4 flex size-10 items-center justify-center rounded-full bg-ink text-white">
           <Leaf size={20} strokeWidth={1.5} />
         </span>
         <NotifyButton onOpen={() => setNotes(true)} />
-        <button type="button" onClick={() => setSettings(true)} aria-label={t("settings")} className={ICON_BTN}>
-          <Settings size={20} strokeWidth={1.5} aria-hidden />
-        </button>
+        <CartButton onOpen={() => setCart(true)} />
+        {/* No gear: the avatar at the foot opens the same Settings (2026-11-27) */}
         {/* The assistant lives in the rail (2026-11-22): a floating button covered the end of every list */}
         <span className="group relative">
           <button type="button" onClick={() => setChat(true)} aria-label={c("open")} aria-pressed={chat} className={`${ICON_BTN} aria-pressed:bg-ink aria-pressed:text-white`}>
@@ -411,6 +422,7 @@ export function AppShell() {
             <button type="button" onClick={() => setChat(true)} aria-label={c("open")} className={ICON_BTN}>
               <MessagesSquare size={20} strokeWidth={1.5} aria-hidden />
             </button>
+            <CartButton onOpen={() => setCart(true)} />
             <NotifyButton onOpen={() => setNotes(true)} />
             <ProfileButton onOpen={() => setSettings(true)} />
           </span>
@@ -459,6 +471,8 @@ export function AppShell() {
       <KitchenAssistant open={chat} onOpenChange={setChat} />
       <SettingsSheet open={settings} onClose={() => setSettings(false)} />
       <NotificationsSheet open={notes} onClose={() => setNotes(false)} />
+      <ShoppingSheet open={cart} onClose={() => setCart(false)} />
+      <KitchenSync />
     </div>
   );
 }

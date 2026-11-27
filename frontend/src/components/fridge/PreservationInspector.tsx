@@ -1,5 +1,6 @@
 "use client";
 
+import { useShared, Who } from "@/components/ui/Who";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft, BookOpen, ChevronDown, Trash2 } from "lucide-react";
@@ -9,7 +10,6 @@ import {
   advisoryStorageAdviceOptions,
   storageListLocationsOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
-import { errorText } from "@/lib/auth";
 import { useLabels } from "@/lib/i18n";
 import { CardHead, StatusPill } from "@/components/ui/OverviewBento";
 import { sectionForZone, sectionsOf } from "@/components/fridge/compartments";
@@ -20,6 +20,7 @@ import { FRESHNESS, useFoodStore, type FoodItem, type Freshness } from "@/store/
  * it there, with a button to move it where it keeps longer. Spoiled and use-soon food shows only its fixed advice,
  * never a storage time (rule 1). */
 export function PreservationInspector({ item }: { item: FoodItem | undefined }) {
+  const { shared } = useShared();
   const t = useTranslations("fridge");
   const f = useTranslations("food");
   const L = useLabels();
@@ -34,7 +35,6 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
   const advice = useQuery({ ...advisoryStorageAdviceOptions({ path: { entry_id: item?.id ?? "" } }), enabled: item !== undefined });
   const recalc = useMutation(advisoryCalculatePredictionsMutation());
   const [moving, setMoving] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const sections = sectionsOf(storage.data);
 
   if (!item)
@@ -54,14 +54,13 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
     const target = sectionForZone(sections, zone);
     if (!target || !item) return;
     setMoving(zone);
-    setError(null);
     try {
       await moveFood(item.id, target.id);
       // A new zone, a new FoodKeeper date: recompute the stored prediction the calendar reads
       await recalc.mutateAsync({ body: { entry_ids: [item.id] } });
       await queryClient.invalidateQueries();
-    } catch (e) {
-      setError(errorText(e));
+    } catch {
+      // the note at the top right says what failed
     } finally {
       setMoving(null);
     }
@@ -88,6 +87,12 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
             <p className="text-[12px] font-medium leading-4 text-body">
               {t("here", { place: item.section ? L.section(item.section) : L.zone(item.location) })}
             </p>
+            {shared && item.addedBy ? (
+              <p className="flex items-center gap-1.5 text-[12px] leading-4 text-body">
+                <Who name={item.addedBy} size={18} />
+                {t("addedBy", { name: item.addedBy, date: item.addedAt ? format.dateTime(new Date(item.addedAt), { day: "numeric", month: "short" }) : "" })}
+              </p>
+            ) : null}
             <p className="text-[28px] font-light leading-8 tracking-[-0.02em] tabular-nums">{current?.window ?? "--"}</p>
             <p className="text-[13px] leading-5 text-body">{date(current?.use_by, current?.remaining_days) ?? t("noDate")}</p>
             {current?.tip ? (
@@ -130,7 +135,7 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
         <select
           aria-label={f("freshnessOf", { name: item.name })}
           value={item.freshness}
-          onChange={(e) => setFreshness(item.id, e.target.value as Freshness).catch((err) => setError(errorText(err)))}
+          onChange={(e) => setFreshness(item.id, e.target.value as Freshness).catch(() => {})}
           className="field min-h-11! w-36 rounded-full! px-4 text-[13px]"
         >
           {item.freshness === "Unchecked" ? (
@@ -157,7 +162,7 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
           type="button"
           aria-label={f("remove", { name: item.name })}
           disabled={busy}
-          onClick={() => removeFood(item.id).catch((err) => setError(errorText(err)))}
+          onClick={() => removeFood(item.id).catch(() => {})}
           className="ml-auto flex size-11 cursor-pointer items-center justify-center rounded-full text-muted transition-[transform,background-color,color] hover:bg-pill hover:text-rotten-ink active:scale-[0.94] disabled:opacity-50"
         >
           <Trash2 size={16} strokeWidth={1.5} aria-hidden />
@@ -168,7 +173,6 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
           <EntryCheck item={item} />
         </div>
       ) : null}
-      {error ? <p role="alert" className="px-3 pb-2 text-[12px] leading-4 text-rotten-ink">{error}</p> : null}
     </section>
   );
 }

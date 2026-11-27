@@ -1,5 +1,6 @@
 "use client";
 
+import { RowsSkeleton } from "@/components/ui/Skeleton";
 import { createElement, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CheckCheck, X } from "lucide-react";
@@ -238,7 +239,7 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
           </div>
           {/* Only the list scrolls, so the title and the actions stay put */}
           <div className="-mx-4 -mb-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 masked-edges">
-            {notes.isPending ? <p className="px-1 text-[13px] text-body">{t("loading")}</p> : null}
+            {notes.isPending ? <RowsSkeleton rows={4} /> : null}
             {!notes.isPending && !unread.length && (view === "todo" || !read.length) ? (
               <div className="flex flex-col items-center gap-2 rounded-3xl bg-tile px-6 py-10 text-center">
                 <span className="flex size-12 items-center justify-center rounded-full bg-fresh/15 text-fresh-ink">

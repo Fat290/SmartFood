@@ -153,18 +153,6 @@ export type BoxRead = {
 };
 
 /**
- * BuyRequest
- */
-export type BuyRequest = {
-    /**
-     * Expiry Date
-     *
-     * Best-before on the pack; defaults from the catalogue
-     */
-    expiry_date?: string | null;
-};
-
-/**
  * CalendarDay
  */
 export type CalendarDay = {
@@ -751,6 +739,18 @@ export type EntryRead = {
      * When it was added
      */
     created_at: string;
+    /**
+     * Added By Id
+     *
+     * Who put it in the kitchen (whose it is)
+     */
+    added_by_id: string | null;
+    /**
+     * Added By
+     *
+     * Their full name
+     */
+    added_by: string | null;
 };
 
 /**
@@ -840,23 +840,47 @@ export type FoodRead = {
  */
 export type FreshnessEventRead = {
     /**
+     * Kind
+     *
+     * A state set, or some used or thrown away
+     */
+    kind: 'state' | 'used' | 'discarded';
+    /**
      * Freshness State
      *
-     * State set at that time
+     * State set at that time (kind state)
      */
-    freshness_state: 'Fresh' | 'Semi-Fresh' | 'Rotten';
+    freshness_state: 'Fresh' | 'Semi-Fresh' | 'Rotten' | null;
     /**
      * Source
      *
      * scan (confirmed from a scan), user (set by hand) or recheck
      */
-    source: 'scan' | 'user' | 'recheck';
+    source: 'scan' | 'user' | 'recheck' | null;
     /**
      * Recorded At
      *
      * When
      */
     recorded_at: string;
+    /**
+     * By
+     *
+     * Who did it
+     */
+    by: string | null;
+    /**
+     * Quantity
+     *
+     * How much was used or thrown away
+     */
+    quantity: number | null;
+    /**
+     * Unit
+     *
+     * Unit of quantity
+     */
+    unit: 'pcs' | 'g' | 'kg' | 'ml' | 'l' | 'pack' | 'bunch' | 'bulb' | null;
 };
 
 /**
@@ -921,6 +945,84 @@ export type HouseholdUpdate = {
      * New display name
      */
     name: string;
+};
+
+/**
+ * IdeaAdd
+ */
+export type IdeaAdd = {
+    /**
+     * Quantity
+     *
+     * The amount chosen; defaults to the idea's
+     */
+    quantity?: number | null;
+};
+
+/**
+ * IdeaRead
+ */
+export type IdeaRead = {
+    /**
+     * Id
+     *
+     * Idea id
+     */
+    id: string;
+    /**
+     * Name
+     *
+     * What to buy
+     */
+    name: string;
+    /**
+     * Quantity
+     *
+     * How much, for the household
+     */
+    quantity: number;
+    /**
+     * Unit
+     *
+     * Unit of quantity
+     */
+    unit: 'pcs' | 'g' | 'kg' | 'ml' | 'l' | 'pack' | 'bunch' | 'bulb';
+    /**
+     * Zone
+     *
+     * Where it is kept once bought
+     */
+    zone: 'Fridge' | 'Freezer' | 'Pantry';
+    /**
+     * Category
+     *
+     * Aisle it goes under
+     */
+    category: string;
+    /**
+     * Reason
+     *
+     * Why, in one line without any figure; may be empty
+     */
+    reason: string;
+};
+
+/**
+ * IdeasRead
+ */
+export type IdeasRead = {
+    /**
+     * Ideas
+     *
+     * The user's open ideas
+     */
+    ideas: Array<IdeaRead>;
+    /**
+     * Can Ask
+     *
+     * False once today's batch has been asked for
+     */
+    can_ask: boolean;
 };
 
 /**
@@ -1309,6 +1411,30 @@ export type MealRead = {
      * When it was logged
      */
     created_at: string;
+};
+
+/**
+ * MemberOutcomeRead
+ */
+export type MemberOutcomeRead = {
+    /**
+     * Name
+     *
+     * Who
+     */
+    name: string;
+    /**
+     * Used
+     *
+     * Usage records they made
+     */
+    used: number;
+    /**
+     * Discarded
+     *
+     * Waste records they made
+     */
+    discarded: number;
 };
 
 /**
@@ -2060,7 +2186,7 @@ export type ShoppingItemRead = {
     /**
      * Is Done
      *
-     * Ticked off
+     * Bought (ticked off); it stays until a scan stocks it or it is removed
      */
     is_done: boolean;
     /**
@@ -2075,6 +2201,18 @@ export type ShoppingItemRead = {
      * When it was added
      */
     created_at: string;
+    /**
+     * Category
+     *
+     * Aisle it is grouped under: the catalogue category, or Other
+     */
+    category: string;
+    /**
+     * Added By
+     *
+     * Full names of everyone who added it to the shared list
+     */
+    added_by: Array<string>;
 };
 
 /**
@@ -2110,7 +2248,7 @@ export type ShoppingItemUpdate = {
     /**
      * Is Done
      *
-     * Tick off (or back on) without putting it into stock
+     * Mark bought (or not); stocking it is a scan
      */
     is_done?: boolean | null;
 };
@@ -2578,6 +2716,12 @@ export type WasteReportRead = {
      * Per week touching the month, oldest first
      */
     weeks: Array<WeekOutcomeRead>;
+    /**
+     * By Member
+     *
+     * Uses and throw-aways per person (counts, no rank)
+     */
+    by_member: Array<MemberOutcomeRead>;
 };
 
 /**
@@ -2868,6 +3012,29 @@ export type UsersUpdateKitchenProfileResponses = {
 };
 
 export type UsersUpdateKitchenProfileResponse = UsersUpdateKitchenProfileResponses[keyof UsersUpdateKitchenProfileResponses];
+
+export type HouseholdsHouseholdEventsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/households/me/events';
+};
+
+export type HouseholdsHouseholdEventsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type HouseholdsHouseholdEventsError = HouseholdsHouseholdEventsErrors[keyof HouseholdsHouseholdEventsErrors];
+
+export type HouseholdsHouseholdEventsResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type HouseholdsReadHouseholdData = {
     body?: never;
@@ -3431,6 +3598,122 @@ export type InventoryWasteReportCsvResponses = {
     200: unknown;
 };
 
+export type ShoppingListIdeasData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shopping/ideas';
+};
+
+export type ShoppingListIdeasErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ShoppingListIdeasError = ShoppingListIdeasErrors[keyof ShoppingListIdeasErrors];
+
+export type ShoppingListIdeasResponses = {
+    /**
+     * Successful Response
+     */
+    200: IdeasRead;
+};
+
+export type ShoppingListIdeasResponse = ShoppingListIdeasResponses[keyof ShoppingListIdeasResponses];
+
+export type ShoppingAskIdeasData = {
+    body?: never;
+    headers?: {
+        /**
+         * Accept-Language
+         */
+        'accept-language'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/shopping/ideas';
+};
+
+export type ShoppingAskIdeasErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ShoppingAskIdeasError = ShoppingAskIdeasErrors[keyof ShoppingAskIdeasErrors];
+
+export type ShoppingAskIdeasResponses = {
+    /**
+     * Successful Response
+     */
+    200: IdeasRead;
+};
+
+export type ShoppingAskIdeasResponse = ShoppingAskIdeasResponses[keyof ShoppingAskIdeasResponses];
+
+export type ShoppingAddIdeaData = {
+    body: IdeaAdd;
+    path: {
+        /**
+         * Idea Id
+         */
+        idea_id: string;
+    };
+    query?: never;
+    url: '/api/v1/shopping/ideas/{idea_id}/add';
+};
+
+export type ShoppingAddIdeaErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ShoppingAddIdeaError = ShoppingAddIdeaErrors[keyof ShoppingAddIdeaErrors];
+
+export type ShoppingAddIdeaResponses = {
+    /**
+     * Successful Response
+     */
+    201: ShoppingItemRead;
+};
+
+export type ShoppingAddIdeaResponse = ShoppingAddIdeaResponses[keyof ShoppingAddIdeaResponses];
+
+export type ShoppingDismissIdeaData = {
+    body?: never;
+    path: {
+        /**
+         * Idea Id
+         */
+        idea_id: string;
+    };
+    query?: never;
+    url: '/api/v1/shopping/ideas/{idea_id}';
+};
+
+export type ShoppingDismissIdeaErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ShoppingDismissIdeaError = ShoppingDismissIdeaErrors[keyof ShoppingDismissIdeaErrors];
+
+export type ShoppingDismissIdeaResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ShoppingDismissIdeaResponse = ShoppingDismissIdeaResponses[keyof ShoppingDismissIdeaResponses];
+
 export type ShoppingListItemsData = {
     body?: never;
     path?: never;
@@ -3555,36 +3838,6 @@ export type ShoppingUpdateItemResponses = {
 };
 
 export type ShoppingUpdateItemResponse = ShoppingUpdateItemResponses[keyof ShoppingUpdateItemResponses];
-
-export type ShoppingBuyItemData = {
-    body: BuyRequest;
-    path: {
-        /**
-         * Item Id
-         */
-        item_id: string;
-    };
-    query?: never;
-    url: '/api/v1/shopping/items/{item_id}/buy';
-};
-
-export type ShoppingBuyItemErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type ShoppingBuyItemError = ShoppingBuyItemErrors[keyof ShoppingBuyItemErrors];
-
-export type ShoppingBuyItemResponses = {
-    /**
-     * Successful Response
-     */
-    201: EntryRead;
-};
-
-export type ShoppingBuyItemResponse = ShoppingBuyItemResponses[keyof ShoppingBuyItemResponses];
 
 export type ShoppingListSuggestionsData = {
     body?: never;

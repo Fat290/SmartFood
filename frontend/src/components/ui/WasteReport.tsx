@@ -1,5 +1,7 @@
 "use client";
 
+import { Who } from "@/components/ui/Who";
+import { Bone, RowsSkeleton } from "@/components/ui/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
@@ -71,6 +73,7 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
     { dependencies: [open, r], scope: dialog }, // r, not month: the old month stays on screen until the new one loads
   );
   const maxCat = Math.max(1, ...(r?.by_category ?? []).map((c) => c.used + c.discarded));
+  const maxMember = Math.max(1, ...(r?.by_member ?? []).map((m) => m.used + m.discarded));
   const maxWeek = Math.max(1, ...(r?.weeks ?? []).map((w) => w.used + w.discarded));
 
   return (
@@ -104,7 +107,23 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
           {/* Header and month switch stay put; the report scrolls under a faded edge */}
           <div className="-mx-5 -mb-5 -mt-4 flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 masked-edges">
           {!r ? (
-            <p className="rounded-2xl bg-tile p-4 text-[13px] text-body">{report.isError ? t("failed") : t("loading")}</p>
+            report.isError ? (
+              <p className="rounded-2xl bg-tile p-4 text-[13px] text-body">{t("failed")}</p>
+            ) : (
+              <span role="status" aria-label={t("loading")} className="skeleton-in flex flex-col gap-4">
+                <span className="grid grid-cols-3 gap-1">
+                  {[0, 1, 2].map((k) => (
+                    <Bone key={k} i={k} className="h-18 rounded-2xl" />
+                  ))}
+                </span>
+                <span className="flex h-40 items-end gap-2 rounded-2xl bg-tile p-4">
+                  {[40, 70, 55, 90, 35, 65, 80].map((h, k) => (
+                    <Bone key={k} i={k + 2} className="flex-1 rounded-md" style={{ height: `${h}%` }} />
+                  ))}
+                </span>
+                <RowsSkeleton rows={2} from={6} />
+              </span>
+            )
           ) : total === 0 ? (
             <p className="rounded-2xl bg-tile p-4 text-[13px] leading-5 text-body">{t("empty", { month: label(month) })}</p>
           ) : (
@@ -145,6 +164,30 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
                   ))}
                 </ul>
               </section>
+
+              {r.by_member.length > 1 ? (
+                // Shared kitchen: who recorded what this month. Counts only, never a score or a rank
+                <section aria-label={t("byMember")} className="report-in flex flex-col gap-2">
+                  <h3 className="px-1 text-[13px] font-medium">{t("byMember")}</h3>
+                  <ul className="flex flex-col gap-2">
+                    {r.by_member.map((m) => (
+                      <li key={m.name} className="grid grid-cols-[7rem_1fr_auto] items-center gap-2 text-[12px]">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <Who name={m.name} size={20} />
+                          <span className="truncate">{m.name}</span>
+                        </span>
+                        <span aria-hidden className="flex h-2 overflow-hidden rounded-full bg-ink/6">
+                          <span className="bar-x bg-fresh" style={{ width: `${(m.used / maxMember) * 100}%` }} />
+                          <span className="bar-x bg-rotten" style={{ width: `${(m.discarded / maxMember) * 100}%` }} />
+                        </span>
+                        <span className="tabular-nums text-body">
+                          {t("usedN", { count: m.used })} · <span className={m.discarded ? "text-rotten-ink" : ""}>{t("thrownN", { count: m.discarded })}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
 
               {r.top_discarded.length ? (
                 <section aria-label={t("top")} className="report-in flex flex-col gap-1.5">
