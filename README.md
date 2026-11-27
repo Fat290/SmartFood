@@ -53,6 +53,14 @@ uv run uvicorn app.main:app --port 8000
 - API: http://localhost:8000/api/v1. Kiểm tra bằng http://localhost:8000/api/v1/health, kết quả đúng là `{"status":"ok"}`.
 - Tài liệu API (Swagger): http://localhost:8000/docs
 - Trên Windows, **không** dùng `--reload`: uvicorn hay bị kẹt cổng 8000 khi tự nạp lại. Sửa code xong thì dừng (Ctrl+C) và chạy lại.
+- **Thử trên điện thoại cùng Wi-Fi:**
+  - Chạy backend bằng `uv run uvicorn app.main:app --host 0.0.0.0 --port 8000`. Khi Windows Firewall hỏi, cho phép mạng Private.
+  - Trong `backend/.env` cần có dòng `CORS_ORIGIN_REGEX` (xem `.env.example`).
+  - Để trống `NEXT_PUBLIC_API_URL`, frontend sẽ tự gọi `http://<IP máy>:8000`.
+  - Trên điện thoại mở `http://<IP máy>:3000`. Lấy IP máy bằng lệnh `ipconfig`, xem dòng IPv4 của Wi-Fi, ví dụ `192.168.1.13`.
+  - Hạn chế khi chạy qua IP:
+    - Không đăng nhập bằng Google được, vì Google không nhận địa chỉ IP; dùng email hoặc tài khoản demo.
+    - Không có camera trực tiếp và push, vì trình duyệt chỉ bật chúng trên HTTPS; chọn ảnh từ máy vẫn dùng được.
 
 Tuỳ chọn, cần `GEMINI_API_KEY`: nạp USDA FoodKeeper cho trợ lý bếp. Lệnh mất khoảng 8 phút vì giới hạn của gói Gemini miễn phí.
 

@@ -40,7 +40,7 @@ Do NOT load all files at once. Read only the files matching your current task:
    - Backend: `cd backend && uv run ruff check . && uv run mypy . && uv run pytest`
    - Frontend: `cd frontend && pnpm tsc --noEmit`
 4. **No Auto Commit** (user rule 2026-11-23): run `git commit` only when the user explicitly asks for it. Leave verified changes uncommitted and report them.
-5. **Interview When Unsure**: When information is missing or ambiguous (scope, data, design choice, priorities), do NOT guess. Interview the user with concrete questions (prefer `AskUserQuestion` with options + a recommended choice) before acting.
+5. **Interview Until Understood** (user rule, strengthened 2026-11-27): before building any new feature, redesign or change of behaviour, interview the user with concrete questions (prefer `AskUserQuestion` with options + a recommended choice, previews for layouts) and keep asking, round after round, until the scope, data, design and priorities are clear. Do not start implementing while anything is still open; restate the agreed plan in a few lines first. Small fixes to a clearly reported bug may go ahead without an interview.
 
 ## 5. Handoff Protocol ("chuyển giao")
 When the user says **"chuyển giao"**, summarize the current conversation into a handoff note with these sections (plus **Bắt đầu phiên sau**, below):
