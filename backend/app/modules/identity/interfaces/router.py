@@ -3,10 +3,12 @@ import uuid
 from dataclasses import asdict
 
 from fastapi import APIRouter, Request, Response, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import events
 from app.core.config import settings
-from app.core.deps import SESSION_COOKIE, CurrentUserId, SessionDep
+from app.core.deps import SESSION_COOKIE, CurrentHouseholdId, CurrentUserId, SessionDep
 from app.core.rate_limit import Limit
 from app.modules.identity.application import use_cases
 from app.modules.identity.domain.entities import Household, UserAccount
@@ -131,6 +133,14 @@ async def update_kitchen_profile(body: KitchenProfileUpdate, session: SessionDep
     return KitchenProfile.model_validate(profile)
 
 
+@households_router.get("/me/events", response_class=StreamingResponse, responses={200: {"content": {"text/event-stream": {}}}})
+async def household_events(household_id: CurrentHouseholdId) -> StreamingResponse:
+    """Live changes of the kitchen (server-sent events): one `data:` JSON line {area, action, name, count, by} each time
+    a member adds, scans, uses or throws away food or edits the shared cart. The app reloads that part and, when
+    someone else did it, says so. Reconnect after joining or leaving a kitchen."""
+    return StreamingResponse(events.stream(household_id), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 @households_router.get("/me", response_model=HouseholdRead)
 async def read_household(session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
     """The caller's household, its invite code and members (UC10)."""
@@ -157,18 +167,25 @@ async def join_household(body: JoinRequest, session: SessionDep, user_id: Curren
     """Join a household by invite code. If you were alone, your stock comes with you. At most 10 codes an hour."""
     JOINS.hit(str(user_id))
     users, households, storage = _repos(session)
-    return _household(await use_cases.join_household(users, households, storage.move_stock, user_id, body.code))
+    home = await use_cases.join_household(users, households, storage.move_stock, user_id, body.code)
+    events.publish(home.id, user_id, "household", "joined")
+    return _household(home)
 
 
 @households_router.post("/me/leave", response_model=HouseholdRead)
 async def leave_household(session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
     """Leave for a new, empty household of your own. The stock stays with the members left behind."""
     users, households, storage = _repos(session)
-    return _household(await use_cases.leave_household(users, households, storage.create_default, user_id))
+    old = await use_cases.get_household(users, households, user_id)
+    home = await use_cases.leave_household(users, households, storage.create_default, user_id)
+    events.publish(old.id, user_id, "household", "left")
+    return _household(home)
 
 
 @households_router.delete("/me/members/{member_id}", response_model=HouseholdRead)
 async def remove_member(member_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
     """Owner only: move a member out into a household of their own."""
     users, households, storage = _repos(session)
-    return _household(await use_cases.remove_member(users, households, storage.create_default, user_id, member_id))
+    home = await use_cases.remove_member(users, households, storage.create_default, user_id, member_id)
+    events.publish(home.id, user_id, "household", "removed")
+    return _household(home)

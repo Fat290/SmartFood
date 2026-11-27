@@ -22,6 +22,7 @@ from app.core.exceptions import (
 from app.core.rate_limit import RateLimitMiddleware
 from app.modules.advisory.infrastructure import scheduler
 from app.modules.advisory.interfaces.assistant_router import router as assistant_router
+from app.modules.advisory.interfaces.ideas_router import router as ideas_router
 from app.modules.advisory.interfaces.meals_router import router as meals_router
 from app.modules.advisory.interfaces.router import recipes_router
 from app.modules.advisory.interfaces.router import router as advisory_router
@@ -78,6 +79,7 @@ app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -104,6 +106,7 @@ for router in (
     catalog_router,
     inventory_router,
     reports_router,
+    ideas_router,
     shopping_router,
     barcode_router,
     vision_router,

@@ -70,14 +70,27 @@ class EntryRepository(Protocol):
 
 
 class ShoppingRepository(Protocol):
-    async def list(self, household_id: uuid.UUID, done_since: datetime, limit: int = 100, offset: int = 0) -> builtins.list[ShoppingItem]:
-        """Open items, then items ticked off since `done_since`."""
+    async def list(self, household_id: uuid.UUID, limit: int = 100, offset: int = 0) -> builtins.list[ShoppingItem]:
+        """Open items, then the bought ones (they stay until a scan stocks them or they are removed)."""
         ...
 
     async def get(self, household_id: uuid.UUID, item_id: uuid.UUID) -> ShoppingItem | None: ...
 
-    async def find_open(self, household_id: uuid.UUID, name: str) -> ShoppingItem | None:
-        """An open item with this name, case-insensitive."""
+    async def find_open(self, household_id: uuid.UUID, name: str) -> builtins.list[ShoppingItem]:
+        """The open items with this name, case-insensitive (more than one only when their units do not convert)."""
+        ...
+
+    async def category_of(self, household_id: uuid.UUID, name: str) -> str | None:
+        """The aisle of a typed name: the catalogue food of that name, else the latest food of that name the household
+        kept (a re-bought food is usually one that ran out)."""
+        ...
+
+    async def names(self, user_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """Full names of these users, for who added what."""
+        ...
+
+    async def clear_bought(self, household_id: uuid.UUID, names: set[str]) -> None:
+        """Take the bought items with these names (lower case) off the list."""
         ...
 
     async def add(self, household_id: uuid.UUID, user_id: uuid.UUID, values: dict[str, Any]) -> uuid.UUID: ...

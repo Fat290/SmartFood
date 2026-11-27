@@ -146,3 +146,29 @@ class MealLog(UUIDPk, Base):
     totals: Mapped[dict[str, Any]] = mapped_column(JSONB)  # {"energy_kcal": [512.3, "kcal"], ...}
     created_at: Mapped[datetime] = created_at()
 
+
+
+IDEA_STATUSES = ("open", "added", "dismissed")
+
+
+class ShoppingIdea(UUIDPk, Base):
+    """Something the AI suggested one user buy (2026-11-27): their own, not the household's. One batch a day per
+    user (`suggested_on`); a row stays until it is added to the shared list or dismissed."""
+
+    __tablename__ = "shopping_ideas"
+    __table_args__ = (
+        CheckConstraint(one_of("status", IDEA_STATUSES), name="status"),
+        CheckConstraint(one_of("unit", UNITS), name="unit"),
+        Index("ix_shopping_ideas_user_day", "user_id", "suggested_on"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    suggested_on: Mapped[date]
+    name: Mapped[str] = mapped_column(String(120))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    unit: Mapped[str] = mapped_column(String(20))
+    zone: Mapped[str] = mapped_column(String(10))
+    category: Mapped[str] = mapped_column(String(40))
+    reason: Mapped[str] = mapped_column(Text)  # one short line, never a figure (CLAUDE.md rule 1)
+    status: Mapped[str] = mapped_column(String(10), server_default=text("'open'"))
+    created_at: Mapped[datetime] = created_at()

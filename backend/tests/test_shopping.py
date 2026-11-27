@@ -7,8 +7,10 @@ from decimal import Decimal
 import httpx
 import pytest
 
+from app.modules.advisory.domain.shopping_ideas import Idea, clean
 from app.modules.inventory.domain import reports
 from app.modules.inventory.domain.entities import BarcodeLookup, Finished, OutcomeRow
+from app.modules.inventory.domain.shopping import merged
 from app.modules.inventory.infrastructure import openfoodfacts
 from tests.accounts import delete_accounts
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
@@ -43,6 +45,31 @@ def test_suggestions_skip_stock_and_list_and_keep_latest() -> None:
     assert [(f.name, f.outcome) for f in out] == [("milk", "discarded")]
 
 
+def test_merged_sums_units_that_convert() -> None:
+    D = Decimal
+    assert merged(D(6), "pcs", D(4), "pcs") == 10
+    assert merged(D(500), "g", D(1), "kg") == 1500 and merged(D(1), "kg", D(500), "g") == D("1.5")
+    assert merged(D(2), "pack", None, None) == 3  # a bare name adds one of the open item's unit
+    assert merged(None, None, D(2), "pcs") == 3
+    assert merged(D(500), "g", D(2), "pack") is None  # no conversion: a second row
+
+
+def test_clean_ideas_drops_allergens_duplicates_and_figures() -> None:
+    raw = [
+        Idea("Tôm sú", Decimal(500), "g", "Fridge", "Seafood", "Thêm đạm cho mục tiêu của bạn"),
+        Idea("Trứng gà", Decimal(10), "pcs", "Fridge", "Dairy & Eggs", "Bạn vừa dùng hết"),
+        Idea("trứng gà", Decimal(6), "pcs", "Fridge", "Dairy & Eggs", "Again"),
+        Idea("Sữa chua", Decimal(4), "box", "Shelf", "Snacks", "Có 120 kcal mỗi hộp"),
+        Idea("Rau muống", Decimal(-1), "bunch", "Fridge", "Vegetables", "Cho món xào"),
+        Idea("Cải thìa", Decimal(1), "bunch", "Fridge", "Vegetables", "x"),
+    ] + [Idea(f"Food {k}", Decimal(1), "pcs", "Fridge", "Other", "y") for k in range(5)]
+    out = clean(raw, allergies=["tôm"], on_list={"Cải thìa"})
+    assert [i.name for i in out] == ["Trứng gà", "Sữa chua", "Rau muống", "Food 0", "Food 1", "Food 2"]  # at most six
+    yogurt = out[1]
+    assert (yogurt.unit, yogurt.zone, yogurt.category, yogurt.reason) == ("pcs", "Fridge", "Other", "")  # a figure never shows
+    assert out[2].quantity == 1
+
+
 def test_gtin_check_digit() -> None:
     assert reports.valid_gtin("3017620422003") and reports.valid_gtin("8934588232114")  # Nutella, Sting (Vietnam)
     assert reports.valid_gtin("96385074") and reports.valid_gtin("036000291452")  # EAN-8, UPC-A
@@ -72,25 +99,36 @@ async def test_shopping_flow_report_and_barcode(client: httpx.AsyncClient, monke
         r = await client.post("/auth/register", json={"full_name": "Sh", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
 
-        # Add, de-duplicate by name, buy into the freezer
+        # The shared list sums the same food: a bare name adds one, a unit that converts is summed, others are a new row
         a = (await client.post("/shopping/items", headers=auth, json={"name": "Dumplings", "zone": "Freezer", "quantity": 2, "unit": "pack"})).json()
-        again = await client.post("/shopping/items", headers=auth, json={"name": "dumplings"})
-        assert again.json()["id"] == a["id"]
-        r = await client.post(f"/shopping/items/{a['id']}/buy", headers=auth, json={"expiry_date": "2027-01-31"})
-        assert r.status_code == 201, r.text
-        entry = r.json()
-        assert (entry["name"], entry["zone"], entry["quantity"], entry["unit"], entry["freshness_state"]) == ("Dumplings", "Freezer", 2, "pack", None)
-        assert (await client.post(f"/shopping/items/{a['id']}/buy", headers=auth, json={})).status_code == 409
-        listed = (await client.get("/shopping/items", headers=auth)).json()
-        assert [(i["name"], i["is_done"]) for i in listed] == [("Dumplings", True)]  # ticked off, still visible
+        assert (a["added_by"], a["category"]) == (["Sh"], "Other")
+        again = (await client.post("/shopping/items", headers=auth, json={"name": "dumplings"})).json()
+        assert (again["id"], again["quantity"], again["added_by"]) == (a["id"], 3, ["Sh"])
+        await client.post("/shopping/items", headers=auth, json={"name": "Milk", "quantity": 500, "unit": "ml"})
+        milk = (await client.post("/shopping/items", headers=auth, json={"name": "milk", "quantity": 1, "unit": "l"})).json()
+        assert (milk["quantity"], milk["unit"]) == (1500, "ml")
+        other = (await client.post("/shopping/items", headers=auth, json={"name": "Milk", "quantity": 2, "unit": "pack"})).json()
+        assert other["id"] != milk["id"]
 
-        # Throw it all away: it shows up as a suggestion and in the month's report
+        # Ticking off only marks it bought: nothing is stocked, and it stays on the list
+        r = await client.patch(f"/shopping/items/{a['id']}", headers=auth, json={"is_done": True})
+        assert r.status_code == 200 and r.json()["is_done"] is True
+        assert (await client.get("/inventory/entries", headers=auth)).json() == []
+        listed = (await client.get("/shopping/items", headers=auth)).json()
+        assert [(i["name"], i["is_done"]) for i in listed][-1] == ("Dumplings", True)
+
+        # Throw a stocked one away: it shows up as a suggestion and in the month's report
+        sec = (await client.get("/storage/locations", headers=auth)).json()[0]["sections"][0]["id"]
+        made = await client.post("/inventory/entries", headers=auth, json={"storage_section_id": sec, "custom_name": "Dumplings", "quantity": 2, "unit": "pack"})
+        assert made.status_code == 201, made.text
+        entry = made.json()
         await client.post(f"/inventory/entries/{entry['id']}/discard", headers=auth, json={"quantity_used": 2, "reason": "freezer burn"})
         sug = (await client.get("/shopping/suggestions", headers=auth)).json()
-        assert [(s["name"], s["outcome"], s["zone"]) for s in sug] == [("Dumplings", "discarded", "Freezer")]
+        assert [(s["name"], s["outcome"]) for s in sug] == [("Dumplings", "discarded")]
         month = f"{date.today():%Y-%m}"
         rep = (await client.get(f"/inventory/report?month={month}", headers=auth)).json()
         assert (rep["discarded"], rep["waste_rate"], rep["top_discarded"]) == (1, 1.0, [{"name": "Dumplings", "times": 1}])
+        assert rep["by_member"] == [{"name": "Sh", "used": 0, "discarded": 1}]  # who threw it away
         csv = await client.get(f"/inventory/report.csv?month={month}", headers=auth)
         assert csv.headers["content-type"].startswith("text/csv") and "thrown away,Dumplings,,2,pack,freezer burn" in csv.text.replace('"', "")
         assert (await client.get("/inventory/report?month=2026-13", headers=auth)).status_code == 422
@@ -103,5 +141,41 @@ async def test_shopping_flow_report_and_barcode(client: httpx.AsyncClient, monke
         assert (await client.get("/catalog/barcode/12ab")).status_code == 422
         assert (await client.get(f"/catalog/barcode/{code[:-1]}{(int(code[-1]) + 1) % 10}")).status_code == 422  # bad check digit
         assert calls == [code]  # nothing invalid reached Open Food Facts
+    finally:
+        await delete_accounts(email)
+
+
+async def test_ai_ideas_once_a_day_then_added_or_dismissed(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    email = f"i-{uuid.uuid4().hex[:10]}@example.com"
+    asked: list[str] = []
+
+    class Fake:
+        async def ideas(self, context: str, people: int, language: str) -> list[Idea]:
+            asked.append(context)
+            return [
+                Idea("Trứng gà", Decimal(10), "pcs", "Fridge", "Dairy & Eggs", "Thêm đạm"),
+                Idea("Đậu phộng", Decimal(200), "g", "Pantry", "Dry Goods", "Ăn vặt"),
+                Idea("Cải thìa", Decimal(2), "bunch", "Fridge", "Vegetables", "Cho món xào"),
+            ]
+
+    monkeypatch.setattr("app.modules.advisory.interfaces.ideas_router.get_idea_writer", lambda: Fake())
+    try:
+        r = await client.post("/auth/register", json={"full_name": "Id", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}", "Accept-Language": "vi"}
+        assert (await client.patch("/users/me/kitchen-profile", headers=auth, json={"allergies": ["đậu phộng"]})).status_code == 200
+        assert (await client.get("/shopping/ideas", headers=auth)).json() == {"ideas": [], "can_ask": True}
+
+        got = (await client.post("/shopping/ideas", headers=auth)).json()
+        assert [i["name"] for i in got["ideas"]] == ["Trứng gà", "Cải thìa"] and got["can_ask"] is False  # the allergen is gone
+        assert "đậu phộng" in asked[0]  # the model is told the allergy too
+        assert (await client.post("/shopping/ideas", headers=auth)).status_code == 429  # once a day
+        assert len(asked) == 1
+
+        eggs, greens = got["ideas"]
+        item = await client.post(f"/shopping/ideas/{eggs['id']}/add", headers=auth, json={"quantity": 12})
+        assert item.status_code == 201 and (item.json()["name"], item.json()["quantity"], item.json()["category"]) == ("Trứng gà", 12, "Dairy & Eggs")
+        assert (await client.delete(f"/shopping/ideas/{greens['id']}", headers=auth)).status_code == 204
+        assert (await client.get("/shopping/ideas", headers=auth)).json() == {"ideas": [], "can_ask": False}
+        assert (await client.post(f"/shopping/ideas/{eggs['id']}/add", headers=auth, json={})).status_code == 404
     finally:
         await delete_accounts(email)

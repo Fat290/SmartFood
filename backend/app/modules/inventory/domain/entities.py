@@ -70,13 +70,21 @@ class Entry:
     freshness_checked_at: datetime | None
     source_assessment_id: uuid.UUID | None
     created_at: datetime
+    added_by_id: uuid.UUID | None = None  # who put it in the fridge: in a shared kitchen, whose it is
+    added_by: str | None = None
 
 
 @dataclass(frozen=True)
 class FreshnessEvent:
-    freshness_state: Freshness
-    source: EventSource
+    """One line of an entry's history (UC8): a state set, or some of it used or thrown away, and by whom."""
+
+    freshness_state: Freshness | None
+    source: EventSource | None
     recorded_at: datetime
+    kind: str = "state"  # state | used | discarded
+    by: str | None = None
+    quantity: Decimal | None = None
+    unit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -113,6 +121,8 @@ class ShoppingItem:
     is_done: bool
     done_at: datetime | None
     created_at: datetime
+    added_by: tuple[uuid.UUID, ...] = ()  # everyone who put it on the shared list
+    category: str | None = None  # the aisle it is grouped under
 
 
 @dataclass(frozen=True)
@@ -138,6 +148,7 @@ class OutcomeRow:
     quantity: Decimal
     unit: str
     reason: str | None
+    by: str | None = None  # who used it up or threw it away
 
 
 @dataclass(frozen=True)
@@ -168,6 +179,16 @@ class WasteReport:
     by_category: list[CategoryOutcome]
     top_discarded: list[WastedFood]
     weeks: list[WeekOutcome]
+    by_member: list["MemberOutcome"]
+
+
+@dataclass(frozen=True)
+class MemberOutcome:
+    """Uses and throw-aways one person recorded in the month: counts only, no score or rank."""
+
+    name: str
+    used: int
+    discarded: int
 
 
 @dataclass(frozen=True)

@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     jwt_secret: str
     jwt_expire_minutes: int = 60 * 24 * 7
     cors_origins: list[str] = []
+    # Dev only: also allow origins matching this regex, e.g. a phone on the Wi-Fi opening http://192.168.x.x:3000
+    cors_origin_regex: str | None = None
     # Dev only: a request without a token acts as the seeded demo user, so the frontend works before it has a login
     auth_dev_fallback: bool = False
     demo_user_email: str = "demo@example.com"

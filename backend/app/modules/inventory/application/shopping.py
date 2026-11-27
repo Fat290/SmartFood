@@ -6,12 +6,10 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from app.core.exceptions import Conflict, InvalidInput, NotFound
-from app.modules.inventory.application.use_cases import NewEntry, create_entry
+from app.core.exceptions import InvalidInput, NotFound
 from app.modules.inventory.domain import reports
 from app.modules.inventory.domain.entities import (
     BarcodeLookup,
-    Entry,
     Finished,
     OutcomeRow,
     ShoppingItem,
@@ -25,19 +23,16 @@ from app.modules.inventory.domain.repositories import (
     EntryRepository,
     RecordRepository,
     ShoppingRepository,
-    StorageRepository,
 )
+from app.modules.inventory.domain.shopping import merged
 
-DONE_VISIBLE = timedelta(hours=12)  # ticked-off items stay on the list this long, so a mis-tap can be seen
 BARCODE_FRESH = timedelta(days=30)
 
 ProductLookup = Callable[[str], Awaitable[BarcodeLookup]]
 
 
-async def list_items(
-    shopping: ShoppingRepository, household_id: uuid.UUID, now: datetime, limit: int = 100, offset: int = 0
-) -> list[ShoppingItem]:
-    return await shopping.list(household_id, now - DONE_VISIBLE, limit, offset)
+async def list_items(shopping: ShoppingRepository, household_id: uuid.UUID, limit: int = 100, offset: int = 0) -> list[ShoppingItem]:
+    return await shopping.list(household_id, limit, offset)
 
 
 async def _item(shopping: ShoppingRepository, household_id: uuid.UUID, item_id: uuid.UUID) -> ShoppingItem:
@@ -59,17 +54,36 @@ async def add_item(
     unit: str | None = None,
     zone: Zone = "Fridge",
     source: ShoppingSource = "manual",
+    category: str | None = None,
 ) -> ShoppingItem:
-    """Adding a food that is already on the list returns the open item instead of a duplicate."""
+    """The list is shared by the household: a food already open on it with a unit that converts (same name, any case)
+    gets this amount added and this person among its adders, instead of a second row (2026-11-27)."""
     name = name.strip()
     if not name:
         raise InvalidInput("Give a name")
-    existing = await shopping.find_open(household_id, name)
-    if existing:
-        return existing
-    if food_item_id and await catalog.get_item(food_item_id) is None:
+    for open_item in await shopping.find_open(household_id, name):
+        total = merged(open_item.quantity, open_item.unit, quantity, unit)
+        if total is None:
+            continue
+        adders = [*open_item.added_by, *([user_id] if user_id not in open_item.added_by else [])]
+        await shopping.update(open_item.id, {"quantity": total, "unit": open_item.unit or unit, "added_by": adders})
+        await shopping.commit()
+        return await _item(shopping, household_id, open_item.id)
+    food = await catalog.get_item(food_item_id) if food_item_id else None
+    if food_item_id and food is None:
         raise NotFound("Food item not found")
-    values = {"name": name, "food_item_id": food_item_id, "quantity": quantity, "unit": unit, "zone": zone, "source": source}
+    if food is None and category is None:
+        category = await shopping.category_of(household_id, name)  # the catalogue's, or the household's own food's
+    values = {
+        "name": name,
+        "food_item_id": food_item_id,
+        "quantity": quantity,
+        "unit": unit,
+        "zone": zone,
+        "source": source,
+        "added_by": [user_id],
+        "category": food.category_name if food else (category or "Other"),
+    }
     item_id = await shopping.add(household_id, user_id, values)
     await shopping.commit()
     return await _item(shopping, household_id, item_id)
@@ -92,46 +106,19 @@ async def delete_item(shopping: ShoppingRepository, household_id: uuid.UUID, ite
     await shopping.commit()
 
 
-async def buy_item(
-    shopping: ShoppingRepository,
-    entries: EntryRepository,
-    storage: StorageRepository,
-    catalog: CatalogRepository,
-    household_id: uuid.UUID,
-    user_id: uuid.UUID,
-    item_id: uuid.UUID,
-    expiry_date: date | None,
-    now: datetime,
-) -> Entry:
-    """Tick off and put into stock in one transaction: a new entry in the item's zone, not yet checked for freshness."""
-    item = await _item(shopping, household_id, item_id)
-    if item.is_done:
-        raise Conflict(f"{item.name} is already ticked off")
-    sections = [s for loc in await storage.list_tree(household_id) for s in loc.sections]
-    section = next((s for s in sections if s.zone == item.zone), sections[0] if sections else None)
-    if section is None:
-        raise InvalidInput("This kitchen has no storage to put it in")
-    new = NewEntry(
-        storage_section_id=section.id,
-        quantity=item.quantity or Decimal(1),
-        food_item_id=item.food_item_id,
-        custom_name=None if item.food_item_id else item.name,
-        unit=item.unit or (None if item.food_item_id else "pcs"),
-        expiry_date=expiry_date,
-    )
-    entry = await create_entry(entries, storage, catalog, household_id, user_id, new, commit=False)
-    await shopping.update(item.id, {"is_done": True, "done_at": now})
-    await shopping.commit()
-    return entry
-
-
 async def suggestions(
-    records: RecordRepository, entries: EntryRepository, shopping: ShoppingRepository, household_id: uuid.UUID, today: date, now: datetime
+    records: RecordRepository, entries: EntryRepository, shopping: ShoppingRepository, household_id: uuid.UUID, today: date
 ) -> list[Finished]:
     finished = await records.finished_since(household_id, today - timedelta(days=reports.SUGGEST_DAYS))
     in_stock = {e.name.lower() for e in await entries.list(household_id, None, "active", None)}
-    on_list = {i.name.lower() for i in await shopping.list(household_id, now) if not i.is_done}
+    on_list = {i.name.lower() for i in await shopping.list(household_id) if not i.is_done}
     return reports.suggestions(finished, in_stock, on_list)
+
+
+async def clear_bought(shopping: ShoppingRepository, household_id: uuid.UUID, names: set[str]) -> None:
+    """A scan of the shopping stocked these foods: their bought items leave the list."""
+    await shopping.clear_bought(household_id, {n.strip().lower() for n in names if n.strip()})
+    await shopping.commit()
 
 
 async def waste_report(records: RecordRepository, household_id: uuid.UUID, month: str) -> tuple[WasteReport, list[OutcomeRow]]:

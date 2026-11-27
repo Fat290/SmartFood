@@ -15,6 +15,7 @@ from sqlalchemy import (
     text,
     true,
 )
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UUIDPk, created_at, one_of
@@ -145,7 +146,8 @@ SHOPPING_SOURCES = ("manual", "used_up", "discarded", "recipe")
 
 
 class ShoppingItem(UUIDPk, Base):
-    """The household's shopping list. Ticking an item off puts it into stock in its zone."""
+    """The household's shared shopping list. Ticking an item off only marks it bought; a scan of what was bought puts
+    it into stock and takes it off the list (2026-11-27)."""
 
     __tablename__ = "shopping_items"
     __table_args__ = (
@@ -155,7 +157,11 @@ class ShoppingItem(UUIDPk, Base):
     )
 
     household_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"), index=True)
-    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))  # who added it
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))  # who added it first
+    # Everyone who put it on the shared list (2026-11-27): adding the same food again sums the amount and adds the
+    # person here, so the one who shops sees who wants what
+    added_by: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), server_default=text("'{}'"))
+    category: Mapped[str | None] = mapped_column(String(40))  # the aisle it is grouped under; null: from the catalogue item
     food_item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("food_items.id", ondelete="SET NULL"))
     name: Mapped[str] = mapped_column(String(120))
     quantity: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))

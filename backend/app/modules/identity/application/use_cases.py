@@ -143,7 +143,7 @@ async def _detach(
     households: HouseholdRepository, init_storage: StorageInitializer, member: UserAccount, household: Household
 ) -> None:
     """Move a member out into a new household of their own. Stock stays with the household it was in; when the owner
-    leaves, the longest-standing remaining member becomes the owner."""
+    is moved (removed by hand), the longest-standing remaining member becomes the owner."""
     others = [m for m in household.members if m.id != member.id]
     if not others:
         raise InvalidInput("You are the only member of this household")
@@ -157,8 +157,9 @@ async def _detach(
 async def join_household(
     users: UserRepository, households: HouseholdRepository, move_stock: StockMover, user_id: uuid.UUID, code: str
 ) -> Household:
-    """Join another household by its invite code. If the caller was alone in their household, their stock moves with
-    them (into the same zones) and the empty household is deleted; otherwise it stays for the members left behind."""
+    """Join another household by its invite code. Only someone alone in their own kitchen may (user rule 2026-11-27):
+    a member leaves first, an owner with members cannot. Their stock moves with them (into the same zones) and the
+    empty household is deleted."""
     me = await get_me(users, user_id)
     target = await households.find_by_code(normalize_code(code))
     if target is None:
@@ -166,14 +167,13 @@ async def join_household(
     if target == me.household_id:
         raise Conflict("You are already in this household")
     old = await get_household(users, households, user_id)
-    others = [m for m in old.members if m.id != me.id]
+    if me.household_role != "owner":
+        raise Conflict("Leave the kitchen you are in before joining another")
+    if any(m.id != me.id for m in old.members):
+        raise Conflict("Your kitchen has members, so you cannot join another")
     await households.set_member(me.id, target, "member")
-    if others:
-        if me.household_role == "owner":
-            await households.set_member(others[0].id, old.id, "owner")
-    else:
-        await move_stock(old.id, target)
-        await households.delete(old.id)
+    await move_stock(old.id, target)
+    await households.delete(old.id)
     await users.commit()
     return await get_household(users, households, user_id)
 
@@ -182,7 +182,10 @@ async def leave_household(
     users: UserRepository, households: HouseholdRepository, init_storage: StorageInitializer, user_id: uuid.UUID
 ) -> Household:
     me = await get_me(users, user_id)
-    await _detach(households, init_storage, me, await get_household(users, households, user_id))
+    household = await get_household(users, households, user_id)
+    if me.household_role == "owner" and len(household.members) > 1:
+        raise Conflict("Remove the other members before you leave your kitchen")  # user rule 2026-11-27
+    await _detach(households, init_storage, me, household)
     await users.commit()
     return await get_household(users, households, user_id)
 

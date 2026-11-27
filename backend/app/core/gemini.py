@@ -40,14 +40,18 @@ def is_rate_limited(exc: BaseException) -> bool:
     return 429 in (getattr(exc, "code", None), getattr(exc, "status_code", None)) or "RateLimit" in type(exc).__name__
 
 
-async def ask_json[T: BaseModel](client: genai.Client, model: str, prompt: str, image: bytes, mime_type: str, schema: type[T]) -> T:
-    """One photo + prompt in, the reply parsed into `schema` (strict JSON). Retries only an overloaded model."""
-    data = base64.b64encode(image).decode("ascii")
+async def ask_json[T: BaseModel](
+    client: genai.Client, model: str, prompt: str, image: bytes | None, mime_type: str, schema: type[T]
+) -> T:
+    """A prompt (and a photo, if given) in, the reply parsed into `schema` (strict JSON). Retries only an overloaded model."""
+    parts: list[dict[str, str]] = [{"type": "text", "text": prompt}]
+    if image is not None:
+        parts.append({"type": "image", "data": base64.b64encode(image).decode("ascii"), "mime_type": mime_type})
     for attempt, delay in enumerate((*RETRY_DELAYS, None), start=1):
         try:
             interaction = await client.aio.interactions.create(
                 model=model,
-                input=[{"type": "text", "text": prompt}, {"type": "image", "data": data, "mime_type": mime_type}],
+                input=parts,  # type: ignore[arg-type]  # the SDK's typed dicts; same shape as before
                 response_format={"type": "text", "mime_type": "application/json", "schema": schema.model_json_schema()},
             )
             break

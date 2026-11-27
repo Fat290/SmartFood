@@ -124,7 +124,7 @@ async def send_message(
         conversation = await chats.conversation(user_id, conversation_id)
 
         async def shopping_names() -> list[str]:
-            items = await shopping_cases.list_items(SqlShoppingRepository(session), household_id, datetime.now(UTC))
+            items = await shopping_cases.list_items(SqlShoppingRepository(session), household_id)
             return [i.name for i in items if not i.is_done]
 
         toolbox = assistant.Toolbox(

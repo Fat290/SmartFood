@@ -268,6 +268,10 @@ async def test_scan_review_confirm(client: httpx.AsyncClient) -> None:
         r = await client.post(f"/vision/scans/{scan_id}/confirm", headers=auth, json={"items": [{"assessment_id": lemon["assessment_id"], "name": "Lemon", "storage_section_id": section, "freshness": "Rotten"}]})
         assert r.status_code == 422  # spoiled food is never stored
 
+        # Bought on the shared list: a stored scan of the same food takes it off; a bought food not scanned stays
+        for name in ("basil", "Milk"):
+            made = (await client.post("/shopping/items", headers=auth, json={"name": name})).json()
+            await client.patch(f"/shopping/items/{made['id']}", headers=auth, json={"is_done": True})
         items = [
             {"assessment_id": basil["assessment_id"], "name": "Basil", "storage_section_id": section, "freshness": "Fresh", "unit": "bunch"},
             {"assessment_id": lemon["assessment_id"], "name": "Lemon", "storage_section_id": section, "freshness": "Fresh", "unit": "pcs"},
@@ -278,6 +282,7 @@ async def test_scan_review_confirm(client: httpx.AsyncClient) -> None:
         entries = r.json()["entries"]
         assert [e["source_assessment_id"] for e in entries] == [basil["assessment_id"], lemon["assessment_id"], None]
         assert entries[2]["freshness_state"] is None  # added by hand, not assessed
+        assert [i["name"] for i in (await client.get("/shopping/items", headers=auth)).json()] == ["Milk"]
 
         assert (await client.post(f"/vision/scans/{scan_id}/confirm", headers=auth, json={"items": items[1:2]})).status_code == 409
         async with SessionLocal() as s:

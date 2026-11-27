@@ -8,6 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Response, status
 
+from app.core import events
 from app.core.deps import (
     CurrentHouseholdId,
     CurrentUserId,
@@ -26,13 +27,9 @@ from app.modules.inventory.infrastructure.repository import (
     SqlEntryRepository,
     SqlRecordRepository,
     SqlShoppingRepository,
-    SqlStorageRepository,
 )
-from app.modules.inventory.interfaces.router import entry_read
 from app.modules.inventory.interfaces.schemas import (
     BarcodeRead,
-    BuyRequest,
-    EntryRead,
     ShoppingItemCreate,
     ShoppingItemRead,
     ShoppingItemUpdate,
@@ -51,72 +48,78 @@ def _now() -> datetime:
     return datetime.now().astimezone()
 
 
-def _read(item: ShoppingItem) -> ShoppingItemRead:
-    d = asdict(item)
-    return ShoppingItemRead(**{**d, "quantity": float(item.quantity) if item.quantity is not None else None})
+async def _read_all(repo: SqlShoppingRepository, items: list[ShoppingItem]) -> list[ShoppingItemRead]:
+    names = await repo.names({u for i in items for u in i.added_by})
+    return [
+        ShoppingItemRead(
+            **{
+                **asdict(item),
+                "quantity": float(item.quantity) if item.quantity is not None else None,
+                "category": item.category or "Other",
+                "added_by": [names[u] for u in item.added_by if u in names],
+            }
+        )
+        for item in items
+    ]
+
+
+async def item_read(repo: SqlShoppingRepository, item: ShoppingItem) -> ShoppingItemRead:
+    return (await _read_all(repo, [item]))[0]
 
 
 @shopping_router.get("/items", response_model=list[ShoppingItemRead])
 async def list_items(
     session: SessionDep, household_id: CurrentHouseholdId, limit: PageLimit = 100, offset: PageOffset = 0
 ) -> list[ShoppingItemRead]:
-    """The household's list: open items first, then what was ticked off in the last 12 hours. The app shows the
-    whole list, so the default page is the largest one."""
-    return [_read(i) for i in await shopping.list_items(SqlShoppingRepository(session), household_id, _now(), limit, offset)]
+    """The household's shared list: open items first, then the bought ones (they stay until a scan stocks them or they
+    are removed). The app shows the whole list, so the default page is the largest one."""
+    repo = SqlShoppingRepository(session)
+    return await _read_all(repo, await shopping.list_items(repo, household_id, limit, offset))
 
 
 @shopping_router.post("/items", response_model=ShoppingItemRead, status_code=status.HTTP_201_CREATED)
 async def add_item(body: ShoppingItemCreate, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId) -> ShoppingItemRead:
-    """Add something to buy. A name already open on the list returns that item instead of a duplicate."""
+    """Add something to buy. A food already open on the list (same name, a unit that converts) gets the amount added
+    and this person among its adders instead of a second row."""
+    repo = SqlShoppingRepository(session)
     item = await shopping.add_item(
-        SqlShoppingRepository(session),
+        repo,
         SqlCatalogRepository(session),
         household_id,
         user_id,
         **{**body.model_dump(), "quantity": Decimal(str(body.quantity)) if body.quantity else None},
     )
-    return _read(item)
+    events.publish(household_id, user_id, "shopping", "added", item.name)
+    return await item_read(repo, item)
 
 
 @shopping_router.patch("/items/{item_id}", response_model=ShoppingItemRead)
-async def update_item(item_id: uuid.UUID, body: ShoppingItemUpdate, session: SessionDep, household_id: CurrentHouseholdId) -> ShoppingItemRead:
-    """Change the fields sent; is_done ticks it off without putting it into stock."""
+async def update_item(
+    item_id: uuid.UUID, body: ShoppingItemUpdate, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId
+) -> ShoppingItemRead:
+    """Change the fields sent; is_done marks it bought (stocking it is a scan of the shopping)."""
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     if "quantity" in changes:
         changes["quantity"] = Decimal(str(changes["quantity"]))
-    return _read(await shopping.update_item(SqlShoppingRepository(session), household_id, item_id, changes, _now()))
+    repo = SqlShoppingRepository(session)
+    item = await shopping.update_item(repo, household_id, item_id, changes, _now())
+    action = ("bought" if item.is_done else "unbought") if "is_done" in changes else "updated"
+    events.publish(household_id, user_id, "shopping", action, item.name)
+    return await item_read(repo, item)
 
 
 @shopping_router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_item(item_id: uuid.UUID, session: SessionDep, household_id: CurrentHouseholdId) -> Response:
+async def delete_item(item_id: uuid.UUID, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId) -> Response:
     await shopping.delete_item(SqlShoppingRepository(session), household_id, item_id)
+    events.publish(household_id, user_id, "shopping", "removed")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@shopping_router.post("/items/{item_id}/buy", response_model=EntryRead, status_code=status.HTTP_201_CREATED)
-async def buy_item(
-    item_id: uuid.UUID, body: BuyRequest, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId
-) -> EntryRead:
-    """Bought it: tick it off and put it into stock in its zone, not yet checked for freshness."""
-    entry = await shopping.buy_item(
-        SqlShoppingRepository(session),
-        SqlEntryRepository(session),
-        SqlStorageRepository(session),
-        SqlCatalogRepository(session),
-        household_id,
-        user_id,
-        item_id,
-        body.expiry_date,
-        _now(),
-    )
-    return entry_read(entry)
 
 
 @shopping_router.get("/suggestions", response_model=list[SuggestionRead])
 async def list_suggestions(session: SessionDep, household_id: CurrentHouseholdId) -> list[SuggestionRead]:
     """Foods used up or thrown away in the last 14 days that are neither in stock nor on the list."""
     found = await shopping.suggestions(
-        SqlRecordRepository(session), SqlEntryRepository(session), SqlShoppingRepository(session), household_id, date.today(), _now()
+        SqlRecordRepository(session), SqlEntryRepository(session), SqlShoppingRepository(session), household_id, date.today()
     )
     return [SuggestionRead.model_validate(asdict(f)) for f in found]
 
@@ -141,9 +144,9 @@ async def waste_report_csv(month: Month, session: SessionDep, household_id: Curr
     _, rows = await shopping.waste_report(SqlRecordRepository(session), household_id, month)
     out = io.StringIO()
     w = csv.writer(out)
-    w.writerow(["date", "outcome", "food", "category", "quantity", "unit", "reason"])
+    w.writerow(["date", "outcome", "food", "category", "quantity", "unit", "reason", "by"])
     for r in rows:
-        w.writerow([r.at.date().isoformat(), "used" if r.kind == "consumed" else "thrown away", _cell(r.name), _cell(r.category or ""), r.quantity.normalize(), r.unit, _cell(r.reason or "")])
+        w.writerow([r.at.date().isoformat(), "used" if r.kind == "consumed" else "thrown away", _cell(r.name), _cell(r.category or ""), r.quantity.normalize(), r.unit, _cell(r.reason or ""), _cell(r.by or "")])
     return Response(
         "﻿" + out.getvalue(),
         media_type="text/csv; charset=utf-8",

@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from app.modules.inventory.domain.entities import (
     CategoryOutcome,
     Finished,
+    MemberOutcome,
     OutcomeRow,
     WastedFood,
     WasteReport,
@@ -41,6 +42,10 @@ def waste_report(rows: Iterable[OutcomeRow], start: date, end: date) -> WasteRep
         in_week = [r for r in rows if w <= r.at.date() < w + timedelta(days=7)]
         weeks.append(WeekOutcome(w, sum(r.kind == "consumed" for r in in_week), sum(r.kind == "discarded" for r in in_week)))
         w += timedelta(days=7)
+    people: dict[str, list[int]] = {}
+    for r in rows:
+        people.setdefault(r.by or "?", [0, 0])[r.kind == "discarded"] += 1
+    by_member = [MemberOutcome(n, u, d) for n, (u, d) in sorted(people.items())]
     return WasteReport(
         used=used,
         discarded=discarded,
@@ -48,6 +53,7 @@ def waste_report(rows: Iterable[OutcomeRow], start: date, end: date) -> WasteRep
         by_category=by_category,
         top_discarded=top,
         weeks=weeks,
+        by_member=by_member,
     )
 
 

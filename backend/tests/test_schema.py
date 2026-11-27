@@ -15,6 +15,7 @@ TABLES = {
     "food_items",
     "inventory_entries",
     "shopping_items",
+    "shopping_ideas",
     "barcode_products",
     "freshness_events",
     "usage_records",

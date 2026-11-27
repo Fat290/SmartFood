@@ -6,7 +6,9 @@ from typing import Any
 
 from sqlalchemy import Date, Select, cast, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
+from app.modules.identity.infrastructure.models import User
 from app.modules.inventory.domain import rules
 from app.modules.inventory.domain.entities import (
     BarcodeLookup,
@@ -149,7 +151,7 @@ class SqlCatalogRepository:
 _name = func.coalesce(InventoryEntry.custom_name, FoodItem.name)
 
 
-def _entries() -> Select[InventoryEntry, str, str | None, str, Decimal | None, str, str]:
+def _entries() -> Select[InventoryEntry, str, str | None, str, Decimal | None, str, str, str]:
     return (
         select(
             InventoryEntry,
@@ -159,8 +161,10 @@ def _entries() -> Select[InventoryEntry, str, str | None, str, Decimal | None, s
             StorageSection.temperature.label("temperature"),
             StorageLocation.name.label("location"),
             StorageLocation.storage_type.label("storage_type"),
+            User.full_name.label("added_by"),
         )
         .join(StorageSection, InventoryEntry.storage_section_id == StorageSection.id)
+        .outerjoin(User, InventoryEntry.user_id == User.id)
         .join(StorageLocation, StorageSection.storage_location_id == StorageLocation.id)
         .outerjoin(FoodItem, InventoryEntry.food_item_id == FoodItem.id)
         .outerjoin(FoodCategory, FoodItem.category_id == FoodCategory.id)
@@ -188,7 +192,12 @@ def _entry(row: Any) -> Entry:
         freshness_checked_at=e.freshness_checked_at,
         source_assessment_id=e.source_assessment_id,
         created_at=e.created_at,
+        added_by_id=e.user_id,
+        added_by=row.added_by,
     )
+
+
+Doer = aliased(User)  # who used or threw away, beside the entry's own adder
 
 
 class SqlEntryRepository:
@@ -238,10 +247,20 @@ class SqlEntryRepository:
         await self.session.flush()
 
     async def history(self, entry_id: uuid.UUID) -> builtins.list[FreshnessEvent]:
-        rows = await self.session.scalars(
-            select(EventRow).where(EventRow.inventory_entry_id == entry_id).order_by(EventRow.recorded_at, EventRow.id)
+        """States set, then uses and throw-aways, oldest first, each with the person's name."""
+        rows = await self.session.execute(
+            select(EventRow, User.full_name).outerjoin(User, EventRow.user_id == User.id).where(EventRow.inventory_entry_id == entry_id)
         )
-        return [FreshnessEvent(r.freshness_state, r.source, r.recorded_at) for r in rows]  # type: ignore[arg-type]  # CHECKs
+        out = [FreshnessEvent(r.freshness_state, r.source, r.recorded_at, "state", name) for r, name in rows]  # type: ignore[arg-type]  # CHECKs
+        kinds: tuple[tuple[str, type[UsageRecord | WasteRecord]], ...] = (("used", UsageRecord), ("discarded", WasteRecord))
+        for kind, record in kinds:
+            done = await self.session.execute(
+                select(record.recorded_at, record.quantity, record.unit, User.full_name)
+                .outerjoin(User, record.user_id == User.id)
+                .where(record.inventory_entry_id == entry_id)
+            )
+            out += [FreshnessEvent(None, None, d.recorded_at, kind, d.full_name, d.quantity, d.unit) for d in done]
+        return sorted(out, key=lambda e: e.recorded_at)
 
     async def outcome_counts(self, household_id: uuid.UUID, since: date) -> dict[date, tuple[int, int]]:
         counts: dict[date, list[int]] = {}
@@ -274,6 +293,8 @@ def _shopping(r: ShoppingRow) -> ShoppingItem:
         is_done=r.is_done,
         done_at=r.done_at,
         created_at=r.created_at,
+        added_by=tuple(r.added_by or ()),
+        category=r.category,
     )
 
 
@@ -281,10 +302,10 @@ class SqlShoppingRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def list(self, household_id: uuid.UUID, done_since: datetime, limit: int = 100, offset: int = 0) -> builtins.list[ShoppingItem]:
+    async def list(self, household_id: uuid.UUID, limit: int = 100, offset: int = 0) -> builtins.list[ShoppingItem]:
         rows = await self.session.scalars(
             select(ShoppingRow)
-            .where(ShoppingRow.household_id == household_id, (ShoppingRow.is_done.is_(False)) | (ShoppingRow.done_at >= done_since))
+            .where(ShoppingRow.household_id == household_id)
             .order_by(ShoppingRow.is_done, ShoppingRow.done_at.desc(), ShoppingRow.created_at)
             .limit(limit)
             .offset(offset)
@@ -295,13 +316,41 @@ class SqlShoppingRepository:
         row = await self.session.scalar(select(ShoppingRow).where(ShoppingRow.id == item_id, ShoppingRow.household_id == household_id))
         return _shopping(row) if row else None
 
-    async def find_open(self, household_id: uuid.UUID, name: str) -> ShoppingItem | None:
-        row = await self.session.scalar(
+    async def find_open(self, household_id: uuid.UUID, name: str) -> builtins.list[ShoppingItem]:
+        rows = await self.session.scalars(
             select(ShoppingRow)
             .where(ShoppingRow.household_id == household_id, ShoppingRow.is_done.is_(False), func.lower(ShoppingRow.name) == name.lower())
+            .order_by(ShoppingRow.created_at)
+        )
+        return [_shopping(r) for r in rows]
+
+    async def category_of(self, household_id: uuid.UUID, name: str) -> str | None:
+        lower = name.lower()
+        found = await self.session.scalar(
+            select(FoodCategory.name).join(FoodItem, FoodItem.category_id == FoodCategory.id).where(func.lower(FoodItem.name) == lower).limit(1)
+        )
+        if found:
+            return found
+        return await self.session.scalar(
+            select(func.coalesce(InventoryEntry.custom_category, FoodCategory.name))
+            .outerjoin(FoodItem, FoodItem.id == InventoryEntry.food_item_id)
+            .outerjoin(FoodCategory, FoodCategory.id == FoodItem.category_id)
+            .where(InventoryEntry.household_id == household_id, func.lower(func.coalesce(InventoryEntry.custom_name, FoodItem.name)) == lower)
+            .order_by(InventoryEntry.created_at.desc())
             .limit(1)
         )
-        return _shopping(row) if row else None
+
+    async def names(self, user_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+        if not user_ids:
+            return {}
+        rows = await self.session.execute(select(User.id, User.full_name).where(User.id.in_(user_ids)))
+        return {r.id: r.full_name for r in rows}
+
+    async def clear_bought(self, household_id: uuid.UUID, names: set[str]) -> None:
+        if names:
+            await self.session.execute(
+                delete(ShoppingRow).where(ShoppingRow.household_id == household_id, ShoppingRow.is_done.is_(True), func.lower(ShoppingRow.name).in_(names))
+            )
 
     async def add(self, household_id: uuid.UUID, user_id: uuid.UUID, values: dict[str, Any]) -> uuid.UUID:
         row = ShoppingRow(household_id=household_id, user_id=user_id, **values)
@@ -330,12 +379,13 @@ class SqlRecordRepository:
             day = cast(record.recorded_at, Date)
             q = (
                 _entries()
-                .add_columns(record.recorded_at, record.quantity, record.unit, record.reason)
+                .add_columns(record.recorded_at, record.quantity, record.unit, record.reason, Doer.full_name.label("doer"))
                 .join(record, record.inventory_entry_id == InventoryEntry.id)
+                .outerjoin(Doer, record.user_id == Doer.id)
                 .where(InventoryEntry.household_id == household_id, day >= start, day < end)
             )
             for row in (await self.session.execute(q)).all():
-                out.append(OutcomeRow(row.recorded_at, kind, row.name, row.category, row.quantity, row.unit, row.reason))
+                out.append(OutcomeRow(row.recorded_at, kind, row.name, row.category, row.quantity, row.unit, row.reason, row.doer))
         return sorted(out, key=lambda r: r.at)
 
     async def finished_since(self, household_id: uuid.UUID, since: date) -> list[Finished]:

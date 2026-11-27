@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
+from app.core import events
 from app.core.deps import CurrentHouseholdId, CurrentUserId, PageOffset, SessionDep
 from app.modules.inventory.application import use_cases
 from app.modules.inventory.domain import rules
@@ -92,6 +93,7 @@ async def create_entry(
     entry = await use_cases.create_entry(
         SqlEntryRepository(session), SqlStorageRepository(session), SqlCatalogRepository(session), household_id, user_id, new
     )
+    events.publish(household_id, user_id, "stock", "added", entry.name)
     return entry_read(entry)
 
 
@@ -106,6 +108,7 @@ async def update_entry(
     entry = await use_cases.update_entry(
         SqlEntryRepository(session), SqlStorageRepository(session), household_id, user_id, entry_id, changes, rechecked=body.rechecked
     )
+    events.publish(household_id, user_id, "stock", "updated", entry.name)
     return entry_read(entry)
 
 
@@ -117,9 +120,10 @@ async def entry_history(entry_id: uuid.UUID, session: SessionDep, household_id: 
 
 
 @inventory_router.delete("/entries/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_entry(entry_id: uuid.UUID, session: SessionDep, household_id: CurrentHouseholdId) -> Response:
+async def delete_entry(entry_id: uuid.UUID, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId) -> Response:
     """Remove an entry added by mistake. To record eating or throwing it away, use consume or discard."""
     await use_cases.delete_entry(SqlEntryRepository(session), household_id, entry_id)
+    events.publish(household_id, user_id, "stock", "removed")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -129,6 +133,7 @@ async def _outcome(
     entry = await use_cases.record_outcome(
         SqlEntryRepository(session), household_id, user_id, entry_id, kind, Decimal(str(body.quantity_used)), body.reason
     )
+    events.publish(household_id, user_id, "stock", "used" if kind == "consumed" else "discarded", entry.name)
     return entry_read(entry)
 
 

@@ -44,11 +44,27 @@ async def test_join_share_and_remove(client: httpx.AsyncClient) -> None:  # noqa
         assert r.status_code == 200, r.text
         assert [(m["full_name"], m["role"]) for m in r.json()["members"]] == [("Anna", "owner"), ("Binh", "member")]
         assert await _names(client, a) == await _names(client, b) == {"Soup", "Dumplings"}
-        dumplings = next(e for e in (await client.get("/inventory/entries", headers=a)).json() if e["name"] == "Dumplings")
+        shared = (await client.get("/inventory/entries", headers=a)).json()
+        dumplings = next(e for e in shared if e["name"] == "Dumplings")
         assert dumplings["zone"] == "Freezer"
+        assert {e["name"]: e["added_by"] for e in shared} == {"Soup": "Anna", "Dumplings": "Binh"}  # whose each food is
+        # A uses some of B's dumplings: the history says who did what
+        await client.post(f"/inventory/entries/{dumplings['id']}/consume", headers=a, json={"quantity_used": 0.5})
+        hist = (await client.get(f"/inventory/entries/{dumplings['id']}/history", headers=b)).json()
+        assert [(h["kind"], h["by"]) for h in hist if h["kind"] == "used"] == [("used", "Anna")]
         # B's shopping list comes along instead of being deleted with B's old household
         assert [i["name"] for i in (await client.get("/shopping/items", headers=a)).json()] == ["Rice"]
         assert (await client.post("/households/join", headers=b, json={"code": code})).status_code == 409
+
+        # Joined once, stay put: a member leaves first, an owner with members cannot join or leave
+        c_email = f"c-{tag}@example.com"
+        c = await _account(client, c_email, "Chi")
+        c_code = (await client.get("/households/me", headers=c)).json()["invite_code"]
+        r = await client.post("/households/join", headers=b, json={"code": c_code})
+        assert r.status_code == 409 and "Leave" in r.json()["detail"]
+        r = await client.post("/households/join", headers=a, json={"code": c_code})
+        assert r.status_code == 409 and "members" in r.json()["detail"]
+        assert (await client.post("/households/me/leave", headers=a)).status_code == 409
 
         # Owner-only actions
         assert (await client.patch("/households/me", headers=b, json={"name": "Mine"})).status_code == 403
@@ -69,7 +85,7 @@ async def test_join_share_and_remove(client: httpx.AsyncClient) -> None:  # noqa
         r = await client.patch("/users/me", headers=a, json={"consent_store_crops": True, "full_name": "Anna K"})
         assert r.json()["consent_store_crops"] is True and r.json()["full_name"] == "Anna K"
     finally:
-        await delete_accounts(a_email, b_email)
+        await delete_accounts(a_email, b_email, f"c-{tag}@example.com")
 
 
 async def test_google_sign_in(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811

@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -71,6 +72,8 @@ class EntryRead(BaseModel):
     days_left: int | None = Field(..., description="Days to the date; always null for Semi-Fresh and Rotten (rule 1)")
     source_assessment_id: uuid.UUID | None = Field(..., description="AI assessment it came from, if scanned")
     created_at: datetime = Field(..., description="When it was added")
+    added_by_id: uuid.UUID | None = Field(..., description="Who put it in the kitchen (whose it is)")
+    added_by: str | None = Field(..., description="Their full name")
 
 
 class EntryCreate(BaseModel):
@@ -101,9 +104,13 @@ class EntryUpdate(BaseModel):
 
 
 class FreshnessEventRead(BaseModel):
-    freshness_state: Freshness = Field(..., description="State set at that time")
-    source: EventSource = Field(..., description="scan (confirmed from a scan), user (set by hand) or recheck")
+    kind: Literal["state", "used", "discarded"] = Field(..., description="A state set, or some used or thrown away")
+    freshness_state: Freshness | None = Field(..., description="State set at that time (kind state)")
+    source: EventSource | None = Field(..., description="scan (confirmed from a scan), user (set by hand) or recheck")
     recorded_at: datetime = Field(..., description="When")
+    by: str | None = Field(..., description="Who did it")
+    quantity: float | None = Field(..., description="How much was used or thrown away")
+    unit: Unit | None = Field(..., description="Unit of quantity")
 
 
 class OutcomeRequest(BaseModel):
@@ -138,9 +145,11 @@ class ShoppingItemRead(BaseModel):
     unit: Unit | None = Field(..., description="Unit of quantity")
     zone: Zone = Field(..., description="Where it goes once bought")
     source: ShoppingSource = Field(..., description="manual, used_up, discarded or recipe")
-    is_done: bool = Field(..., description="Ticked off")
+    is_done: bool = Field(..., description="Bought (ticked off); it stays until a scan stocks it or it is removed")
     done_at: datetime | None = Field(..., description="When it was ticked off")
     created_at: datetime = Field(..., description="When it was added")
+    category: str = Field(..., description="Aisle it is grouped under: the catalogue category, or Other")
+    added_by: list[str] = Field(..., description="Full names of everyone who added it to the shared list")
 
 
 class ShoppingItemCreate(BaseModel):
@@ -159,11 +168,7 @@ class ShoppingItemUpdate(BaseModel):
     quantity: float | None = Field(None, gt=0, le=MAX_QUANTITY, description="How much")
     unit: Unit | None = Field(None, description="Unit of quantity")
     zone: Zone | None = Field(None, description="Where it goes once bought")
-    is_done: bool | None = Field(None, description="Tick off (or back on) without putting it into stock")
-
-
-class BuyRequest(BaseModel):
-    expiry_date: date | None = Field(None, description="Best-before on the pack; defaults from the catalogue")
+    is_done: bool | None = Field(None, description="Mark bought (or not); stocking it is a scan")
 
 
 class SuggestionRead(BaseModel):
@@ -192,6 +197,12 @@ class WeekOutcomeRead(BaseModel):
     discarded: int = Field(..., description="Waste records that week")
 
 
+class MemberOutcomeRead(BaseModel):
+    name: str = Field(..., description="Who")
+    used: int = Field(..., description="Usage records they made")
+    discarded: int = Field(..., description="Waste records they made")
+
+
 class WasteReportRead(BaseModel):
     month: str = Field(..., description="YYYY-MM")
     used: int = Field(..., description="Usage records in the month")
@@ -200,6 +211,7 @@ class WasteReportRead(BaseModel):
     by_category: list[CategoryOutcomeRead] = Field(..., description="Most discarded first")
     top_discarded: list[WastedFoodRead] = Field(..., description="Foods thrown away most often, at most 5")
     weeks: list[WeekOutcomeRead] = Field(..., description="Per week touching the month, oldest first")
+    by_member: list[MemberOutcomeRead] = Field(..., description="Uses and throw-aways per person (counts, no rank)")
 
 
 class BarcodeRead(BaseModel):

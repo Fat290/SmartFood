@@ -7,6 +7,7 @@ from typing import Annotated
 import httpx
 from fastapi import APIRouter, BackgroundTasks, File, UploadFile, status
 
+from app.core import events
 from app.core.config import settings
 from app.core.db import SessionLocal
 from app.core.deps import (
@@ -28,11 +29,13 @@ from app.modules.advisory.infrastructure import foodkeeper
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.advisory.interfaces.schemas import ZoneAdviceRead
 from app.modules.identity.infrastructure.models import User
+from app.modules.inventory.application import shopping
 from app.modules.inventory.domain.entities import CatalogItem
 from app.modules.inventory.domain.rules import ADVICE
 from app.modules.inventory.infrastructure.repository import (
     SqlCatalogRepository,
     SqlEntryRepository,
+    SqlShoppingRepository,
     SqlStorageRepository,
 )
 from app.modules.inventory.interfaces.router import entry_read
@@ -175,6 +178,9 @@ async def confirm_scan(
         scan_id,
         reviewed,
     )
+    # A scan of the shopping (2026-11-27): what it stocked leaves the shared list's Bought items
+    await shopping.clear_bought(SqlShoppingRepository(session), household_id, {e.name for e in entries})
+    events.publish(household_id, user_id, "stock", "scanned", count=len(entries))
     # Shelf life for what was just stored; FoodKeeper's date replaces the catalogue default where the user gave none
     no_date = {e.id for e, i in zip(entries, body.items, strict=True) if i.expiry_date is None}
     await calculate_predictions(
