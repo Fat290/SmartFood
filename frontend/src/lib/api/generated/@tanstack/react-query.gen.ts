@@ -159,7 +159,7 @@ export const usersReadMeOptions = (options?: Options<UsersReadMeData>) => queryO
 /**
  * Update Me
  *
- * Change the display name or the UC14 consent to keep corrected crops for retraining.
+ * Change the display name, the UC14 consent to keep corrected crops for retraining, or the reminder settings.
  */
 export const usersUpdateMeMutation = (options?: Partial<Options<UsersUpdateMeData>>): UseMutationOptions<UsersUpdateMeResponse, UsersUpdateMeError, Options<UsersUpdateMeData>> => {
     const mutationOptions: UseMutationOptions<UsersUpdateMeResponse, UsersUpdateMeError, Options<UsersUpdateMeData>> = {

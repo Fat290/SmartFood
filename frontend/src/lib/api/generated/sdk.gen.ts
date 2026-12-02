@@ -89,7 +89,7 @@ export const usersReadMe = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * Update Me
  *
- * Change the display name or the UC14 consent to keep corrected crops for retraining.
+ * Change the display name, the UC14 consent to keep corrected crops for retraining, or the reminder settings.
  */
 export const usersUpdateMe = <ThrowOnError extends boolean = false>(options: Options<UsersUpdateMeData, ThrowOnError>): RequestResult<UsersUpdateMeResponses, UsersUpdateMeErrors, ThrowOnError> => (options.client ?? client).patch<UsersUpdateMeResponses, UsersUpdateMeErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -143,7 +143,6 @@ export function MealLog() {
             {t("byHand")}
           </button>
         </div>
-        <p className="px-2 text-[12px] leading-4 text-body">{t("privacy")}</p>
         {analyze.isPending ? (
           <p role="status" className="animate-pulse rounded-2xl bg-tile p-4 text-[13px] leading-5 text-body">
             {t("reading")}
@@ -243,7 +242,6 @@ export function MealLog() {
             <MealRow key={m.id} meal={m} busy={remove.isPending} onRemove={(row) => void leave(row, () => remove.mutateAsync({ path: { meal_id: m.id } })).catch(() => {})} />
           ))}
         </ul>
-        <p className="px-1 text-[12px] leading-4 text-body">{t("source")}</p>
       </section>
     </div>
   );

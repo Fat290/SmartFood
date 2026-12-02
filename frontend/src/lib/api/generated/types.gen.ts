@@ -2620,6 +2620,18 @@ export type UserRead = {
      * Account creation time
      */
     created_at: string;
+    /**
+     * Reminder Days Before
+     *
+     * Remind this many days before a best-before date (1-3)
+     */
+    reminder_days_before: number;
+    /**
+     * Reminder Hour
+     *
+     * Reminders are raised from this hour of the day, local time (0-23)
+     */
+    reminder_hour: number;
 };
 
 /**
@@ -2640,6 +2652,18 @@ export type UserUpdate = {
      * UC14: keep corrected crops for retraining
      */
     consent_store_crops?: boolean | null;
+    /**
+     * Reminder Days Before
+     *
+     * Remind this many days before a best-before date
+     */
+    reminder_days_before?: number | null;
+    /**
+     * Reminder Hour
+     *
+     * Raise reminders from this hour of the day, local time
+     */
+    reminder_hour?: number | null;
 };
 
 /**

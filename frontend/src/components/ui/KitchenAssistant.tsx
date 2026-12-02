@@ -4,22 +4,16 @@ import { RowsSkeleton } from "@/components/ui/Skeleton";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Apple,
   ArrowUp,
-  BookOpen,
   Check,
-  ChefHat,
-  ChevronDown,
   History,
   MessagesSquare,
-  Refrigerator,
   ShoppingCart,
   SquarePen,
   Trash2,
   TriangleAlert,
   UserRound,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import {
@@ -34,7 +28,7 @@ import {
   usersUpdateKitchenProfileMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { assistantSendMessage } from "@/lib/api/generated/sdk.gen";
-import type { ActionRead, ChatEvent, MessageRead, SourceRead } from "@/lib/api/generated/types.gen";
+import type { ActionRead, ChatEvent, MessageRead } from "@/lib/api/generated/types.gen";
 import { errorText } from "@/lib/auth";
 import { useLabels } from "@/lib/i18n";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
@@ -46,14 +40,6 @@ const MIN_QUESTION = 3; // the API refuses shorter messages (MessageCreate)
 const ACTIVE_KEY = "sfg.chat";
 const BUBBLE = "max-w-[88%] rounded-3xl px-4 py-2.5 text-[14px] leading-5";
 const ICON_BTN = "flex size-10 cursor-pointer items-center justify-center rounded-full hover:bg-white";
-const KIND: Record<SourceRead["kind"], LucideIcon> = {
-  foodkeeper: BookOpen,
-  nutrition: Apple,
-  kitchen: Refrigerator,
-  shopping: ShoppingCart,
-  recipes: ChefHat,
-};
-
 /** A reply still being written, or the reason it failed. */
 type Pending = { question: string; text: string; tool?: string; error?: string };
 
@@ -74,30 +60,9 @@ function writeActive(id: string | null) {
   }
 }
 
-/** Text with its [n] citations as chips that open source n; numbers without a source stay plain text. */
-function Cited({ text, known, onCite }: { text: string; known: Set<number>; onCite?: (n: number) => void }) {
-  const t = useTranslations("chat");
-  return (
-    <>
-      {text.split(/(\[\d+\])/).map((part, i) => {
-        const n = Number(part.slice(1, -1));
-        return /^\[\d+\]$/.test(part) && known.has(n) && onCite ? (
-          <button
-            key={i}
-            type="button"
-            onClick={() => onCite(n)}
-            aria-label={t("showSource", { n })}
-            className="mx-0.5 inline-flex h-5 min-w-5 cursor-pointer items-center justify-center rounded-full bg-lime px-1.5 align-[1px] text-[11px] font-medium tabular-nums transition-transform active:scale-[0.94]"
-          >
-            {n}
-          </button>
-        ) : (
-          part
-        );
-      })}
-    </>
-  );
-}
+/** The reply without its [n] source markers: the sources stay on the server (the guardrail still drops every figure
+ * without one) but are not shown (user decision 2026-12-01). */
+const withoutCitations = (text: string) => text.replace(/\s*\[\d+\]/g, "");
 
 /** A proposed change: nothing is written until the user taps it (2026-11-21). */
 function Action({ action }: { action: ActionRead }) {
@@ -146,22 +111,15 @@ function Action({ action }: { action: ActionRead }) {
   );
 }
 
-/** One reply: its text with citation chips, the fixed spoiled-food notices, the proposed actions and the sources. */
-function Reply({ message, removed }: { message: MessageRead; removed?: number }) {
+/** One reply: its text, the fixed spoiled-food notices, the proposed actions and the safety disclaimer. */
+function Reply({ message }: { message: MessageRead }) {
   const t = useTranslations("chat");
   const L = useLabels();
-  const [shown, setShown] = useState(false);
-  const [open, setOpen] = useState<number | null>(null);
-  const known = new Set(message.sources.map((s) => s.index));
-  const cite = (n: number) => {
-    setShown(true);
-    setOpen(n);
-  };
   return (
     <div className="flex flex-col gap-2">
       {/* pre-line: lists come back one line per item */}
       <p className={`${BUBBLE} self-start whitespace-pre-line bg-white shadow-pin`}>
-        <Cited text={message.content} known={known} onCite={cite} />
+        {withoutCitations(message.content)}
       </p>
       {/* Rule 1: the app's own words for spoiled food, never the model's */}
       {message.notices.map((n) => (
@@ -177,40 +135,6 @@ function Reply({ message, removed }: { message: MessageRead; removed?: number })
           ))}
         </div>
       ) : null}
-      {message.sources.length ? (
-        <div className="self-stretch">
-          <button type="button" onClick={() => setShown((s) => !s)} aria-expanded={shown} className="flex cursor-pointer items-center gap-1 px-1 text-[12px] font-medium leading-4 text-body">
-            {t("sourceCount", { count: message.sources.length })}
-            <ChevronDown size={14} strokeWidth={1.5} aria-hidden className={`transition-transform ${shown ? "rotate-180" : ""}`} />
-          </button>
-          {shown ? (
-            <ul className="mt-1 flex min-w-0 flex-col gap-1" aria-label={t("sources")}>
-              {message.sources.map((s) => {
-                const Icon = KIND[s.kind];
-                return (
-                  <li key={s.ref} className="rounded-2xl bg-tile">
-                    <button
-                      type="button"
-                      onClick={() => setOpen((o) => (o === s.index ? null : s.index))}
-                      aria-expanded={open === s.index}
-                      className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-[12px] font-medium leading-4"
-                    >
-                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-lime text-[11px] tabular-nums">{s.index}</span>
-                      <span className="min-w-0 flex-1 truncate">{s.kind === "kitchen" || s.kind === "shopping" || s.kind === "recipes" ? t(`kind.${s.kind}`) : s.title}</span>
-                      <span className="flex shrink-0 items-center gap-1 text-body">
-                        <Icon size={14} strokeWidth={1.5} aria-hidden />
-                        {s.kind === "foodkeeper" || s.kind === "nutrition" ? t(`kind.${s.kind}`) : null}
-                      </span>
-                    </button>
-                    {open === s.index ? <p className="whitespace-pre-line border-t border-ink/6 px-3 py-2 text-[12px] leading-4 text-body">{s.content}</p> : null}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-      {removed ? <p className="px-1 text-[11px] leading-4 text-body">{t("removed", { count: removed })}</p> : null}
       <p className="px-1 text-[11px] leading-4 text-body">{t("disclaimer")}</p>
     </div>
   );
@@ -236,7 +160,6 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
   const [active, setActive] = useState<string | null>(readActive);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
-  const [removed, setRemoved] = useState<{ id: string; count: number } | null>(null);
   const items = useFoodStore((s) => s.items);
 
   const conversations = useQuery({ ...assistantListConversationsOptions(), enabled: open });
@@ -256,7 +179,6 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
     setActive(id);
     writeActive(id);
     setPending(null);
-    setRemoved(null);
     setView("chat");
   }
 
@@ -293,7 +215,6 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
     if (q.length < MIN_QUESTION || (pending && !pending.error)) return;
     setPending({ question: q, text: "" });
     setQuestion("");
-    setRemoved(null);
     let failure: unknown;
     try {
       let id = active;
@@ -318,7 +239,6 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
         else if (e.type === "tool") setPending((p) => p && { ...p, tool: e.tool ?? undefined });
         else if (e.type === "error") setPending((p) => p && { ...p, error: e.detail ?? t("failed") });
         else if (e.type === "done" && e.message) {
-          if (e.removed) setRemoved({ id: e.message.id, count: e.removed });
           // The stored turn replaces the streamed one once it is in the cache, so nothing flickers
           await queryClient.invalidateQueries({ queryKey: assistantGetConversationQueryKey({ path: { conversation_id: id } }) });
           queryClient.invalidateQueries({ queryKey: assistantListConversationsQueryKey() });
@@ -363,7 +283,6 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
                 <h2 id="chat-title" className="truncate text-[15px] font-medium leading-5">
                   {view === "list" ? t("conversations") : convo.data?.title || t("title")}
                 </h2>
-                <p className="truncate text-[12px] font-medium leading-4 text-body">{t("lead")}</p>
               </div>
               <button type="button" onClick={() => setView((v) => (v === "list" ? "chat" : "list"))} aria-pressed={view === "list"} aria-label={t("conversations")} className={`${ICON_BTN} aria-pressed:bg-white`}>
                 <History size={18} strokeWidth={1.5} aria-hidden />
@@ -409,13 +328,13 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
                       {m.content}
                     </p>
                   ) : (
-                    <Reply key={m.id} message={m} removed={removed?.id === m.id ? removed.count : undefined} />
+                    <Reply key={m.id} message={m} />
                   ),
                 )}
                 {pending ? (
                   <div className="flex flex-col gap-2">
                     <p className={`${BUBBLE} self-end whitespace-pre-line bg-ink text-white`}>{pending.question}</p>
-                    {pending.text ? <p className={`${BUBBLE} self-start whitespace-pre-line bg-white shadow-pin`}>{pending.text}</p> : null}
+                    {pending.text ? <p className={`${BUBBLE} self-start whitespace-pre-line bg-white shadow-pin`}>{withoutCitations(pending.text)}</p> : null}
                     {pending.error ? (
                       <div role="alert" className={`${BUBBLE} flex flex-col items-start gap-2 self-start bg-white text-rotten-ink shadow-pin`}>
                         {pending.error}

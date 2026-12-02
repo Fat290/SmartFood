@@ -2,7 +2,7 @@
   "common": {
     "state": {
       "Fresh": "Fresh",
-      "Semi-Fresh": "Use soon",
+      "Semi-Fresh": "Fairly fresh",
       "Rotten": "Spoiled",
       "Unchecked": "Not checked"
     },
@@ -30,15 +30,15 @@
       "top": "Top"
     },
     "part": {
-      "Fridge_Door_L": "Left door",
-      "Fridge_Door_R": "Right door",
-      "Fridge_Drawer": "Freezer"
+      "Fridge_Freezer": "Freezer door",
+      "Fridge_Door": "Fridge door"
     },
     "hotspot": {
       "fridge": "Fridge",
       "cooking": "Stove",
       "pantry": "Pantry",
-      "scanner": "Scanner"
+      "scanner": "Scanner",
+      "calendar": "Calendar"
     },
     "category": {
       "Vegetables": "Vegetables",
@@ -54,7 +54,8 @@
     "close": "Close",
     "compartment": {
       "freezer": "Freezer",
-      "chiller": "Fridge"
+      "chiller": "Fridge",
+      "pantry": "Pantry"
     },
     "section": {
       "Freezer": "Freezer",
@@ -145,7 +146,23 @@
     "leave": "Leave this kitchen",
     "leaveConfirm": "Leave this kitchen? You start an empty one of your own; the food stays here.",
     "memberLocked": "You are in {name}. To join another kitchen, leave this one first",
-    "ownerLocked": "Your kitchen has {count, plural, one {# member} other {# members}}, so you cannot join another. To leave it, remove them first"
+    "ownerLocked": "Your kitchen has {count, plural, one {# member} other {# members}}, so you cannot join another. To leave it, remove them first",
+    "remindBefore": "Remind me",
+    "remindDays": "{count, plural, one {# day} other {# days}} before",
+    "remindBeforeLead": "Days before a best-before date, from 8:00",
+    "back": "Back",
+    "group": {
+      "account": "Account",
+      "household": "Shared kitchen",
+      "cooking": "Cooking",
+      "notifications": "Notifications"
+    },
+    "groupLead": {
+      "account": "Name, language, privacy",
+      "household": "Members, invite code",
+      "cooking": "Tools, diet, allergies",
+      "notifications": "Alerts, best-before reminders"
+    }
   },
   "push": {
     "title": "Reminders on this device",
@@ -297,7 +314,7 @@
       "top": "Seen from above",
       "fridge": "Tap a door or the freezer to open it",
       "cooking": "Cooking station",
-      "pantry": "Dry goods and produce",
+      "pantry": "Dry goods in the cabinet over the fridge",
       "scanner": "Camera follows the scan",
       "calendar": "Dates on the wall",
       "studio": "Tap a door or the freezer to open it",
@@ -356,7 +373,7 @@
   "focus": {
     "freshness": "Freshness",
     "urgentFirst": "Most urgent first",
-    "urgentOrder": "Spoiled, then use soon",
+    "urgentOrder": "Spoiled, then fairly fresh",
     "zoneAnalysis": "Zone Analysis",
     "pickPin": "Pick a numbered pin in the model, or one of these",
     "lead": {
@@ -392,7 +409,7 @@
     "noConversations": "No conversations yet",
     "loading": "Loading…",
     "delete": "Delete “{title}”",
-    "hello": "Hi! I know what is in your kitchen and your nutrition profile. Ask me how to store food, what is in a food, what to cook tonight or what to buy. Storage times and nutrient amounts come only from USDA data, with the source for each one.",
+    "hello": "Hi! I know what is in your kitchen and your nutrition profile. Ask me how to store food, what is in a food, what to cook tonight or what to buy. Storage times and nutrient amounts come only from USDA data.",
     "suggestions": "Suggested questions",
     "suggest": {
       "kitchen": "What's in my fridge, and how should I store it?",
@@ -406,8 +423,8 @@
     "thinking": "Thinking…",
     "tool": {
       "get_kitchen": "Looking at your kitchen…",
-      "lookup_storage": "Checking USDA FoodKeeper…",
-      "lookup_nutrition": "Checking USDA FoodData Central…",
+      "lookup_storage": "Looking up how to store it…",
+      "lookup_nutrition": "Looking up nutrition…",
       "suggest_recipes": "Finding recipes…",
       "get_shopping_list": "Reading your shopping list…",
       "propose_shopping_items": "Preparing your shopping list…",
@@ -583,7 +600,7 @@
     "cookNow": "Cook now",
     "used": "Used",
     "pickDay": "Pick a day with a dot to see what reaches its date",
-    "note": "Dates are the best-before you entered, or purchase day plus USDA FoodKeeper shelf life. Use soon and Spoiled come from the photo, so they sit on today"
+    "note": "Dates are the best-before you entered, or purchase day plus USDA FoodKeeper shelf life. Fairly fresh and Spoiled come from the photo, so they sit on today"
   },
   "notifications": {
     "title": "Notifications",
@@ -608,7 +625,7 @@
       "other": "Other",
       "handled": "Already handled"
     },
-    "recheckLine": "Marked use soon a while ago. Is it still good?",
+    "recheckLine": "Marked fairly fresh a while ago. Is it still good?",
     "discard": "Thrown away",
     "nowSpoiled": "It has spoiled",
     "stillGood": "Still good",
@@ -683,7 +700,7 @@
     "noMeal": "No recipe fits what is left",
     "showSteps": "Show the steps",
     "addMissing": "Add {count} missing items to the shopping list",
-    "note": "The menu is worked out again whenever the stock changes. Use-soon food is only planned for today, dated food only up to its date, spoiled food never"
+    "note": "The menu is worked out again whenever the stock changes. Fairly fresh food is only planned for today, dated food only up to its date, spoiled food never"
   },
   "meals": {
     "draftTitle": "Log a meal",

@@ -8,6 +8,7 @@ import { I18nProvider, currentLocale } from "@/lib/i18n";
 import { errorNotice, successNotice } from "@/lib/notices";
 import { toast } from "@/lib/toast";
 import { Toaster } from "@/components/ui/Toaster";
+import { LiquidGlass } from "@/lib/LiquidGlass";
 
 // Registered once per page: a hot reload runs this module again, and a second copy of the response interceptor
 // showed every note twice. The ids survive the reload on globalThis, so the old copies are taken off first
@@ -52,6 +53,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <I18nProvider>
         {children}
         <Toaster />
+        <LiquidGlass />
       </I18nProvider>
     </QueryClientProvider>
   );

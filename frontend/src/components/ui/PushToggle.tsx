@@ -16,6 +16,19 @@ function keyBytes(base64url: string) {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
+/** A subscription for this browser, made with the server's key. */
+async function pushSubscribe(key: string) {
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+}
+
+const bodyOf = (s: PushSubscription) => {
+  const json = s.toJSON();
+  return { endpoint: s.endpoint, keys: { p256dh: json.keys!.p256dh, auth: json.keys!.auth } };
+};
+
+const sameKey = (a: ArrayBuffer | null, b: Uint8Array) => !!a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i]);
+
 const supported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const isIos = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
 const standalone = () => typeof window !== "undefined" && window.matchMedia("(display-mode: standalone)").matches;
@@ -37,19 +50,36 @@ export function PushToggle() {
   }, []);
 
   const key = status.data?.public_key;
+  const save = subscribe.mutateAsync;
+  const drop = unsubscribe.mutateAsync;
+  // A subscription made with an older server key is refused by the push service (403; the keys were replaced
+  // 2026-12-01): renew it with the current key. Permission is already granted, so no prompt
+  useEffect(() => {
+    if (!sub || !key || sameKey(sub.options.applicationServerKey, keyBytes(key))) return;
+    void (async () => {
+      try {
+        await drop({ body: { endpoint: sub.endpoint } }).catch(() => undefined); // the server may have dropped it on its 403
+        await sub.unsubscribe();
+        const fresh = await pushSubscribe(key);
+        await save({ body: bodyOf(fresh) });
+        setSub(fresh);
+      } catch {
+        setSub(null); // shows the switch off: the user can turn it on again
+      }
+    })();
+  }, [sub, key, save, drop]);
+
   const toggle = async (on: boolean) => {
     setProblem(null);
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.ready;
       if (on) {
         if ((await Notification.requestPermission()) !== "granted") {
           setProblem(t("blocked"));
           return;
         }
-        const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key!) });
-        const json = s.toJSON();
-        await subscribe.mutateAsync({ body: { endpoint: s.endpoint, keys: { p256dh: json.keys!.p256dh, auth: json.keys!.auth } } });
+        const s = await pushSubscribe(key!);
+        await subscribe.mutateAsync({ body: bodyOf(s) });
         setSub(s);
       } else if (sub) {
         await unsubscribe.mutateAsync({ body: { endpoint: sub.endpoint } });

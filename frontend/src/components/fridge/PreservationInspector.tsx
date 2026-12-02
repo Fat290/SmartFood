@@ -72,7 +72,7 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
   return (
     <section aria-label={t("inspector")} className="bento-card card flex flex-col gap-3 p-2">
       <div className="px-3 pt-3">
-        <CardHead title={`${t("inspector")} · ${item.name}`} lead={a?.record ? t("source", { record: a.record }) : advice.isPending ? t("loading") : t("noRecord")}>
+        <CardHead title={`${t("inspector")} · ${item.name}`} lead={advice.isPending ? t("loading") : a?.record ? undefined : t("noRecord")}>
           <StatusPill state={item.freshness} />
         </CardHead>
       </div>

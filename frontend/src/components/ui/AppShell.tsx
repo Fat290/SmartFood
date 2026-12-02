@@ -45,8 +45,8 @@ import {
 
 // Segmented control and pill nav share the reference look: a grey track, the chosen segment a lifted white pill (one
 // PillMark that slides between the segments)
-// No position in TRACK: a track that is `absolute` (the view angles) is already the PillMark's containing block, and a
-// `relative` here would override it
+// No position in TRACK: a track that is `absolute` is already the PillMark's containing block, and a `relative` here
+// would override it
 const TRACK = "flex gap-0.5 rounded-full bg-ink/6 p-1";
 const SEGMENT =
   "relative h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-white/60 aria-pressed:hover:bg-transparent";
@@ -158,14 +158,16 @@ function StudioCard() {
       : pin
         ? `${pin.n} ${L.hotspot(view as Hotspot)}`
         : t(`caption.${view}`);
-  const lead = t(compartment ? "captionLead.compartment" : tab === "inventory" ? "captionLead.studio" : `captionLead.${view}`);
+  const lead = t(
+    compartment === "pantry" ? "captionLead.pantry" : compartment ? "captionLead.compartment" : tab === "inventory" ? "captionLead.studio" : `captionLead.${view}`,
+  );
   const home = tab === "overview";
 
   return (
     // Phone: the hero of Home (a tap opens the fridge studio) and the fridge of the Inventory tab; hidden elsewhere
     <div className="card studio-glow relative h-[52dvh] overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1">
       <KitchenCanvas />
-      <p className="pointer-events-none absolute left-3 top-3 rounded-2xl bg-white/90 px-3.5 py-2.5">
+      <p className="glass pointer-events-none absolute left-3 top-3 rounded-2xl px-3.5 py-2.5">
         <span className="block text-[15px] font-medium leading-5">{title}</span>
         <span className="block text-[12px] font-medium leading-4 text-body">
           {home ? (
@@ -186,10 +188,15 @@ function StudioCard() {
         // Fridge studio: the compartments with their set temperature and contents
         <CompartmentBar />
       ) : home ? (
-        <div role="group" aria-label={t("viewAngle")} className={`${TRACK} absolute bottom-4 left-1/2 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 overflow-x-auto scrollbar-none max-lg:hidden`}>
-          <PillMark active={angle} />
+        // Clear glass like the tab bar; the chosen angle is an ink pill with white text (2026-12-01)
+        <div
+          role="group"
+          aria-label={t("viewAngle")}
+          className="glass absolute bottom-4 left-1/2 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 gap-0.5 overflow-x-auto rounded-full p-1 scrollbar-none max-lg:hidden"
+        >
+          <PillMark active={angle} look="bg-ink shadow-lift" />
           {(Object.keys(ANGLES) as Angle[]).map((a) => (
-            <button key={a} type="button" aria-pressed={angle === a} onClick={() => setAngle(a)} className={SEGMENT}>
+            <button key={a} type="button" aria-pressed={angle === a} onClick={() => setAngle(a)} className={`${SEGMENT} aria-pressed:text-white`}>
               {L.angle(a)}
             </button>
           ))}
@@ -215,7 +222,7 @@ function BottomBar() {
   const tab = useSceneStore((s) => s.tab);
   const setTab = useSceneStore((s) => s.setTab);
   return (
-    // Liquid glass (2026-11-27): the content scrolls on under the clear bar, blurred
+    // Liquid glass (2026-11-27): the content scrolls on under the clear bar; LiquidGlass makes it refract (2026-12-01)
     <nav aria-label={t("sections")} className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
       <ul className="glass pointer-events-auto relative flex h-14 min-w-0 flex-1 rounded-full p-1">
         <li aria-hidden className="contents">
@@ -426,10 +433,11 @@ export function AppShell() {
             <NotifyButton onOpen={() => setNotes(true)} />
             <ProfileButton onOpen={() => setSettings(true)} />
           </span>
+          {/* Clear refracting glass; the open tab is an ink pill with white text (user decision 2026-12-01) */}
           <nav aria-label={t("sections")} className="hidden lg:block">
-            <ul className={`${TRACK} relative w-max`}>
+            <ul className="glass relative flex w-max gap-0.5 rounded-full p-1">
               <li aria-hidden className="contents">
-                <PillMark active={tab} />
+                <PillMark active={tab} look="bg-ink shadow-lift" />
               </li>
               {TAB_IDS.map((id) => (
                 <li key={id}>
@@ -437,7 +445,7 @@ export function AppShell() {
                     type="button"
                     aria-current={tab === id ? "page" : undefined}
                     onClick={() => setTab(id)}
-                    className="relative h-10 cursor-pointer whitespace-nowrap rounded-full px-4 text-[14px] font-medium transition-[transform,background-color,color] hover:bg-white/60 active:scale-[0.97] aria-[current=page]:hover:bg-transparent"
+                    className="relative h-10 cursor-pointer whitespace-nowrap rounded-full px-4 text-[14px] font-medium transition-[transform,background-color,color] hover:bg-white/60 active:scale-[0.97] aria-[current=page]:text-white aria-[current=page]:hover:bg-transparent"
                   >
                     {L.tab(id)}
                   </button>

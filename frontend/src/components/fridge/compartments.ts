@@ -2,7 +2,7 @@ import type { StorageLocationRead, StorageSectionRead } from "@/lib/api/generate
 import type { FoodItem } from "@/store/useFoodStore";
 import { COMPARTMENTS, COMPARTMENT_IDS, type Compartment } from "@/store/useSceneStore";
 
-/** The fridge compartment a food is in (by its storage section), or null for the pantry and custom sections. */
+/** The compartment a food is in (by its storage section), or null for custom sections. */
 export const compartmentOf = (item: FoodItem): Compartment | null =>
   COMPARTMENT_IDS.find((c) => (COMPARTMENTS[c].sections as readonly string[]).includes(item.section ?? "")) ?? null;
 

@@ -214,7 +214,7 @@
           "users"
         ],
         "summary": "Update Me",
-        "description": "Change the display name or the UC14 consent to keep corrected crops for retraining.",
+        "description": "Change the display name, the UC14 consent to keep corrected crops for retraining, or the reminder settings.",
         "operationId": "users_update_me",
         "requestBody": {
           "content": {
@@ -7246,6 +7246,16 @@
             "format": "date-time",
             "title": "Created At",
             "description": "Account creation time"
+          },
+          "reminder_days_before": {
+            "type": "integer",
+            "title": "Reminder Days Before",
+            "description": "Remind this many days before a best-before date (1-3)"
+          },
+          "reminder_hour": {
+            "type": "integer",
+            "title": "Reminder Hour",
+            "description": "Reminders are raised from this hour of the day, local time (0-23)"
           }
         },
         "type": "object",
@@ -7258,7 +7268,9 @@
           "household_role",
           "has_password",
           "google_linked",
-          "created_at"
+          "created_at",
+          "reminder_days_before",
+          "reminder_hour"
         ],
         "title": "UserRead"
       },
@@ -7289,6 +7301,34 @@
             ],
             "title": "Consent Store Crops",
             "description": "UC14: keep corrected crops for retraining"
+          },
+          "reminder_days_before": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Days Before",
+            "description": "Remind this many days before a best-before date"
+          },
+          "reminder_hour": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 23.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Hour",
+            "description": "Raise reminders from this hour of the day, local time"
           }
         },
         "additionalProperties": false,

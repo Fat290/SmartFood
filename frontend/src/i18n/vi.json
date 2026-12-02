@@ -2,7 +2,7 @@
   "common": {
     "state": {
       "Fresh": "Tươi",
-      "Semi-Fresh": "Dùng sớm",
+      "Semi-Fresh": "Tươi vừa",
       "Rotten": "Đã hỏng",
       "Unchecked": "Chưa kiểm tra"
     },
@@ -30,15 +30,15 @@
       "top": "Từ trên"
     },
     "part": {
-      "Fridge_Door_L": "Cửa trái",
-      "Fridge_Door_R": "Cửa phải",
-      "Fridge_Drawer": "Ngăn đông"
+      "Fridge_Freezer": "Cửa ngăn đông",
+      "Fridge_Door": "Cửa ngăn mát"
     },
     "hotspot": {
       "fridge": "Tủ lạnh",
       "cooking": "Bếp nấu",
       "pantry": "Kệ bếp",
-      "scanner": "Máy quét"
+      "scanner": "Máy quét",
+      "calendar": "Lịch"
     },
     "category": {
       "Vegetables": "Rau củ",
@@ -54,7 +54,8 @@
     "close": "Đóng",
     "compartment": {
       "freezer": "Ngăn đông",
-      "chiller": "Ngăn mát"
+      "chiller": "Ngăn mát",
+      "pantry": "Kệ bếp"
     },
     "section": {
       "Freezer": "Ngăn đông",
@@ -145,7 +146,23 @@
     "leave": "Rời căn bếp này",
     "leaveConfirm": "Rời căn bếp này? Bạn sẽ bắt đầu một căn bếp trống; đồ ăn ở lại đây.",
     "memberLocked": "Bạn đang ở {name}. Muốn vào bếp khác, hãy rời bếp này trước",
-    "ownerLocked": "Bếp của bạn đã có {count} thành viên nên bạn không vào bếp khác được. Muốn rời bếp, hãy xoá các thành viên trước"
+    "ownerLocked": "Bếp của bạn đã có {count} thành viên nên bạn không vào bếp khác được. Muốn rời bếp, hãy xoá các thành viên trước",
+    "remindBefore": "Nhắc trước",
+    "remindDays": "{count} ngày",
+    "remindBeforeLead": "Số ngày trước hạn dùng thì nhắc, từ 8:00 sáng",
+    "back": "Quay lại",
+    "group": {
+      "account": "Tài khoản",
+      "household": "Bếp chung",
+      "cooking": "Nấu ăn",
+      "notifications": "Thông báo"
+    },
+    "groupLead": {
+      "account": "Tên, ngôn ngữ, quyền riêng tư",
+      "household": "Thành viên, mã mời",
+      "cooking": "Dụng cụ, chế độ ăn, dị ứng",
+      "notifications": "Thông báo, nhắc hạn dùng"
+    }
   },
   "push": {
     "title": "Nhắc nhở trên thiết bị này",
@@ -297,7 +314,7 @@
       "top": "Nhìn từ trên xuống",
       "fridge": "Chạm cửa hoặc ngăn đông để mở",
       "cooking": "Khu nấu ăn",
-      "pantry": "Đồ khô và rau quả",
+      "pantry": "Đồ khô trong tủ trên tủ lạnh",
       "scanner": "Camera theo dõi lượt quét",
       "calendar": "Các mốc ngày trên tường",
       "studio": "Chạm vào cửa hoặc ngăn đông để mở",
@@ -356,7 +373,7 @@
   "focus": {
     "freshness": "Độ tươi",
     "urgentFirst": "Gấp nhất trước",
-    "urgentOrder": "Đã hỏng, rồi đến dùng sớm",
+    "urgentOrder": "Đã hỏng, rồi đến tươi vừa",
     "zoneAnalysis": "Phân tích khu vực",
     "pickPin": "Chọn một ghim có số trong mô hình, hoặc một mục dưới đây",
     "lead": {
@@ -392,7 +409,7 @@
     "noConversations": "Chưa có cuộc trò chuyện nào",
     "loading": "Đang tải…",
     "delete": "Xoá “{title}”",
-    "hello": "Chào bạn! Tôi biết trong bếp nhà bạn có gì và hồ sơ dinh dưỡng của bạn. Hãy hỏi tôi cách bảo quản, một món có gì về dinh dưỡng, tối nay nấu gì hay nên mua gì. Thời gian bảo quản và số liệu dinh dưỡng chỉ lấy từ dữ liệu USDA, có ghi nguồn từng ý.",
+    "hello": "Chào bạn! Tôi biết trong bếp nhà bạn có gì và hồ sơ dinh dưỡng của bạn. Hãy hỏi tôi cách bảo quản, một món có gì về dinh dưỡng, tối nay nấu gì hay nên mua gì. Thời gian bảo quản và số liệu dinh dưỡng chỉ lấy từ dữ liệu USDA.",
     "suggestions": "Câu hỏi gợi ý",
     "suggest": {
       "kitchen": "Tủ lạnh tôi có gì, cần bảo quản thế nào?",
@@ -406,8 +423,8 @@
     "thinking": "Đang nghĩ…",
     "tool": {
       "get_kitchen": "Đang xem kho của bạn…",
-      "lookup_storage": "Đang tra USDA FoodKeeper…",
-      "lookup_nutrition": "Đang tra USDA FoodData Central…",
+      "lookup_storage": "Đang tra cách bảo quản…",
+      "lookup_nutrition": "Đang tra dinh dưỡng…",
       "suggest_recipes": "Đang tìm món…",
       "get_shopping_list": "Đang xem danh sách đi chợ…",
       "propose_shopping_items": "Đang chuẩn bị danh sách đi chợ…",
@@ -583,7 +600,7 @@
     "cookNow": "Nấu ngay",
     "used": "Đã dùng",
     "pickDay": "Chọn một ngày có chấm để xem món nào đến hạn",
-    "note": "Ngày là hạn dùng bạn nhập, hoặc ngày mua cộng thời gian bảo quản theo USDA FoodKeeper. Dùng sớm và Đã hỏng lấy từ ảnh nên nằm ở hôm nay"
+    "note": "Ngày là hạn dùng bạn nhập, hoặc ngày mua cộng thời gian bảo quản theo USDA FoodKeeper. Tươi vừa và Đã hỏng lấy từ ảnh nên nằm ở hôm nay"
   },
   "notifications": {
     "title": "Thông báo",
@@ -608,7 +625,7 @@
       "other": "Khác",
       "handled": "Đã xử lý"
     },
-    "recheckLine": "Đánh dấu dùng sớm đã lâu. Còn dùng được không?",
+    "recheckLine": "Đánh dấu tươi vừa đã lâu. Còn dùng được không?",
     "discard": "Đã bỏ đi",
     "nowSpoiled": "Đã hỏng rồi",
     "stillGood": "Vẫn dùng được",
@@ -683,7 +700,7 @@
     "noMeal": "Chưa có món phù hợp với đồ còn lại",
     "showSteps": "Xem cách nấu",
     "addMissing": "Thêm {count} món còn thiếu vào danh sách đi chợ",
-    "note": "Thực đơn tự tính lại khi kho thay đổi. Đồ dùng sớm chỉ được xếp vào hôm nay, đồ có hạn chỉ xếp tới hạn của nó, không bao giờ dùng đồ đã hỏng"
+    "note": "Thực đơn tự tính lại khi kho thay đổi. Đồ tươi vừa chỉ được xếp vào hôm nay, đồ có hạn chỉ xếp tới hạn của nó, không bao giờ dùng đồ đã hỏng"
   },
   "meals": {
     "draftTitle": "Ghi bữa ăn",

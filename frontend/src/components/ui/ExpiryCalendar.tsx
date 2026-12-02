@@ -196,10 +196,6 @@ export function ExpiryCalendar() {
           })}
         </ul>
         {dayItems.length === 0 ? <p className="day-row rounded-2xl bg-tile p-4 text-[13px] leading-5 text-body">{t("pickDay")}</p> : null}
-        <div className="flex-1" />
-        <p className="px-2 text-[12px] leading-4 text-muted">
-          {t("note")}
-        </p>
       </section>
     </div>
   );

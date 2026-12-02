@@ -3,7 +3,7 @@
 import { PillMark } from "@/components/ui/PillMark";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Lock, LogOut, RefreshCw, UserMinus, X } from "lucide-react";
+import { Bell, Check, ChefHat, ChevronLeft, ChevronRight, Copy, Lock, LogOut, RefreshCw, UserMinus, UserRound, Users, X, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   householdsJoinHouseholdMutation,
@@ -65,6 +65,35 @@ function InlineName({ label, value, min = 1, max, onSave, disabled }: { label: s
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         className="field disabled:text-body"
       />
+    </label>
+  );
+}
+
+/** How many days before a best-before date the reminders come (2026-12-01; per member, from 8:00 local time). */
+function Reminders() {
+  const t = useTranslations("settings");
+  const queryClient = useQueryClient();
+  const me = useQuery(usersReadMeOptions());
+  const update = useMutation({ ...usersUpdateMeMutation(), onSuccess: () => queryClient.invalidateQueries({ queryKey: usersReadMeOptions().queryKey }) });
+  if (!me.data) return null;
+  return (
+    <label className="flex items-center justify-between gap-3 text-[13px] leading-5">
+      <span>
+        <span className="block font-medium">{t("remindBefore")}</span>
+        <span className="block text-body">{t("remindBeforeLead")}</span>
+      </span>
+      <select
+        value={me.data.reminder_days_before}
+        disabled={update.isPending}
+        onChange={(e) => update.mutate({ body: { reminder_days_before: Number(e.target.value) } })}
+        className="field min-h-11! w-32 shrink-0 rounded-full! px-4 text-[13px]"
+      >
+        {[1, 2, 3].map((d) => (
+          <option key={d} value={d}>
+            {t("remindDays", { count: d })}
+          </option>
+        ))}
+      </select>
     </label>
   );
 }
@@ -366,7 +395,6 @@ function Failure({ error }: { error: unknown }) {
   );
 }
 
-/** Settings as a modal side sheet (<dialog> + showModal: focus trap, Escape and inert page for free). */
 function Language() {
   const t = useTranslations("settings");
   const locale = useLocale();
@@ -391,9 +419,48 @@ function Language() {
   );
 }
 
+type Group = "account" | "household" | "cooking" | "notifications";
+const GROUPS: { id: Group; Icon: LucideIcon }[] = [
+  { id: "account", Icon: UserRound },
+  { id: "household", Icon: Users },
+  { id: "cooking", Icon: ChefHat },
+  { id: "notifications", Icon: Bell },
+];
+
+/** One group's sections (2026-12-01: the settings split into four groups with a menu). */
+function GroupBody({ group }: { group: Group }) {
+  const t = useTranslations("settings");
+  if (group === "account")
+    return (
+      <>
+        <Account />
+        <Language />
+      </>
+    );
+  if (group === "household") return <Household />;
+  if (group === "cooking")
+    return (
+      <>
+        <Kitchen />
+        <Nutrition />
+      </>
+    );
+  return (
+    <Section title={t("notifications")} lead={t("notificationsLead")}>
+      <PushToggle />
+      <Reminders />
+    </Section>
+  );
+}
+
+/** Settings as a modal side sheet (<dialog> + showModal: focus trap, Escape and inert page for free). A menu of four
+ * groups on the left and the chosen group on the right; on a phone the menu is a list and a group opens as its own
+ * page with a back button. */
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("settings");
   const dialog = useRef<HTMLDialogElement>(null);
+  const [group, setGroup] = useState<Group>("account");
+  const [page, setPage] = useState(false); // phone: a group is open instead of the menu
 
   useEffect(() => {
     const d = dialog.current;
@@ -408,34 +475,73 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
     },
     { dependencies: [open], scope: dialog },
   );
+  useGSAP(
+    () => {
+      if (open) gsap.from(".group-body > *", { y: 8, autoAlpha: 0, duration: motionDuration(0.3), stagger: 0.04, clearProps: "all" });
+    },
+    { dependencies: [open, group, page], scope: dialog },
+  );
 
+  const close = () => {
+    setPage(false);
+    onClose();
+  };
   return (
     <dialog
       ref={dialog}
       aria-label={t("title")}
-      onClose={onClose}
+      onClose={close}
       // A click on the backdrop lands on the dialog element itself, not on the sheet inside it
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-ink/25 backdrop:backdrop-blur-sm sm:p-3"
+      onClick={(e) => e.target === e.currentTarget && close()}
+      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-ink/25 backdrop:backdrop-blur-sm sm:max-w-3xl sm:p-3"
     >
       {open ? (
         <div className="sheet-body card flex h-full flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] max-sm:rounded-none">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[17px] font-medium leading-6">{t("title")}</h2>
-            <button type="button" autoFocus onClick={onClose} aria-label={t("close")} className="flex size-10 cursor-pointer items-center justify-center rounded-full hover:bg-white">
+          <div className="flex items-center gap-2">
+            {page ? (
+              <button type="button" onClick={() => setPage(false)} aria-label={t("back")} className="flex size-10 cursor-pointer items-center justify-center rounded-full hover:bg-white sm:hidden">
+                <ChevronLeft size={20} strokeWidth={1.5} aria-hidden />
+              </button>
+            ) : null}
+            <h2 className="flex-1 text-[17px] font-medium leading-6">
+              {page ? <span className="sm:hidden">{t(`group.${group}`)}</span> : null}
+              <span className={page ? "max-sm:hidden" : ""}>{t("title")}</span>
+            </h2>
+            <button type="button" autoFocus onClick={close} aria-label={t("close")} className="flex size-10 cursor-pointer items-center justify-center rounded-full hover:bg-white">
               <X size={20} strokeWidth={1.5} aria-hidden />
             </button>
           </div>
-          {/* Only the sections scroll, so the title and close stay put; -m*-4 keeps the card's padding for focus rings */}
-          <div className="-mx-4 -mb-4 -mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 masked-edges">
-            <Account />
-            <Language />
-            <Section title={t("notifications")} lead={t("notificationsLead")}>
-              <PushToggle />
-            </Section>
-            <Household />
-            <Kitchen />
-            <Nutrition />
+          <div className="flex min-h-0 flex-1 gap-4">
+            <nav aria-label={t("title")} className={`flex shrink-0 flex-col gap-1 max-sm:flex-1 sm:w-52 ${page ? "max-sm:hidden" : ""}`}>
+              {GROUPS.map(({ id, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={group === id ? "page" : undefined}
+                  onClick={() => {
+                    setGroup(id);
+                    setPage(true);
+                  }}
+                  className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl px-3 text-left transition-colors hover:bg-white/70 sm:aria-[current=page]:bg-white sm:aria-[current=page]:shadow-sm"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-tile">
+                    <Icon size={18} strokeWidth={1.5} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-medium leading-5">{t(`group.${id}`)}</span>
+                    <span className="block truncate text-[12px] leading-4 text-body">{t(`groupLead.${id}`)}</span>
+                  </span>
+                  <ChevronRight size={16} strokeWidth={1.5} aria-hidden className="text-body sm:hidden" />
+                </button>
+              ))}
+            </nav>
+            {/* Only the content scrolls, so the title, close and menu stay put */}
+            <section
+              aria-label={t(`group.${group}`)}
+              className={`group-body -mb-4 -mr-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pb-4 pr-4 masked-edges ${page ? "" : "max-sm:hidden"}`}
+            >
+              <GroupBody group={group} />
+            </section>
           </div>
         </div>
       ) : null}

@@ -360,8 +360,6 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
             {t("trySample")}
           </button>
         </div>
-        {/* Privacy notice (decided 2026-11-19): what leaves the device, and that nothing is stored without a confirm */}
-        <p className="drawer-row px-2 text-[12px] leading-4 text-body">{t("privacy")}</p>
         {aside ? <div className="mt-4 max-lg:hidden">{aside}</div> : null}
       </div>
 
@@ -412,7 +410,6 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
               const Icon = foodIcon(r);
               const name = r.name || t("thisItem");
               const dated = r.freshness === "Fresh" || r.freshness === null; // rule 1: no date for Use soon / Spoiled
-              const keeper = zoneDate(r.storage, r.zone); // USDA FoodKeeper's date for the chosen zone
               const review = r.assessmentId !== undefined && !r.confirmed && ((r.confidence ?? 1) < LOW_CONFIDENCE || !!r.disagree);
               // One pill at most under the name: spoiled food shows its hard-coded advice (food-safety rule), else a
               // low-confidence or models-disagree item asks for a second look
@@ -574,13 +571,12 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
                       {chevron}
                     </label>
                     {dated ? (
-                      // Best before: FoodKeeper's date for this zone, marked as such until the user picks another
-                      <label className={`${pillBox} pr-3!`} title={r.storage.find((z) => z.zone === r.zone)?.window ? t("keepsFor", { window: r.storage.find((z) => z.zone === r.zone)!.window! }) : undefined}>
+                      // Best before: FoodKeeper's date for this zone until the user picks another
+                      <label className={`${pillBox} pr-3!`}>
                         <CalendarDays size={14} strokeWidth={1.5} aria-hidden className="text-body" />
                         <span className="text-[12px] font-medium tabular-nums">
                           {r.bestBefore ? format.dateTime(new Date(`${r.bestBefore}T00:00`), { day: "2-digit", month: "2-digit" }) : t("noDate")}
                         </span>
-                        {r.bestBefore && r.bestBefore === keeper ? <span className="text-[12px] text-body">· {t("usdaHint")}</span> : null}
                         <input
                           type="date"
                           value={r.bestBefore}
