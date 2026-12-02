@@ -43,3 +43,7 @@ Thumbs.db
 /MEMORY.md
 # Claude Code review agent: local only (user decision 2026-11-22)
 /.claude/agents/sfg-review.md
+
+# graphify: the graph and its report are committed; its cache and dated snapshots are rebuilt locally
+/graphify-out/cache/
+/graphify-out/20*/
