@@ -33,6 +33,7 @@ from app.modules.recognition.infrastructure.ai.onnx import (
 from app.modules.recognition.infrastructure.ai.prompts import CrossCheck, GeminiScan
 from app.modules.recognition.infrastructure.ai.tiered import (
     OnnxItem,
+    TieredVisionInference,
     load_tiered,
     merge,
 )
@@ -144,8 +145,8 @@ def test_tiered_merge() -> None:
         OnnxItem(box, "banana", 0.9, "produce_classifier", ("Fresh", 0.95, False)),  # both agree
         OnnxItem(box, "tomato", 0.9, "produce_classifier", ("Fresh", 0.95, False)),  # Gemini: Rotten
         OnnxItem(box, "cucumber", 0.6, "produce_classifier", ("Fresh", 0.95, False)),  # Gemini: a pointed gourd
-        OnnxItem(box, "apple", 0.8, "llm_fallback", None),  # no classifier: Gemini's state
-        OnnxItem(box, "fish", 0.9, "meat_fish_classifier", ("Fresh", 0.99, False)),  # meat / fish: always the user
+        OnnxItem(box, "apple", 0.8, "llm_fallback", None),  # no classifier: unchecked, Gemini's state unused
+        OnnxItem(box, "fish", 0.9, "meat_fish_classifier", None),  # meat / fish: no classifier runs (fruit only)
     ]
     check = _check(
         _answer(0, True, "Banana", "Fresh"),
@@ -162,14 +163,46 @@ def test_tiered_merge() -> None:
     assert tomato.llm is not None and tomato.llm.freshness == "Rotten"  # ...and Gemini's is shown next to it
     assert rules.needs_confirmation(cucumber) and cucumber.name == "Pointed gourd" and cucumber.detector is not None
     assert cucumber.detector.name == "Cucumber"
-    assert apple.freshness == "Semi-Fresh" and apple.state_source == "vision_llm" and rules.needs_confirmation(apple)
-    assert fish.name == "Tilapia" and rules.needs_confirmation(fish)
-    assert lime.detector is None and lime.llm is not None and rules.needs_confirmation(lime)
+    # Only the fruit classifier judges freshness (2026-12-02): the rest stays unchecked, Gemini's guess is not shown
+    assert apple.freshness is None and apple.llm is not None and apple.llm.freshness is None and rules.needs_confirmation(apple)
+    assert fish.name == "Tilapia" and fish.freshness is None and rules.needs_confirmation(fish)
+    assert lime.detector is None and lime.llm is not None and lime.freshness is None and rules.needs_confirmation(lime)
 
     # Gemini failed: the ONNX result stays, every item waits for the user, meat / fish keeps its category
     alone = merge(found, None)
     assert len(alone) == 5 and all(rules.needs_confirmation(d) and d.llm is None for d in alone)
     assert alone[0].name == "Banana" and alone[4].category == "Seafood" and alone[3].freshness is None
+
+
+def test_only_the_fruit_classifier_runs() -> None:
+    """2026-12-02: freshness comes only from the fruit classifier; a meat / fish classifier is never called."""
+    box = Box(0.1, 0.1, 0.5, 0.5)
+    calls: list[str] = []
+
+    class Detector:
+        def detect(self, image: bytes) -> list[tuple[Box, str, float]]:
+            return [(box, "banana", 0.9), (box, "beef", 0.9)]
+
+    class Classifier:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def classify(self, crop: bytes) -> tuple[str, float, bool]:
+            calls.append(self.name)
+            return "Fresh", 0.9, False
+
+    tiered = TieredVisionInference(
+        Detector(),  # type: ignore[arg-type]
+        "test",
+        {"banana": "produce_classifier", "beef": "meat_fish_classifier"},
+        {"produce_classifier": Classifier("produce"), "meat_fish_classifier": Classifier("meat")},  # type: ignore[dict-item]
+        None,
+        1,
+    )
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), "white").save(buf, "JPEG")
+    banana, beef = tiered._onnx(buf.getvalue())
+    assert calls == ["produce"] and banana.state is not None and beef.state is None
 
 
 async def test_tiered_on_the_real_models() -> None:

@@ -1,6 +1,11 @@
-"""Kitchen assistant (UC6 rebuilt 2026-11-21): a chat that answers food storage, nutrition, cooking and kitchen
-questions. The model calls the tools below for facts; every figure it states must cite a tool source (guardrail in
-domain/assistant.py). It never writes data: profile and shopping changes are proposals the user confirms in the app."""
+"""Kitchen assistant (UC6 rebuilt 2026-11-21; the agent runs on LangChain + LangGraph since 2026-12-01): a chat that
+answers food storage, nutrition, cooking and kitchen questions. The model calls the tools below for facts; every figure
+it states must cite a tool source (guardrail in domain/assistant.py). It never writes data: profile and shopping
+changes are proposals the user confirms in the app.
+
+One reply: the user's kitchen is looked up first and put in the prompt (one model round fewer, and the assistant always
+knows what is in the fridge); the conversation goes in as a summary of the older turns plus the last RECENT messages;
+the agent may call tools for a few rounds; the guardrail checks the finished text."""
 
 import logging
 import uuid
@@ -32,6 +37,7 @@ BUSY = "The assistant has reached the AI model's usage limit. Try again later."
 OVERLOADED = "The AI model is overloaded right now. Try again in a minute."
 FAILED = "The assistant could not answer this time. Try again."
 KITCHEN_MAX = 40  # foods listed to the model, most urgent first
+RECENT = 10  # messages sent verbatim; older ones reach the model as a summary (ChatStore.summary)
 NUTRIENT_LABELS = {
     "energy_kcal": "energy", "protein": "protein", "fat": "fat", "saturated_fat": "saturated fat", "carbohydrate": "carbohydrate",
     "fiber": "fiber", "sugars": "sugars", "cholesterol": "cholesterol", "sodium": "sodium", "potassium": "potassium",
@@ -64,9 +70,30 @@ ToolCall = Callable[[str, dict[str, Any]], Awaitable[str]]
 
 class AssistantModel(Protocol):
     """Streams the reply text, calling `call` for each tool the model asks for. Yields ("delta", text) and
-    ("tool", name) events."""
+    ("tool", name) events. `summarize` folds older turns into the running summary of a conversation."""
 
-    def run(self, system: str, history: list[tuple[str, str]], tools: list[dict[str, Any]], call: ToolCall) -> AsyncIterator[tuple[str, str]]: ...
+    def run(
+        self,
+        system: str,
+        history: list[tuple[str, str]],
+        tools: list[dict[str, Any]],
+        call: ToolCall,
+    ) -> AsyncIterator[tuple[str, str]]: ...
+
+    async def summarize(self, previous: str, turns: list[tuple[str, str]]) -> str: ...
+
+
+class Retriever(Protocol):
+    """FoodKeeper passages by meaning, for a food FoodKeeper does not name ("mướp đắng"). Only close matches."""
+
+    async def search(self, query: str) -> list[Cited]: ...
+
+
+class ChatStore(Protocol):
+    async def messages(self, conversation_id: uuid.UUID, last: int | None = None) -> list[Any]: ...
+    async def summary(self, conversation_id: uuid.UUID) -> tuple[str, int]: ...  # (text, messages it covers)
+    async def save_summary(self, conversation_id: uuid.UUID, text: str, covers: int) -> None: ...
+    async def commit(self) -> None: ...
 
 
 class NutritionSearch(Protocol):
@@ -103,6 +130,7 @@ class Toolbox:
     sources: list[Cited] = field(default_factory=list)
     actions: list[dict[str, Any]] = field(default_factory=list)
     spoiled: dict[str, str] = field(default_factory=dict)  # name -> state, for the fixed notice (rule 1)
+    retriever: Retriever | None = None
     _stock: list[Entry] | None = None
 
     def cite(self, source: Cited) -> int:
@@ -114,13 +142,22 @@ class Toolbox:
 
     async def stock(self) -> list[Entry]:
         if self._stock is None:
-            self._stock = sorted(await self.entries.list(self.household_id, None, "active", None), key=inventory_rules.urgency_key)
+            self._stock = sorted(
+                await self.entries.list(self.household_id, None, "active", None),
+                key=inventory_rules.urgency_key,
+            )
         return self._stock
 
     def _line(self, e: Entry) -> str:
         if e.freshness_state == "Rotten":
             self.spoiled[e.name] = "Rotten"
-        return kitchen_line(e.name, e.zone, e.freshness_state, inventory_rules.days_left(e, self.today), inventory_rules.advice(e))
+        return kitchen_line(
+            e.name,
+            e.zone,
+            e.freshness_state,
+            inventory_rules.days_left(e, self.today),
+            inventory_rules.advice(e),
+        )
 
     async def call(self, name: str, args: dict[str, Any]) -> str:
         tool = getattr(self, f"_{name}", None) if any(t["name"] == name for t in TOOLS) else None
@@ -142,7 +179,12 @@ class Toolbox:
         for e in stock:
             record = match_record(e.name, list(self.records)) if e.freshness_state not in ("Semi-Fresh", "Rotten") else None
             if record:
-                c = Cited("foodkeeper", f"foodkeeper:{record.id}", record.name + (f" ({record.subtitle})" if record.subtitle else ""), describe(record))
+                c = Cited(
+                    "foodkeeper",
+                    f"foodkeeper:{record.id}",
+                    record.name + (f" ({record.subtitle})" if record.subtitle else ""),
+                    describe(record),
+                )
                 storage.append(f"- {e.name}: Source [{self.cite(c)}] USDA FoodKeeper, {c.title}: {c.content}")
         if storage:
             out += ["Storage times (USDA FoodKeeper):", *storage]
@@ -164,6 +206,8 @@ class Toolbox:
         if record:
             title = record.name + (f" ({record.subtitle})" if record.subtitle else "")
             found.append(Cited("foodkeeper", f"foodkeeper:{record.id}", title, describe(record)))
+        elif self.retriever:
+            found += await self.retriever.search(food)
         elif self.embedder:
             for s in await self.advisory.search(await self.embedder.embed_query(food), 2):
                 if s.similarity >= MIN_SIMILARITY:
@@ -233,7 +277,14 @@ class Toolbox:
 
 
 def profile_text(profile: dict[str, Any]) -> str:
-    parts = [f"{label}: {', '.join(profile.get(key) or []) or 'none given'}" for key, label in (("allergies", "Allergies"), ("diet", "Diet"), ("goals", "Goals"))]
+    parts = [
+        f"{label}: {', '.join(profile.get(key) or []) or 'none given'}"
+        for key, label in (
+            ("allergies", "Allergies"),
+            ("diet", "Diet"),
+            ("goals", "Goals"),
+        )
+    ]
     return "; ".join(parts) + f"; cooks for {profile.get('household_size') or 2}"
 
 
@@ -244,17 +295,41 @@ class Done:
     notices: list[dict[str, str]]
 
 
+def with_context(system: str, kitchen: str, summary: str) -> str:
+    """The system prompt plus what the assistant knows before the user asks: their kitchen now (its sources are
+    already numbered, cite them as given) and the summary of the older part of the conversation."""
+    parts = [
+        system,
+        f"The user's kitchen right now (already looked up; cite these sources as numbered):\n{kitchen}",
+    ]
+    if summary:
+        parts.append(f"Summary of the earlier part of this conversation (for context only, it holds no sources):\n{summary}")
+    return "\n\n".join(parts)
+
+
 async def answer(
-    model: AssistantModel, toolbox: Toolbox, system: str, history: list[tuple[str, str]], question: str
+    model: AssistantModel,
+    toolbox: Toolbox,
+    system: str,
+    history: list[tuple[str, str]],
+    question: str,
+    summary: str = "",
 ) -> AsyncIterator[tuple[str, str] | Done]:
     """One reply: streams ("delta", text) / ("tool", name) while the model works, then the checked reply as Done.
+    The deltas are the checked finished sentences only (guard.visible_so_far), never the model's raw text.
     A quota or overload error becomes ("error", message) instead of an exception."""
-    text = ""
+    text = shown = ""
     try:
+        system = with_context(system, await toolbox.call("get_kitchen", {}), summary)
         async for kind, value in model.run(system, [*history, ("user", question)], TOOLS, toolbox.call):
-            if kind == "delta":
-                text += value
-            yield kind, value
+            if kind != "delta":
+                yield kind, value
+                continue
+            text += value
+            now = guard.visible_so_far(text, toolbox.sources)
+            if len(now) > len(shown) and now.startswith(shown):
+                yield "delta", now[len(shown) :]
+                shown = now
     except Exception as exc:
         if is_rate_limited(exc):
             yield "error", BUSY
@@ -272,6 +347,23 @@ async def answer(
 def history_of(messages: list[Any]) -> list[tuple[str, str]]:
     """Earlier turns for the model, without their old [n] citations."""
     return [(m.role, guard.plain_history(m.content)) for m in messages if m.content]
+
+
+async def refresh_summary(model: AssistantModel, chats: ChatStore, conversation_id: uuid.UUID) -> None:
+    """Fold the turns that fell out of the RECENT window into the conversation's summary (one small model call, only
+    when there is something new to fold). A failure keeps the old summary: it is context, not a source."""
+    messages = await chats.messages(conversation_id)
+    text, covers = await chats.summary(conversation_id)
+    upto = max(0, len(messages) - RECENT)
+    if upto <= covers:
+        return
+    try:
+        new = await model.summarize(text, history_of(messages[covers:upto]))
+    except Exception:  # quota, overload: try again after the next reply
+        log.warning("Conversation summary failed", exc_info=True)
+        return
+    await chats.save_summary(conversation_id, new.strip()[:4000], upto)
+    await chats.commit()
 
 
 def title_of(question: str) -> str:

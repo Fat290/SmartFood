@@ -39,6 +39,8 @@ class UserAccount:
     kitchen_profile: dict[str, Any]
     consent_store_crops: bool
     created_at: datetime
+    reminder_days_before: int = 2
+    reminder_hour: int = 8
 
 
 @dataclass(frozen=True)

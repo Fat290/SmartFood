@@ -17,6 +17,7 @@ from app.core.exceptions import InvalidInput
 from app.modules.advisory.application import use_cases
 from app.modules.advisory.domain.recipes import Suggestion, Use, scale
 from app.modules.advisory.infrastructure import foodkeeper
+from app.modules.advisory.infrastructure.ai import get_embedder
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.advisory.interfaces.schemas import (
     CalendarDay,
@@ -46,9 +47,7 @@ recipes_router = APIRouter(prefix="/recipes", tags=["recipes"])
 
 
 @router.post("/predictions/calculate", response_model=list[PredictionRead])
-async def calculate_predictions(
-    body: PredictRequest, session: SessionDep, household_id: CurrentHouseholdId
-) -> list[PredictionRead]:
+async def calculate_predictions(body: PredictRequest, session: SessionDep, household_id: CurrentHouseholdId) -> list[PredictionRead]:
     """Rule-based remaining shelf life from USDA FoodKeeper by storage zone, counted from the purchase day with the
     shortest time FoodKeeper gives. Semi-Fresh and Rotten get no date (rule 1). Without the FoodKeeper file the
     catalogue's sample shelf life is used, and `method` says so."""
@@ -60,12 +59,22 @@ async def calculate_predictions(
         household_id,
         date.today(),
         body.entry_ids,
+        embedder=get_embedder(),
     )
     out = []
     for e, p in results:
         s = p.snapshot
         source = f"{s['foodkeeper_name']} (record {s['foodkeeper_id']}), {s['window']}" if "foodkeeper_id" in s else None
-        out.append(PredictionRead(entry_id=e.id, name=e.name, remaining_days=p.remaining_days, use_by=p.use_by, method=p.method, source=source))
+        out.append(
+            PredictionRead(
+                entry_id=e.id,
+                name=e.name,
+                remaining_days=p.remaining_days,
+                use_by=p.use_by,
+                method=p.method,
+                source=source,
+            )
+        )
     return out
 
 
@@ -75,7 +84,14 @@ async def storage_advice(entry_id: uuid.UUID, session: SessionDep, household_id:
     gives there, so the user can see what moving it would change. Read-only, rule-based; Semi-Fresh and Rotten food
     gets its hard-coded advice and no zones (rule 1)."""
     entry, record, zones = await use_cases.storage_advice(
-        SqlEntryRepository(session), SqlCatalogRepository(session), foodkeeper.records(), household_id, entry_id, date.today()
+        SqlEntryRepository(session),
+        SqlCatalogRepository(session),
+        foodkeeper.records(),
+        household_id,
+        entry_id,
+        date.today(),
+        SqlAdvisoryRepository(session),
+        get_embedder(),
     )
     return StorageAdviceRead(
         entry_id=entry.id,
@@ -98,8 +114,18 @@ async def get_calendar(
     if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
         raise InvalidInput("month must look like 2026-11")
     year, mon = (int(x) for x in month.split("-"))
-    days = await use_cases.calendar(SqlAdvisoryRepository(session), SqlEntryRepository(session), household_id, year, mon, date.today())
-    return CalendarRead(month=month, days=[CalendarDay(day=d, entries=[entry_read(e) for e in es]) for d, es in days.items()])
+    days = await use_cases.calendar(
+        SqlAdvisoryRepository(session),
+        SqlEntryRepository(session),
+        household_id,
+        year,
+        mon,
+        date.today(),
+    )
+    return CalendarRead(
+        month=month,
+        days=[CalendarDay(day=d, entries=[entry_read(e) for e in es]) for d, es in days.items()],
+    )
 
 
 @router.get("/notifications", response_model=list[NotificationRead])
@@ -160,9 +186,7 @@ def _suggestion(s: Suggestion) -> RecipeSuggestionRead:
 
 
 @recipes_router.post("/suggest", response_model=list[RecipeSuggestionRead])
-async def suggest(
-    body: SuggestRequest, session: SessionDep, household_id: CurrentHouseholdId
-) -> list[RecipeSuggestionRead]:
+async def suggest(body: SuggestRequest, session: SessionDep, household_id: CurrentHouseholdId) -> list[RecipeSuggestionRead]:
     """Recipe Wizard (UC7): recipes for the tools and styles given, ranked by the share of ingredients at home plus a
     bonus for each Semi-Fresh or soon-dated one. Spoiled food is never counted as available."""
     found = await use_cases.suggest_recipes(

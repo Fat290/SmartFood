@@ -25,9 +25,9 @@ from app.modules.advisory.infrastructure.assistant_ai import (
     system_prompt,
 )
 from app.modules.advisory.infrastructure.assistant_repository import (
-    HISTORY,
     SqlAssistantRepository,
 )
+from app.modules.advisory.infrastructure.foodkeeper_retriever import FoodKeeperRetriever
 from app.modules.advisory.infrastructure.models import ChatMessage
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.advisory.interfaces.assistant_schemas import (
@@ -46,8 +46,16 @@ from app.modules.inventory.infrastructure.repository import (
 )
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
-MESSAGES = Limit(settings.chat_daily_limit, 24 * 3600, f"You have sent today's {settings.chat_daily_limit} messages; try again tomorrow")
-SERVER_MESSAGES = Limit(settings.chat_server_daily_limit, 24 * 3600, "The assistant has reached today's limit for everyone; try again tomorrow")
+MESSAGES = Limit(
+    settings.chat_daily_limit,
+    24 * 3600,
+    f"You have sent today's {settings.chat_daily_limit} messages; try again tomorrow",
+)
+SERVER_MESSAGES = Limit(
+    settings.chat_server_daily_limit,
+    24 * 3600,
+    "The assistant has reached today's limit for everyone; try again tomorrow",
+)
 
 
 def _message(m: ChatMessage) -> MessageRead:
@@ -71,14 +79,21 @@ async def _quota(user_id: CurrentUserId) -> None:
 
 @router.get("/conversations", response_model=list[ConversationRead])
 async def list_conversations(
-    session: SessionDep, user_id: CurrentUserId, limit: PageLimit = 20, offset: PageOffset = 0
+    session: SessionDep,
+    user_id: CurrentUserId,
+    limit: PageLimit = 20,
+    offset: PageOffset = 0,
 ) -> list[ConversationRead]:
     """The caller's conversations with the kitchen assistant, newest first (private, not shared with the household)."""
     rows = await SqlAssistantRepository(session).conversations(user_id, limit, offset)
     return [ConversationRead.model_validate(c) for c in rows]
 
 
-@router.post("/conversations", response_model=ConversationRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/conversations",
+    response_model=ConversationRead,
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_conversation(session: SessionDep, user_id: CurrentUserId) -> ConversationRead:
     chats = SqlAssistantRepository(session)
     row = await chats.create(user_id)
@@ -103,9 +118,16 @@ async def delete_conversation(conversation_id: OwnedConversation, session: Sessi
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/conversations/{conversation_id}/messages", response_class=EventSourceResponse, dependencies=[Depends(_quota)])
+@router.post(
+    "/conversations/{conversation_id}/messages",
+    response_class=EventSourceResponse,
+    dependencies=[Depends(_quota)],
+)
 async def send_message(
-    conversation_id: OwnedConversation, body: MessageCreate, user_id: CurrentUserId, household_id: CurrentHouseholdId
+    conversation_id: OwnedConversation,
+    body: MessageCreate,
+    user_id: CurrentUserId,
+    household_id: CurrentHouseholdId,
 ) -> AsyncIterable[ChatEvent]:
     """Ask the kitchen assistant. Server-sent events: `delta` text as it is written, `tool` while it looks something
     up (kitchen, USDA FoodKeeper, USDA FoodData Central, recipes), then `done` with the reply as stored (sentences
@@ -127,13 +149,17 @@ async def send_message(
             items = await shopping_cases.list_items(SqlShoppingRepository(session), household_id)
             return [i.name for i in items if not i.is_done]
 
+        advisory, embedder = SqlAdvisoryRepository(session), ai.get_embedder()
         toolbox = assistant.Toolbox(
-            entries=entries, advisory=SqlAdvisoryRepository(session), nutrition_search=chats, shopping_list=shopping_names,
-            records=foodkeeper.records(), embedder=ai.get_embedder(), household_id=household_id, today=today, profile=profile,
+            entries=entries, advisory=advisory, nutrition_search=chats, shopping_list=shopping_names,
+            records=foodkeeper.records(), embedder=embedder, household_id=household_id, today=today, profile=profile,
+            retriever=FoodKeeperRetriever(advisory=advisory, embedder=embedder) if embedder else None,
         )  # fmt: skip
-        history = assistant.history_of(await chats.messages(conversation_id, HISTORY))
+        # The last RECENT messages verbatim, the older ones as their summary
+        history = assistant.history_of(await chats.messages(conversation_id, assistant.RECENT))
+        summary, _ = await chats.summary(conversation_id)
         system = system_prompt(assistant.profile_text(profile), today)
-        async for event in assistant.answer(model, toolbox, system, history, body.text):
+        async for event in assistant.answer(model, toolbox, system, history, body.text, summary):
             if isinstance(event, assistant.Done):
                 title = None if conversation and conversation.title else assistant.title_of(body.text)
                 reply: dict[str, Any] = {
@@ -144,7 +170,17 @@ async def send_message(
                 }
                 stored = await chats.add_turn(conversation_id, body.text, reply, title, asked_at)
                 await chats.commit()
-                yield ChatEvent(type="done", message=_message(stored), title=title or (conversation.title if conversation else ""), removed=event.reply.removed)
+                yield ChatEvent(
+                    type="done",
+                    message=_message(stored),
+                    title=title or (conversation.title if conversation else ""),
+                    removed=event.reply.removed,
+                )
+                # After `done`, so the user never waits for it: fold what left the window into the summary
+                await assistant.refresh_summary(model, chats, conversation_id)
             else:
                 kind, value = event
-                yield ChatEvent(type=kind, **{{"delta": "text", "tool": "tool", "error": "detail"}[kind]: value})  # type: ignore[arg-type]
+                yield ChatEvent(
+                    type=kind,
+                    **{{"delta": "text", "tool": "tool", "error": "detail"}[kind]: value},
+                )  # type: ignore[arg-type]

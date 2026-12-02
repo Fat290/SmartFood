@@ -42,35 +42,65 @@ class SqlAdvisoryRepository:
         if not entry_ids:
             return {}
         latest = (
-            select(ShelfLifePrediction.inventory_entry_id, func.max(ShelfLifePrediction.created_at).label("at"))
+            select(
+                ShelfLifePrediction.inventory_entry_id,
+                func.max(ShelfLifePrediction.created_at).label("at"),
+            )
             .where(ShelfLifePrediction.inventory_entry_id.in_(entry_ids))
             .group_by(ShelfLifePrediction.inventory_entry_id)
             .subquery()
         )
         rows = await self.session.execute(
-            select(ShelfLifePrediction.inventory_entry_id, ShelfLifePrediction.predicted_use_by_date).join(
+            select(
+                ShelfLifePrediction.inventory_entry_id,
+                ShelfLifePrediction.predicted_use_by_date,
+            ).join(
                 latest,
-                (latest.c.inventory_entry_id == ShelfLifePrediction.inventory_entry_id)
-                & (latest.c.at == ShelfLifePrediction.created_at),
+                (latest.c.inventory_entry_id == ShelfLifePrediction.inventory_entry_id) & (latest.c.at == ShelfLifePrediction.created_at),
             )
         )
         return {e: d for e, d in rows.all() if d is not None}
 
     # Notifications ------------------------------------------------------------------------------------------------
-    async def members(self) -> list[tuple[uuid.UUID, uuid.UUID]]:
-        return [(u, h) for u, h in (await self.session.execute(select(User.id, User.household_id))).all()]
+    async def members(self) -> list[tuple[uuid.UUID, uuid.UUID, int, int]]:
+        rows = await self.session.execute(
+            select(
+                User.id,
+                User.household_id,
+                User.reminder_days_before,
+                User.reminder_hour,
+            )
+        )
+        return [(u, h, d, hour) for u, h, d, hour in rows.all()]
 
     async def notified_since(self, user_id: uuid.UUID, since: datetime) -> set[tuple[uuid.UUID, str]]:
         """(entry, type) of every reminder this user got since `since`."""
         rows = await self.session.execute(
             select(Notification.inventory_entry_id, Notification.type).where(
-                Notification.user_id == user_id, Notification.scheduled_at >= since, Notification.inventory_entry_id.is_not(None)
+                Notification.user_id == user_id,
+                Notification.scheduled_at >= since,
+                Notification.inventory_entry_id.is_not(None),
             )
         )
         return {(entry_id, type_) for entry_id, type_ in rows.all() if entry_id is not None}
 
-    async def add_notification(self, user_id: uuid.UUID, entry_id: uuid.UUID, type_: str, message: str, at: datetime) -> None:
-        self.session.add(Notification(user_id=user_id, inventory_entry_id=entry_id, type=type_, message=message, scheduled_at=at))
+    async def add_notification(
+        self,
+        user_id: uuid.UUID,
+        entry_id: uuid.UUID,
+        type_: str,
+        message: str,
+        at: datetime,
+    ) -> None:
+        self.session.add(
+            Notification(
+                user_id=user_id,
+                inventory_entry_id=entry_id,
+                type=type_,
+                message=message,
+                scheduled_at=at,
+            )
+        )
         await self.session.flush()
 
     async def notifications(self, user_id: uuid.UUID, unread_only: bool, limit: int, offset: int = 0) -> list[Notification]:
@@ -94,11 +124,7 @@ class SqlAdvisoryRepository:
     # Recipes ------------------------------------------------------------------------------------------------------
     async def recipes(self) -> list[Recipe]:
         rows = (await self.session.scalars(select(RecipeRow).order_by(RecipeRow.name))).all()
-        ing = (
-            await self.session.execute(
-                select(RecipeIngredient, FoodItem.name).join(FoodItem, RecipeIngredient.food_item_id == FoodItem.id)
-            )
-        ).all()
+        ing = (await self.session.execute(select(RecipeIngredient, FoodItem.name).join(FoodItem, RecipeIngredient.food_item_id == FoodItem.id))).all()
         by_recipe: dict[uuid.UUID, list[Ingredient]] = {}
         for i, name in ing:
             by_recipe.setdefault(i.recipe_id, []).append(Ingredient(i.food_item_id, name, i.quantity, i.unit))
@@ -124,7 +150,15 @@ class SqlAdvisoryRepository:
         rows = await self.session.execute(
             select(FoodKnowledgeChunk, distance.label("d")).where(FoodKnowledgeChunk.embedding.is_not(None)).order_by(distance).limit(k)
         )
-        return [Source(chunk_id=c.source_ref or str(c.id), title=c.title, content=c.content, similarity=1 - float(d)) for c, d in rows.all()]
+        return [
+            Source(
+                chunk_id=c.source_ref or str(c.id),
+                title=c.title,
+                content=c.content,
+                similarity=1 - float(d),
+            )
+            for c, d in rows.all()
+        ]
 
     async def replace_chunks(self, source_prefix: str, chunks: list[dict[str, Any]]) -> None:
         """Swap every chunk whose source_ref starts with `source_prefix` for the new ones (re-ingest)."""
@@ -134,4 +168,3 @@ class SqlAdvisoryRepository:
 
     async def commit(self) -> None:
         await self.session.commit()
-

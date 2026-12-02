@@ -39,8 +39,9 @@ class SqlPushSubscriptions:
 
 
 class WebPushSender:
-    """Sends one reminder to every device of a user. A gone endpoint (404 / 410) is deleted; other failures are
-    logged and skipped, since the reminder is also stored in-app."""
+    """Sends one reminder to every device of a user. A gone endpoint (404 / 410) is deleted, and so is one made with
+    another VAPID key (403: the keys were replaced 2026-12-01; the browser makes a new one, PushToggle); other
+    failures are logged and skipped, since the reminder is also stored in-app."""
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -64,7 +65,7 @@ class WebPushSender:
                 )
             except WebPushException as exc:
                 status = exc.response.status_code if exc.response is not None else None
-                if status in (404, 410):
+                if status in (403, 404, 410):
                     await self.session.delete(s)
                 else:
                     log.warning("Web push to %s failed: %s", s.endpoint[:60], exc)

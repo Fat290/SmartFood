@@ -5,6 +5,7 @@ FoodKeeper window of its storage zone, counted from the purchase day with the *s
 app never promises more than FoodKeeper does. No temperature formula: zones are what FoodKeeper documents.
 """
 
+import unicodedata
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Literal
@@ -14,7 +15,16 @@ Freshness = Literal["Fresh", "Semi-Fresh", "Rotten"]
 Method = Literal["foodkeeper_rule", "catalog_default", "manual"]
 
 # FoodKeeper metrics -> days. A month is counted as 30 days, a year as 365
-METRIC_DAYS = {"day": 1, "days": 1, "week": 7, "weeks": 7, "month": 30, "months": 30, "year": 365, "years": 365}
+METRIC_DAYS = {
+    "day": 1,
+    "days": 1,
+    "week": 7,
+    "weeks": 7,
+    "month": 30,
+    "months": 30,
+    "year": 365,
+    "years": 365,
+}
 
 
 @dataclass(frozen=True)
@@ -58,19 +68,40 @@ def predict(
     record: FoodKeeperRecord | None,
     catalog_days: int | None,
 ) -> Prediction:
-    snapshot: dict[str, Any] = {"freshness": freshness, "zone": zone, "purchase_date": purchase_date.isoformat()}
+    snapshot: dict[str, Any] = {
+        "freshness": freshness,
+        "zone": zone,
+        "purchase_date": purchase_date.isoformat(),
+    }
     if freshness in ("Semi-Fresh", "Rotten"):
         # Rule 1: no date for food that is already turning; the hard-coded advice covers it
-        return Prediction(None, None, "foodkeeper_rule" if record else "catalog_default", {**snapshot, "reason": "rule 1: no day count"})
+        return Prediction(
+            None,
+            None,
+            "foodkeeper_rule" if record else "catalog_default",
+            {**snapshot, "reason": "rule 1: no day count"},
+        )
     window = record.windows.get(zone) if record else None
     if record and window and window.min_days is None:
         # FoodKeeper states a rule, not a figure (e.g. "Package use-by date"): give no date rather than invent one
         return Prediction(
-            None, None, "foodkeeper_rule", {**snapshot, "foodkeeper_id": record.id, "foodkeeper_name": record.name, "window": window.label}
+            None,
+            None,
+            "foodkeeper_rule",
+            {
+                **snapshot,
+                "foodkeeper_id": record.id,
+                "foodkeeper_name": record.name,
+                "window": window.label,
+            },
         )
     if record and window and window.min_days is not None:
         days, method = window.min_days, "foodkeeper_rule"
-        snapshot |= {"foodkeeper_id": record.id, "foodkeeper_name": record.name, "window": window.label}
+        snapshot |= {
+            "foodkeeper_id": record.id,
+            "foodkeeper_name": record.name,
+            "window": window.label,
+        }
     elif catalog_days is not None:
         days, method = catalog_days, "catalog_default"
         snapshot |= {"catalog_days": catalog_days}
@@ -95,7 +126,13 @@ class ZoneAdvice:
 
 
 def zone_advice(
-    *, freshness: Freshness | None, zone: Zone, purchase_date: date, today: date, record: FoodKeeperRecord | None, catalog_days: int | None
+    *,
+    freshness: Freshness | None,
+    zone: Zone,
+    purchase_date: date,
+    today: date,
+    record: FoodKeeperRecord | None,
+    catalog_days: int | None,
 ) -> list[ZoneAdvice]:
     """Every zone FoodKeeper documents for this food, current zone first (the Preservation Inspector). Rule 1:
     Semi-Fresh and Rotten food gets nothing here, no window, tip or date, only its hard-coded advice. The catalogue
@@ -107,7 +144,14 @@ def zone_advice(
         window, tip = (record.windows.get(z), record.tips.get(z)) if record else (None, None)
         if z != zone and window is None and tip is None:
             continue
-        p = predict(freshness=freshness, zone=z, purchase_date=purchase_date, today=today, record=record, catalog_days=catalog_days if z == zone else None)
+        p = predict(
+            freshness=freshness,
+            zone=z,
+            purchase_date=purchase_date,
+            today=today,
+            record=record,
+            catalog_days=catalog_days if z == zone else None,
+        )
         out.append(ZoneAdvice(z, window.label if window else None, tip, p.use_by, p.remaining_days))
     return out
 
@@ -116,33 +160,107 @@ def suggest_zone(zones: list[ZoneAdvice]) -> Zone:
     """Where to put a food just bought: the zone with the latest FoodKeeper date, the freezer only when no other zone
     has one (freezing changes texture; the user can still pick it). Fridge when nothing has a date."""
     dated = [z for z in zones if z.use_by]
-    best = max([z for z in dated if z.zone != "Freezer"] or dated, key=lambda z: z.use_by or date.min, default=None)
+    best = max(
+        [z for z in dated if z.zone != "Freezer"] or dated,
+        key=lambda z: z.use_by or date.min,
+        default=None,
+    )
     return best.zone if best else "Fridge"
 
 
 # Catalogue names FoodKeeper files under another name (checked against FoodKeeper data v128). Raw fish / meat names
 # (the detector's and Gemini's) must not land on smoked or canned records: "fish" alone matched hot-smoked fish
 # (14-45 days in the fridge) and "tuna" a pantry packet (18 months); raw fish keeps 1-2 days
-ALIASES = {
+ALIASES: dict[str, str | int] = {
     "bell pepper": "peppers",
     "bok choi": "bok choy",
     "fish": "lean fish",
+    "seafood": "lean fish",  # YOLO round 5 class (fish + shrimp): raw fish's 1-2 days, the shorter window
     "tilapia": "lean fish",
     "tuna": "fatty fish",
     "mutton": "lamb",
+    "ground beef": 43,  # a record id: by name alone ground meat (1-2 days) lands on a roast (3-5 days)
+    "ground pork": 73,
 }
+
+# Names users type in Vietnamese (2026-12-01: they fell through to the catalogue default or no date at all). The value
+# is an English name match_record resolves, or a FoodKeeper record id where the name alone lands on a record that keeps
+# longer. Checked one by one against FoodKeeper v128; where Vietnamese is vague the shorter-keeping record is chosen
+# (phô mai → soft cheese, bơ → avocados, xúc xích → raw sausage, cá → lean fish).
+VI_NAMES: dict[str, str | int] = {
+    "thịt heo": "pork", "thịt lợn": "pork", "sườn heo": "pork", "sườn": "pork", "ba chỉ": "pork",
+    "thịt heo xay": 73, "thịt lợn xay": 73, "thịt bò": "beef", "thịt bò xay": 43, "bò": "beef",
+    "thịt gà": "chicken", "gà": "chicken", "đùi gà": "chicken", "ức gà": "chicken", "cánh gà": "chicken",
+    "thịt vịt": "duckling", "vịt": "duckling", "thịt cừu": "lamb",
+    "cá": "lean fish", "cá rô phi": "lean fish", "cá hồi": "fatty fish", "cá ngừ": "fatty fish", "cá thu": "fatty fish",
+    "cá basa": "fatty fish", "tôm": "shrimp", "mực": "squid", "cua": "crab meat",
+    "trứng": "eggs", "trứng gà": "eggs", "trứng vịt": "eggs", "sữa": "milk", "sữa tươi": "milk", "sữa chua": "yogurt",
+    "phô mai": 7, "đậu phụ": "tofu", "đậu hũ": "tofu", "cơm": "cooked rice", "bánh mì": 195, "xúc xích": "sausages",
+    "cà chua": "tomatoes", "dưa leo": "cucumbers", "dưa chuột": "cucumbers", "cà rốt": "carrots",
+    "khoai tây": "potatoes", "khoai lang": "sweet potatoes", "hành tây": "onions", "hành lá": 295, "hành": "onions",
+    "tỏi": "garlic", "gừng": "ginger root", "bắp cải": "cabbage", "xà lách": "lettuce", "rau xà lách": "lettuce",
+    "ớt chuông": "peppers", "ớt": "hot peppers", "cà tím": "eggplant", "bông cải xanh": "broccoli",
+    "súp lơ xanh": "broccoli", "súp lơ": "cauliflower", "bông cải trắng": "cauliflower", "súp lơ trắng": "cauliflower",
+    "bắp": "corn on the cob", "ngô": "corn on the cob", "nấm": "mushrooms", "rau muống": "greens", "cải xanh": "greens",
+    "rau cải": "greens", "rau ngót": "greens", "rau dền": "greens", "rau": "greens", "cải thìa": "bok choy",
+    "bí đỏ": "pumpkin", "bí ngòi": "zucchini", "bí xanh": "squash", "đậu que": 273, "đậu cô ve": 273, "đậu hà lan": 273,
+    "giá đỗ": "bean sprouts", "giá": "bean sprouts", "rau thơm": "herbs", "rau mùi": "herbs", "ngò": "herbs", "sả": "lemongrass",
+    "chuối": "bananas", "táo": "apples", "cam": "oranges", "quýt": "tangerines", "chanh": "lemons", "bưởi": "grapefruit",
+    "chanh dây": "passionfruit", "đu đủ": "papaya", "xoài": "mango", "dưa hấu": "watermelon", "nho": "grapes",
+    "dâu tây": "strawberries", "dâu": "strawberries", "dứa": "pineapple", "thơm": "pineapple", "lê": "pears",
+    "đào": "peaches", "mận": "plums", "dưa lưới": "melons", "dưa vàng": "melons", "kiwi": "kiwi fruit", "ổi": "guava",
+    "thanh long": "dragon fruit", "vải": "lychee", "bơ": "avocados",
+}  # fmt: skip
+
+
+def _plain(text: str) -> str:
+    """Without Vietnamese diacritics ("cà chua" → "ca chua"), for names typed without them."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D")) if unicodedata.category(c) != "Mn")
+
+
+# Unaccented spellings, only where they are not shared: "bo" could be bò (beef) or bơ (avocado), "ca" cá or cà
+_plain_targets: dict[str, set[str | int]] = {}
+for _vi, _target in VI_NAMES.items():
+    _plain_targets.setdefault(_plain(_vi), set()).add(_target)
+VI_PLAIN = {k: next(iter(v)) for k, v in _plain_targets.items() if len(v) == 1 and k not in VI_NAMES}
+
+
+def _vi_target(key: str) -> str | int | None:
+    """The FoodKeeper target of a Vietnamese name: the whole name (with or without diacritics), else its longest
+    leading words with diacritics ("gà ta" → gà). Leading words never go unaccented: "ca phao" must not become cá."""
+    if key in VI_NAMES or _plain(key) in VI_PLAIN:
+        return VI_NAMES.get(key, VI_PLAIN.get(_plain(key)))
+    words = key.split()
+    for n in range(len(words) - 1, 0, -1):
+        if (head := " ".join(words[:n])) in VI_NAMES:
+            return VI_NAMES[head]
+    return None
 
 
 def match_record(name: str, records: list[FoodKeeperRecord]) -> FoodKeeperRecord | None:
-    """FoodKeeper record for a catalogue food: name or plural first, then keywords. Prefers records with a fridge window."""
-    key = name.strip().lower()
-    key = ALIASES.get(key, key)
-    variants = {key, key + "s", key + "es", key.removesuffix("s"), key.removesuffix("es")}
+    """FoodKeeper record for a catalogue food: name or plural first, then keywords. Prefers records with a fridge window.
+    A Vietnamese name goes through VI_NAMES first."""
+    key = " ".join(name.strip().lower().split())
+    target = _vi_target(key) or ALIASES.get(key, key)
+    target = ALIASES.get(target, target) if isinstance(target, str) else target
+    if isinstance(target, int):
+        return next((r for r in records if r.id == target), None)
+    key = target
+    variants = {
+        key,
+        key + "s",
+        key + "es",
+        key.removesuffix("s"),
+        key.removesuffix("es"),
+    }
     by_name = [r for r in records if r.name.strip().lower() in variants]
     by_keyword = [r for r in records if any(k.lower() in variants for k in r.keywords)]
     for group in (by_name, by_keyword):
         if group:
-            return min(group, key=lambda r: ("Fridge" not in r.windows, r.subtitle is not None, r.id))
+            return min(
+                group,
+                key=lambda r: ("Fridge" not in r.windows, r.subtitle is not None, r.id),
+            )
     return None
 
 

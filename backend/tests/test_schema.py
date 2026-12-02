@@ -8,6 +8,7 @@ TABLES = {
     "users",
     "chat_conversations",
     "chat_messages",
+    "chat_summaries",
     "nutrition_foods",
     "storage_locations",
     "storage_sections",

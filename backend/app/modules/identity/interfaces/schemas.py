@@ -55,6 +55,8 @@ class UserRead(BaseModel):
     has_password: bool = Field(..., description="False for an account that only signs in with Google")
     google_linked: bool = Field(..., description="Signs in with Google")
     created_at: datetime = Field(..., description="Account creation time")
+    reminder_days_before: int = Field(..., description="Remind this many days before a best-before date (1-3)")
+    reminder_hour: int = Field(..., description="Reminders are raised from this hour of the day, local time (0-23)")
 
 
 class UserUpdate(BaseModel):
@@ -64,6 +66,8 @@ class UserUpdate(BaseModel):
 
     full_name: FullName | None = Field(None, description="Display name, 2-60 characters")
     consent_store_crops: bool | None = Field(None, description="UC14: keep corrected crops for retraining")
+    reminder_days_before: int | None = Field(None, ge=1, le=3, description="Remind this many days before a best-before date")
+    reminder_hour: int | None = Field(None, ge=0, le=23, description="Raise reminders from this hour of the day, local time")
 
 
 class MemberRead(BaseModel):

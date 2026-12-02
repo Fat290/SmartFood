@@ -25,7 +25,7 @@ def kitchen_line(name: str, zone: str, state: str | None, days_left: int | None,
     if state == "Rotten":
         condition = f"spoiled, advice: {advice}"
     elif state == "Semi-Fresh":
-        condition = f"use soon, advice: {advice} (no day count)"
+        condition = f"fairly fresh, advice: {advice} (no day count)"
     else:
         condition = "fresh" if state == "Fresh" else "not checked yet"
         if days_left is not None:

@@ -1,3 +1,4 @@
+import logging
 import uuid
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
@@ -6,7 +7,7 @@ from typing import Protocol
 
 from app.core.exceptions import NotFound
 from app.modules.advisory.domain import notifications as notify
-from app.modules.advisory.domain.rag import Source
+from app.modules.advisory.domain.rag import Embedder, Source
 from app.modules.advisory.domain.recipes import (
     Recipe,
     Stock,
@@ -31,15 +32,58 @@ from app.modules.notification.infrastructure.models import Notification
 class AdvisoryRepository(Protocol):
     async def save_prediction(self, entry_id: uuid.UUID, p: Prediction) -> None: ...
     async def latest_use_by(self, entry_ids: list[uuid.UUID]) -> dict[uuid.UUID, date]: ...
-    async def members(self) -> list[tuple[uuid.UUID, uuid.UUID]]: ...  # (user id, household id) of every user
+    async def members(
+        self,
+    ) -> list[tuple[uuid.UUID, uuid.UUID, int, int]]: ...  # (user, household, days before, hour) of every user
     async def notified_since(self, user_id: uuid.UUID, since: datetime) -> set[tuple[uuid.UUID, str]]: ...  # (entry, type) pairs
-    async def add_notification(self, user_id: uuid.UUID, entry_id: uuid.UUID, type_: str, message: str, at: datetime) -> None: ...
+    async def add_notification(
+        self,
+        user_id: uuid.UUID,
+        entry_id: uuid.UUID,
+        type_: str,
+        message: str,
+        at: datetime,
+    ) -> None: ...
     async def notifications(self, user_id: uuid.UUID, unread_only: bool, limit: int, offset: int = 0) -> list[Notification]: ...
     async def mark_read(self, user_id: uuid.UUID, notification_id: uuid.UUID) -> Notification | None: ...
     async def mark_all_read(self, user_id: uuid.UUID) -> int: ...
     async def recipes(self) -> list[Recipe]: ...
     async def search(self, vector: list[float], k: int) -> list[Source]: ...
     async def commit(self) -> None: ...
+
+
+log = logging.getLogger(__name__)
+
+# A food the name tables miss ("mướp đắng", "nhãn") is looked up by meaning in the FoodKeeper vectors. Stricter than
+# the chat's MIN_SIMILARITY because the answer becomes a best-before date. shortcut: 0.65 picked by hand on a few
+# names, cached per process; tune on the real names users type
+SEMANTIC_MIN = 0.65
+_semantic_cache: dict[str, int | None] = {}
+
+
+async def find_record(
+    name: str,
+    records: tuple[FoodKeeperRecord, ...],
+    advisory: AdvisoryRepository,
+    embedder: Embedder | None,
+) -> FoodKeeperRecord | None:
+    """FoodKeeper record of a food: the name tables first, then the closest FoodKeeper chunk by meaning. None when
+    nothing is close enough or the embedding call fails (no date is better than a guessed one)."""
+    found = match_record(name, list(records))
+    key = " ".join(name.lower().split())
+    if found or embedder is None or not key:
+        return found
+    if key not in _semantic_cache:
+        try:
+            hits = await advisory.search(await embedder.embed_query(name), 1)
+        except Exception:  # quota / network: no record now, try again next time
+            log.warning("FoodKeeper search by meaning failed for %r", name, exc_info=True)
+            return None
+        best = hits[0] if hits else None
+        ok = best is not None and best.similarity >= SEMANTIC_MIN and best.chunk_id.startswith("foodkeeper:")
+        _semantic_cache[key] = int(best.chunk_id.split(":")[1]) if ok and best else None
+    record_id = _semantic_cache[key]
+    return next((r for r in records if r.id == record_id), None) if record_id is not None else None
 
 
 async def calculate_predictions(
@@ -51,6 +95,7 @@ async def calculate_predictions(
     today: date,
     entry_ids: list[uuid.UUID] | None = None,
     set_expiry_for: set[uuid.UUID] | None = None,
+    embedder: Embedder | None = None,
 ) -> list[tuple[Entry, Prediction]]:
     """One prediction row per active entry (or the given ones). For entries in `set_expiry_for` (no date from the
     user) a predicted use-by date also becomes the entry's best-before date."""
@@ -64,7 +109,7 @@ async def calculate_predictions(
             zone=e.zone,
             purchase_date=e.purchase_date,
             today=today,
-            record=match_record(e.name, list(records)) if records else None,
+            record=await find_record(e.name, records, advisory, embedder) if records else None,
             catalog_days=item.default_shelf_life_days if item else None,
         )
         await advisory.save_prediction(e.id, p)
@@ -82,6 +127,8 @@ async def storage_advice(
     household_id: uuid.UUID,
     entry_id: uuid.UUID,
     today: date,
+    advisory: AdvisoryRepository | None = None,
+    embedder: Embedder | None = None,
 ) -> tuple[Entry, FoodKeeperRecord | None, list[ZoneAdvice]]:
     """Read-only (nothing is saved): the FoodKeeper record of one entry and what it says per zone, for the fridge
     studio's Preservation Inspector and its "move to" buttons."""
@@ -89,7 +136,9 @@ async def storage_advice(
     if entry is None:
         raise NotFound("Inventory entry not found")
     item = await catalog.get_item(entry.food_item_id) if entry.food_item_id else None
-    record = match_record(entry.name, list(records)) if records else None
+    record = (
+        (await find_record(entry.name, records, advisory, embedder) if advisory else match_record(entry.name, list(records))) if records else None
+    )
     zones = zone_advice(
         freshness=entry.freshness_state, zone=entry.zone, purchase_date=entry.purchase_date, today=today, record=record,
         catalog_days=item.default_shelf_life_days if item else None,
@@ -98,7 +147,12 @@ async def storage_advice(
 
 
 async def calendar(
-    advisory: AdvisoryRepository, entries: EntryRepository, household_id: uuid.UUID, year: int, month: int, today: date
+    advisory: AdvisoryRepository,
+    entries: EntryRepository,
+    household_id: uuid.UUID,
+    year: int,
+    month: int,
+    today: date,
 ) -> dict[date, list[Entry]]:
     """Active entries by the day they reach their date: the best-before date, else the latest predicted use-by.
     Semi-Fresh and Rotten sit on today: their state comes from a photo and no day count is promised (rule 1)."""
@@ -123,6 +177,7 @@ async def generate_notifications(
     household_id: uuid.UUID,
     today: date,
     push: Push | None = None,
+    remind_days: int = notify.REMIND_DAYS,
 ) -> int:
     """UC4: one reminder per user, entry and type per day at most; each household member gets their own.
     Returns how many were created."""
@@ -131,7 +186,13 @@ async def generate_notifications(
     done = await advisory.notified_since(user_id, start)  # one query, not one per entry
     for e in await entries.list(household_id, None, "active", None):
         checked = (today - e.freshness_checked_at.date()).days if e.freshness_checked_at else None
-        d = notify.due(e.name, e.freshness_state, inventory_rules.days_left(e, today), checked)
+        d = notify.due(
+            e.name,
+            e.freshness_state,
+            inventory_rules.days_left(e, today),
+            checked,
+            remind_days,
+        )
         if d and (e.id, d.type) not in done:
             await advisory.add_notification(user_id, e.id, d.type, d.message, datetime.now().astimezone())
             created.append(d.message)
@@ -143,7 +204,11 @@ async def generate_notifications(
 
 
 async def list_notifications(
-    advisory: AdvisoryRepository, user_id: uuid.UUID, unread_only: bool, limit: int = 20, offset: int = 0
+    advisory: AdvisoryRepository,
+    user_id: uuid.UUID,
+    unread_only: bool,
+    limit: int = 20,
+    offset: int = 0,
 ) -> list[Notification]:
     return await advisory.notifications(user_id, unread_only, limit, offset)
 
@@ -164,7 +229,13 @@ async def mark_all_read(advisory: AdvisoryRepository, user_id: uuid.UUID) -> int
 
 async def _stock(entries: EntryRepository, household_id: uuid.UUID, today: date) -> list[Stock]:
     return [
-        Stock(e.id, e.food_item_id, e.freshness_state, inventory_rules.days_left(e, today), e.name)
+        Stock(
+            e.id,
+            e.food_item_id,
+            e.freshness_state,
+            inventory_rules.days_left(e, today),
+            e.name,
+        )
         for e in await entries.list(household_id, None, "active", None)
     ]
 

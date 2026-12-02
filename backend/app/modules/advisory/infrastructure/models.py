@@ -90,7 +90,12 @@ class NutritionFood(Base):
     __tablename__ = "nutrition_foods"
     # Fuzzy name search (pg_trgm word_similarity): the model sends a short English name, rows are long descriptions
     __table_args__ = (
-        Index("ix_nutrition_foods_description_trgm", "description", postgresql_using="gin", postgresql_ops={"description": "gin_trgm_ops"}),
+        Index(
+            "ix_nutrition_foods_description_trgm",
+            "description",
+            postgresql_using="gin",
+            postgresql_ops={"description": "gin_trgm_ops"},
+        ),
     )
 
     fdc_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
@@ -131,6 +136,18 @@ class ChatMessage(UUIDPk, Base):
     created_at: Mapped[datetime] = created_at()
 
 
+class ChatSummary(Base):
+    """The running summary of a conversation's older turns (2026-12-01): the model gets it plus the last few
+    messages. A table of its own, so adding it never has to lock chat_conversations."""
+
+    __tablename__ = "chat_summaries"
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_conversations.id", ondelete="CASCADE"), primary_key=True)
+    summary: Mapped[str] = mapped_column(Text, server_default=text("''"))
+    covers: Mapped[int] = mapped_column(server_default=text("0"))  # how many of the oldest messages it folds in
+    updated_at: Mapped[datetime] = created_at()
+
+
 class MealLog(UUIDPk, Base):
     """One meal the user logged (meal-3.7): dish, the ingredients they confirmed and the figures computed from USDA
     FoodData Central at save time. The photo is never stored: only what the user confirmed."""
@@ -145,7 +162,6 @@ class MealLog(UUIDPk, Base):
     ingredients: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     totals: Mapped[dict[str, Any]] = mapped_column(JSONB)  # {"energy_kcal": [512.3, "kcal"], ...}
     created_at: Mapped[datetime] = created_at()
-
 
 
 IDEA_STATUSES = ("open", "added", "dismissed")

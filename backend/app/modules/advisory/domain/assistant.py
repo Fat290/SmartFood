@@ -33,13 +33,30 @@ class Reply:
 _CITATION = re.compile(r"\[(\d+)\]")
 _UNITS_TIME = r"ngày|tuần|tháng|năm|giờ|days?|weeks?|months?|years?|hours?"
 _UNITS_AMOUNT = r"kcal|calo(?:ries?)?|calories?|mg|mcg|µg|g|gam|grams?"
-_NUMBER = r"\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*"
+# Figures written as words count too ("hai tuần", "vài ngày", "a few days", 2026-12-01: they slipped past). "mấy" is
+# left out (mostly a question back), and "once a day" / "2 bữa một ngày" are a frequency, not a storage time
+_WORDS = (
+    r"một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|lăm|vài|dăm|nửa|"
+    r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|"
+    r"few|several|couple\s+of|half|an?"
+)
+_NUMBER = (
+    r"(?:\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*"
+    rf"|(?<!once )(?<!twice )(?<!times )(?<!per )(?<!bữa )(?<!lần )\b(?:(?:{_WORDS})\s+)+)"
+)
 _DURATION = re.compile(rf"{_NUMBER}(?:{_UNITS_TIME})\b", re.IGNORECASE)
 _AMOUNT = re.compile(rf"{_NUMBER}(?:{_UNITS_AMOUNT})\b", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _PER_100_G = re.compile(r"\b100\s*(?:g|gam|grams?)\b", re.IGNORECASE)  # the reference serving, not an amount
 _LIST_ITEM = re.compile(r"^\s*(?:[-•*]|\d+[.)])\s")
 NEEDS: dict[str, set[SourceKind]] = {"duration": {"foodkeeper", "kitchen"}, "amount": {"nutrition"}}
+_VIETNAMESE = re.compile(r"[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]", re.IGNORECASE)
+# Said by the app, not the model, when figures were dropped (2026-12-01: the source notes are no longer shown, and a
+# reply about phở bò lost all its lines and read as broken)
+NO_FIGURES = {
+    "vi": "USDA chưa có số liệu được ghi nguồn cho câu hỏi này, nên tôi không đưa ra con số. Bạn có thể hỏi theo từng nguyên liệu, hoặc dùng tab Bữa ăn để app tính theo gram.",
+    "en": "USDA has no cited figures for this question, so I give none. Ask about each ingredient, or use the Meals tab to count a dish by its grams.",
+}
 
 
 def _kinds(text: str, sources: list[Cited]) -> set[SourceKind]:
@@ -55,26 +72,68 @@ def _keeps(sentence: str, sources: list[Cited], inherited: set[SourceKind]) -> b
     return True
 
 
+def visible_so_far(text: str, sources: list[Cited]) -> str:
+    """What may be shown of a reply still being written (user decision 2026-12-01): its finished sentences and lines,
+    each passed by the same figure check as check_reply, so an uncited figure never reaches the screen. It only grows
+    as text arrives, so the stream sends just the new part; check_reply still makes the stored reply (it also drops
+    an orphan list intro, renumbers the citations and adds the no-figures note)."""
+    text = text.lstrip()
+    ends = [m.end() for m in _SENTENCE_END.finditer(text)]
+    cut = max(text.rfind("\n") + 1, ends[-1] if ends else 0)
+    *done, partial = text[:cut].split("\n")
+    out: list[str] = []
+    lead: set[SourceKind] = set()
+    for i, line in enumerate([*done, partial]):
+        item = bool(_LIST_ITEM.match(line))
+        if not item and line.strip():
+            lead = _kinds(line, sources)
+        kept = " ".join(s for s in _SENTENCE_END.split(line) if s and _keeps(s, sources, lead if item else set()))
+        if kept or (i < len(done) and not line.strip()):  # a blank line only once it is finished
+            out.append(kept)
+    return "\n".join(out)
+
+
 def check_reply(text: str, sources: list[Cited]) -> Reply:
     """Drop every sentence with an uncited figure, drop citations to numbers that were never given, and renumber the
     rest 1..n with only the cited sources returned. Line breaks (one food per line) are kept. A list item without a
     citation of its own counts the citations of the line that introduces the list ("Per USDA [1], 100 g has:")."""
     removed = 0
-    lines = []
+    lines: list[str] = []
     lead: set[SourceKind] = set()
+    intro: int | None = None  # the line that introduces a list ("... per 100 g:"), while its items are checked
+    items = [0, 0]  # items of that list kept, dropped
+
+    def close_list() -> None:
+        """A list whose every item was dropped also loses the sentence that announced it (it would hang alone)."""
+        nonlocal removed
+        if intro is not None and items[1] and not items[0]:
+            sentences = _SENTENCE_END.split(lines[intro])
+            lines[intro] = " ".join(sentences[:-1])
+            removed += 1
+
     for line in text.strip().splitlines():
         item = bool(_LIST_ITEM.match(line))
-        if not item:
-            lead = _kinds(line, sources) if line.strip() else set()
+        if not item and line.strip():
+            close_list()
+            intro, items = None, [0, 0]
+            lead = _kinds(line, sources)
         kept = []
         for sentence in _SENTENCE_END.split(line):
             if _keeps(sentence, sources, lead if item else set()):
                 kept.append(sentence)
             else:
                 removed += 1
+        if item:
+            items[0 if kept else 1] += 1
         if kept or not line.strip():
             lines.append(" ".join(kept))
-    body = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+            if not item and kept and kept[-1].rstrip().endswith(":"):
+                intro = len(lines) - 1
+    close_list()
+    body = re.sub(r"\n{3,}", "\n\n", "\n".join(line for line in lines if line.strip() or not line)).strip()
+    if removed and not (_AMOUNT.search(_PER_100_G.sub("", body)) or _DURATION.search(body)):  # nothing left to go on
+        note = NO_FIGURES["vi" if _VIETNAMESE.search(text) else "en"]
+        body = f"{body}\n\n{note}" if body else note
     used = sorted({int(n) for n in _CITATION.findall(body) if 0 < int(n) <= len(sources)})
     new = {old: i for i, old in enumerate(used, 1)}
     body = _CITATION.sub(lambda m: f"[{new[int(m[1])]}]" if int(m[1]) in new else "", body)

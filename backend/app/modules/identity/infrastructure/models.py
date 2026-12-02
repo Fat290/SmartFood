@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, false, text
+from sqlalchemy import CheckConstraint, ForeignKey, SmallInteger, String, false, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,7 +23,11 @@ class Household(UUIDPk, Base):
 
 class User(UUIDPk, Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint(one_of("household_role", HOUSEHOLD_ROLES), name="household_role"),)
+    __table_args__ = (
+        CheckConstraint(one_of("household_role", HOUSEHOLD_ROLES), name="household_role"),
+        CheckConstraint("reminder_days_before BETWEEN 1 AND 3", name="reminder_days_before"),
+        CheckConstraint("reminder_hour BETWEEN 0 AND 23", name="reminder_hour"),
+    )
 
     full_name: Mapped[str] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(320), unique=True)
@@ -36,4 +40,7 @@ class User(UUIDPk, Base):
     kitchen_profile: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     # UC14: a user-corrected crop is kept for retraining only when this is true
     consent_store_crops: Mapped[bool] = mapped_column(server_default=false())
+    # Reminders (2026-12-01): how many days before the best-before date, and from which hour of the day (local time)
+    reminder_days_before: Mapped[int] = mapped_column(SmallInteger, server_default=text("2"))
+    reminder_hour: Mapped[int] = mapped_column(SmallInteger, server_default=text("8"))
     created_at: Mapped[datetime] = created_at()

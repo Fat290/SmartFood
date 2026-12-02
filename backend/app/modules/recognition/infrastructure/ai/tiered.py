@@ -1,6 +1,7 @@
-"""The tiered scan (root CLAUDE.md §1b): ONNX first (YOLO11s, then the freshness classifier of the branch the YOLO class
-routes to), then Gemini cross-checks every box and adds the foods ONNX missed. Any disagreement, meat / fish, or a
-missing second opinion sends the item to the user. When Gemini fails (quota, overload, timeout) the ONNX result is
+"""The tiered scan (root CLAUDE.md §1b): ONNX first (YOLO11s, then the fruit freshness classifier for the classes it was
+trained on), then Gemini cross-checks every box and adds the foods ONNX missed. Only the classifier judges freshness
+(user decision 2026-12-02): every other food stays unchecked. Any disagreement or a missing second opinion sends the
+item to the user. When Gemini fails (quota, overload, timeout) the ONNX result is
 kept and every item waits for the user, instead of the whole scan failing."""
 
 import asyncio
@@ -31,8 +32,9 @@ from app.modules.recognition.infrastructure.images import crop
 log = logging.getLogger(__name__)
 
 MEAT_FISH = "meat_fish_classifier"  # branch names of tier_routing.json (notebook 01b)
+PRODUCE = "produce_classifier"  # the only branch that judges freshness (2026-12-02): the 7 classes it was trained on
 DETECT_CONF_ALONE, DETECT_CONF_CHECKED = 0.25, 0.15  # YOLO box threshold without / with the Gemini cross-check
-SEAFOOD = {"fish", "shrimp"}
+SEAFOOD = {"fish", "shrimp", "seafood"}  # run 2 has fish / shrimp; round 5 (2026-11-29) one class, seafood
 
 
 @dataclass(frozen=True)
@@ -49,8 +51,9 @@ def _p(value: float) -> float:
 
 
 def merge(found: list[OnnxItem], check: CrossCheck | None) -> list[DetectedFood]:
-    """Rule 4.1: the classifier's state wins for the routed foods, Gemini's for the rest; Gemini's name wins (it is
-    more specific than the YOLO class). Both opinions are kept for the review screen."""
+    """Rule 4.1: the classifier's state for the foods it was trained on; no state for the rest (user decision
+    2026-12-02: they stay unchecked, Gemini's guess is not used). Gemini's name wins (it is more specific than the YOLO
+    class). Both opinions are kept for the review screen."""
     answers = {c.id: c for c in check.checked} if check else {}
     out = []
     for i, o in enumerate(found):
@@ -60,14 +63,13 @@ def merge(found: list[OnnxItem], check: CrossCheck | None) -> list[DetectedFood]
         llm_state: Freshness | None = None
         llm, disagree = None, False
         if c is not None:
-            llm_state = None if c.freshness == NOT_ASSESSABLE else c.freshness  # type: ignore[assignment]
+            # Gemini's state only as a second opinion on a classifier state
+            llm_state = None if c.freshness == NOT_ASSESSABLE or state is None else c.freshness  # type: ignore[assignment]
             llm = Opinion(c.name.strip() or detector.name, llm_state)
             disagree = not c.same_food or (state is not None and llm_state is not None and state != llm_state)
         if state is not None:
             freshness, freshness_conf, source = state, state_conf, "classifier"
-        elif c is not None and llm_state is not None:
-            freshness, freshness_conf, source = llm_state, _p(c.freshness_confidence), "vision_llm"
-        else:  # nobody judged the state: the user picks it
+        else:  # not a classifier food: unchecked, the user may set a state
             freshness, freshness_conf, source = None, None, "vision_llm"
         meat_fish = o.branch == MEAT_FISH
         out.append(
@@ -86,8 +88,9 @@ def merge(found: list[OnnxItem], check: CrossCheck | None) -> list[DetectedFood]
                 needs_review=c is None or disagree or meat_fish or under_threshold or freshness is None,
             )
         )
-    if check:  # foods only Gemini saw
-        out += [replace(d, llm=Opinion(d.name, d.freshness), needs_review=True) for d in to_detections(GeminiScan(items=check.missed))]
+    if check:  # foods only Gemini saw: no classifier judged them, so unchecked too
+        missed = to_detections(GeminiScan(items=check.missed))
+        out += [replace(d, freshness=None, freshness_confidence=None, llm=Opinion(d.name, None), needs_review=True) for d in missed]
     return out
 
 
@@ -113,7 +116,7 @@ class TieredVisionInference:
         items = []
         for box, label, conf in self._detector.detect(image):
             branch = self._routing.get(label, "llm_fallback")
-            clf = self._classifiers.get(branch)
+            clf = self._classifiers.get(branch) if branch == PRODUCE else None
             items.append(OnnxItem(box, label, conf, branch, clf.classify(crop(image, box)) if clf else None))
         return items
 

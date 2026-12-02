@@ -29,15 +29,28 @@ def client() -> genai.Client:
     )
 
 
+def _chain(exc: BaseException) -> list[BaseException]:
+    """The error and what caused it: LangChain wraps the SDK's error (2026-12-01, the assistant runs on LangChain)."""
+    out: list[BaseException] = []
+    seen: BaseException | None = exc
+    while seen is not None and seen not in out and len(out) < 5:
+        out.append(seen)
+        seen = seen.__cause__ or seen.__context__
+    return out
+
+
 def is_overloaded(exc: BaseException) -> bool:
     """5xx from the model (503 "high demand" on the free tier is common): temporary, worth a "try again" message."""
-    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
-    return isinstance(status, int) and 500 <= status <= 504
+    for e in _chain(exc):
+        status = getattr(e, "status_code", None) or getattr(e, "code", None)
+        if isinstance(status, int) and 500 <= status <= 504:
+            return True
+    return False
 
 
 def is_rate_limited(exc: BaseException) -> bool:
     """429 from either API surface of the SDK (models raise ClientError.code, interactions a RateLimitError)."""
-    return 429 in (getattr(exc, "code", None), getattr(exc, "status_code", None)) or "RateLimit" in type(exc).__name__
+    return any(429 in (getattr(e, "code", None), getattr(e, "status_code", None)) or "RateLimit" in type(e).__name__ for e in _chain(exc))
 
 
 async def ask_json[T: BaseModel](

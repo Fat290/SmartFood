@@ -148,7 +148,7 @@ async def test_shelf_life_calendar_reminders_recipes_assistant(client: httpx.Asy
         # and spoiled milk gets no FoodKeeper record (its storage days) but the fixed notice
         kitchen = reply["sources"][0]["content"]
         assert "Milk (Fridge): spoiled, advice: Discard, do not eat" in kitchen
-        assert "Banana (Pantry): use soon, advice: Use soon (no day count)" in kitchen
+        assert "Banana (Pantry): fairly fresh, advice: Use soon (no day count)" in kitchen
         milk = FakeAssistant.seen["results"]["lookup_storage:milk"]
         assert "USDA FoodKeeper" not in milk and "no storage time" in milk
         assert reply["notices"] == [{"food": "Milk", "state": "Rotten"}]

@@ -26,6 +26,7 @@ from app.modules.advisory.domain.shelf_life import (
     zone_advice,
 )
 from app.modules.advisory.infrastructure import foodkeeper
+from app.modules.advisory.infrastructure.ai import get_embedder
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.advisory.interfaces.schemas import ZoneAdviceRead
 from app.modules.identity.infrastructure.models import User
@@ -192,6 +193,7 @@ async def confirm_scan(
         date.today(),
         [e.id for e in entries],
         no_date,
+        embedder=get_embedder(),
     )
     user = await session.get(User, user_id)
     if corrected and user is not None and user.consent_store_crops:

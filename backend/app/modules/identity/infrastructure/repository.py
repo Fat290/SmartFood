@@ -28,6 +28,8 @@ def _to_entity(row: User) -> UserAccount:
         kitchen_profile=row.kitchen_profile,
         consent_store_crops=row.consent_store_crops,
         created_at=row.created_at,
+        reminder_days_before=row.reminder_days_before,
+        reminder_hour=row.reminder_hour,
     )
 
 

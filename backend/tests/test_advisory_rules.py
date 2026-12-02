@@ -13,6 +13,7 @@ from app.modules.advisory.domain.recipes import (
     suggest,
 )
 from app.modules.advisory.domain.shelf_life import (
+    FoodKeeperRecord,
     match_record,
     predict,
     suggest_zone,
@@ -182,3 +183,57 @@ def test_raw_fish_and_meat_names_match_raw_records() -> None:
         record = match_record(name, records)
         assert record is not None and record.windows["Fridge"].max_days is not None and record.windows["Fridge"].max_days <= 3, name
     assert match_record("mutton", records) is not None
+
+
+def test_vietnamese_names_reach_foodkeeper() -> None:
+    """Typed Vietnamese names (2026-12-01): every table entry resolves; ground meat and the vague names land on the
+    shorter-keeping record; unaccented spellings work unless they are ambiguous; leading words never go unaccented."""
+    from app.modules.advisory.domain.shelf_life import VI_NAMES
+    from app.modules.advisory.infrastructure import foodkeeper
+
+    records = list(foodkeeper.records())
+    if not records:
+        pytest.skip("FoodKeeper data not downloaded")
+    missing = [vi for vi in VI_NAMES if match_record(vi, records) is None]
+    assert not missing, missing
+    by_id = {r.id: r for r in records}
+    assert match_record("Thịt bò xay", records) is by_id[43] and match_record("ground beef", records) is by_id[43]
+    assert match_record("cà chua", records) is match_record("ca chua", records) is match_record("tomatoes", records)
+    assert match_record("gà ta", records) is match_record("chicken", records)  # longest leading words
+    assert match_record("bo", records) is None and match_record("ca phao", records) is None  # bò/bơ, cá/cà: ambiguous
+    for name in ("thịt heo xay", "cá", "tôm", "thịt gà"):
+        window = match_record(name, records).windows["Fridge"]  # type: ignore[union-attr]
+        assert window.max_days is not None and window.max_days <= 3, name   # raw meat / fish: 1-3 days
+
+
+def test_semantic_fallback_needs_a_close_foodkeeper_chunk() -> None:
+    """A name the tables miss takes the closest FoodKeeper chunk only above SEMANTIC_MIN; a failing embedder gives no
+    record instead of an error."""
+    import asyncio
+
+    from app.modules.advisory.application import use_cases
+    from app.modules.advisory.domain.rag import Source
+
+    melon = FoodKeeperRecord(264, "Melons", None, ("melon",), {}, {})
+
+    class Embedder:
+        def __init__(self, fail: bool = False) -> None:
+            self.fail = fail
+
+        async def embed_query(self, text: str) -> list[float]:
+            if self.fail:
+                raise RuntimeError("quota")
+            return [0.0]
+
+    class Advisory:
+        def __init__(self, similarity: float) -> None:
+            self.similarity = similarity
+
+        async def search(self, vector: list[float], k: int) -> list[Source]:
+            return [Source("foodkeeper:264", "Melons", "", self.similarity)]
+
+    use_cases._semantic_cache.clear()
+    find = use_cases.find_record
+    assert asyncio.run(find("mướp đắng", (melon,), Advisory(0.8), Embedder())) is melon  # type: ignore[arg-type]
+    assert asyncio.run(find("nhãn", (melon,), Advisory(0.5), Embedder())) is None  # type: ignore[arg-type]
+    assert asyncio.run(find("chôm chôm", (melon,), Advisory(0.9), Embedder(fail=True))) is None  # type: ignore[arg-type]

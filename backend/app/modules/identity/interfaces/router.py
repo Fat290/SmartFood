@@ -114,7 +114,7 @@ async def read_me(session: SessionDep, user_id: CurrentUserId) -> UserRead:
 
 @users_router.patch("/me", response_model=UserRead)
 async def update_me(body: UserUpdate, session: SessionDep, user_id: CurrentUserId) -> UserRead:
-    """Change the display name or the UC14 consent to keep corrected crops for retraining."""
+    """Change the display name, the UC14 consent to keep corrected crops for retraining, or the reminder settings."""
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     return _user(await use_cases.update_me(SqlUserRepository(session), user_id, changes))
 
