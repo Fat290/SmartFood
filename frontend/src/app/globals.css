@@ -7,8 +7,8 @@
   --color-pill: rgb(16 16 20 / 0.07); /* badges, hover step, input fill */
   --color-tile: rgb(16 16 20 / 0.04); /* rows and tiles inside a card */
   --color-ink: #1c1c1e;
-  --color-body: #616166; /* labels, secondary text: 6.1:1 on white; one step darker since 2026-11-27 so it stays >= 4.5:1 where the glass takes on the page colour */
-  --color-muted: #8e8e93; /* placeholders, disabled */
+  --color-body: #333338; /* labels, secondary text. Darker since 2026-12-08 (was #616166): on the clear glass over the 3D room that grey was 3.5:1 at the median and 2.3:1 over the darker parts (measured); now 7.1:1 and 4.6:1 */
+  --color-muted: #4e4e53; /* placeholders, disabled, third-level notes (was #8e8e93: 1.8:1 on the glass, now 4.7:1 at the median) */
   --color-lime: #e4f35c; /* chips only (counts, "Best"); text on lime is ink */
   /* Status, taken from the three meshes: dots, ticks, bars. The -ink step is for status text on white (>= 4.5:1) */
   --color-fresh: #3fa047;
@@ -38,7 +38,7 @@
 /* DESIGN.md v5 HUD glass (2026-12-05): every floating pane over the full-screen 3D kitchen (the right panel, the Home
    bento, the phone sheet) is real frosted glass: white 58 % over a 32 px blur of the room, a white rim, a light catch
    on the top edge and a soft drop shadow. The room is drawn only when something changes (frameloop "demand"), so the
-   blur is redone only then. No refraction on these big panes (LiquidGlass is for the small `glass` bars only) */
+   blur is redone only then. No refraction on these cards (LiquidGlass bends the small `glass` bars and, at rest, the one `panel`) */
 @utility card {
   border: 1px solid rgb(255 255 255 / 0.75);
   border-radius: 24px;

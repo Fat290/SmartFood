@@ -25,6 +25,7 @@ import {
   type Sprite,
   type Texture,
 } from "three";
+import { glassMoving } from "@/lib/LiquidGlass";
 import { gsap, motionDuration, useGSAP } from "@/lib/motion";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { prepare, reactorOf } from "./reactions";
@@ -186,6 +187,8 @@ function CameraRig() {
   const scene = useThree((s) => s.scene);
   const mobile = useIsMobile();
   const shift = useRef({ x: 0, y: 0 });
+
+  useFrame(() => glassMoving()); // a drawn frame changes what the big glass pane bends: it only blurs meanwhile
 
   // Field of view and lens shift follow the screen and the HUD; damped per frame so a panel that widens slides the
   // room along with it. frameloop "demand": asks for the next frame until it has settled

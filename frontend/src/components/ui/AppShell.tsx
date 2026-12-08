@@ -42,6 +42,7 @@ import { MealPlan } from "@/components/ui/MealPlan";
 import { CookIdeas } from "@/components/ui/CookIdeas";
 import { ScanHistory } from "@/components/ui/ScanHistory";
 import { FridgeStudio } from "@/components/fridge/FridgeStudio";
+import { glassMoving } from "@/lib/LiquidGlass";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { NotificationsSheet } from "@/components/ui/NotificationsSheet";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
@@ -559,6 +560,7 @@ function BottomSheet({ children }: { children: ReactNode }) {
     d.at = at;
     d.time = e.timeStamp;
     el.style.transform = `translateY(${at}px)`;
+    glassMoving(200); // the sheet only blurs under the finger
   };
   const up = () => {
     const d = drag.current;
@@ -575,6 +577,7 @@ function BottomSheet({ children }: { children: ReactNode }) {
     }
     el.style.transition = "";
     el.style.transform = `translateY(${SNAP[SNAPS[best]]})`;
+    glassMoving(450); // and while it slides to its snap (400 ms)
     setSheet(SNAPS[best]);
   };
 
@@ -595,7 +598,10 @@ function BottomSheet({ children }: { children: ReactNode }) {
         type="button"
         data-handle
         aria-label={t("sheet")}
-        onClick={() => setSheet(sheet === "peek" ? "half" : sheet === "half" ? "full" : "half")}
+        onClick={() => {
+          glassMoving(450);
+          setSheet(sheet === "peek" ? "half" : sheet === "half" ? "full" : "half");
+        }}
         // The band above the edge takes the swipe that lands a little high: it turned the room instead (user 2026-12-08)
         className="relative flex h-9 w-full shrink-0 cursor-grab touch-none items-center justify-center before:absolute before:inset-x-0 before:-top-6 before:h-6"
       >
@@ -720,7 +726,7 @@ export function AppShell() {
             {tab === "overview" ? <ExploreButton long className="fixed bottom-6 left-6 z-10" /> : null}
             {/* Home: used vs thrown away in a glass panel of its own, over the room (user decision 2026-12-08) */}
             {tab === "overview" && stocked ? (
-              <aside className="hud-in fixed bottom-20 left-6 z-10 w-104 max-w-[calc(100vw-3rem)]">
+              <aside data-glass className="hud-in fixed bottom-20 left-6 z-10 w-104 max-w-[calc(100vw-3rem)]">
                 <ConsumptionChart />
               </aside>
             ) : null}
