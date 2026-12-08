@@ -276,7 +276,7 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
     // Desktop: fills the panel; the left column stays put, only the item list scrolls, the save button stays in view
     <div ref={root} className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,460fr)_minmax(0,554fr)]">
       {/* Left: camera / photo, then the scan history */}
-      <div className="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+      <div className="flex flex-col gap-2 lg:-my-4 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:masked-edges">
         <div className="drawer-row relative aspect-4/3 shrink-0 overflow-hidden rounded-2xl bg-tile">
           {photo ? (
             <>
@@ -325,7 +325,7 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
             </div>
           )}
         </div>
-        <div className="drawer-row grid shrink-0 grid-cols-2 gap-2">
+        <div className="drawer-row grid shrink-0 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
           <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink/8 bg-tile px-4 text-[14px] font-medium transition-[transform,background-color] hover:bg-pill active:scale-[0.97] has-focus-visible:outline-2 has-focus-visible:outline-ink">
             <input
               type="file"

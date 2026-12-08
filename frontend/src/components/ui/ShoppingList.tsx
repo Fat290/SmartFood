@@ -74,7 +74,7 @@ function IdeaCard({ idea, onAdd, onDismiss, busy }: { idea: IdeaRead; onAdd: (q:
       <div className="flex items-center justify-between gap-1">
         <Stepper value={qty} unit={idea.unit} label={t("amountOf", { name: idea.name })} onChange={setQty} disabled={busy} />
         <button type="button" disabled={busy} onClick={() => onAdd(qty)} aria-label={t("addIdea", { name: idea.name })} className={`${ICON_BTN} bg-ink text-white hover:bg-ink/85`}>
-          <Plus size={16} strokeWidth={1.75} aria-hidden />
+          <Plus size={16} strokeWidth={1.5} aria-hidden />
         </button>
       </div>
     </li>
@@ -360,7 +360,7 @@ export function ShoppingSheet({ open, onClose }: { open: boolean; onClose: () =>
       aria-labelledby="cart-title"
       onClose={close}
       onClick={(e) => e.target === e.currentTarget && close()}
-      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-ink/25 [&:modal]:overscroll-contain sm:p-3"
+      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-ink/25 backdrop:backdrop-blur-sm [&:modal]:overscroll-contain sm:p-3"
     >
       {open ? (
         <div className="cart-body card flex h-full flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] max-sm:rounded-none">

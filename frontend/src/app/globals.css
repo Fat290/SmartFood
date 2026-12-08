@@ -35,25 +35,57 @@
   --default-transition-duration: 160ms;
 }
 
-/* DESIGN.md card: frosted glass over the colour blobs of the page. White 62% with a 24 px blur, a white rim and
-   an inner top highlight; ink text on it stays above 4.5:1 because the blobs are pale */
-/* No backdrop-filter (2026-11-21): the page behind is already soft colour blobs, so blurring it changed little, but
-   every sliding or fading card and every scroll on a phone re-blurred the backdrop each frame (the main jank).
-   A slightly more opaque white keeps the glass look */
-/* Liquid glass (user decision 2026-11-27): clear white over the drifting colour of the page (body::before), a light
-   catch across the top left, a bright rim on top and a faint one below like the edge of real glass. Still no
-   backdrop-filter: the colour behind is soft already, so the glass shows it without the per-frame re-blur */
+/* DESIGN.md v5 HUD glass (2026-12-05): every floating pane over the full-screen 3D kitchen (the right panel, the Home
+   bento, the phone sheet) is real frosted glass: white 58 % over a 32 px blur of the room, a white rim, a light catch
+   on the top edge and a soft drop shadow. The room is drawn only when something changes (frameloop "demand"), so the
+   blur is redone only then. No refraction on these big panes (LiquidGlass is for the small `glass` bars only) */
 @utility card {
   border: 1px solid rgb(255 255 255 / 0.75);
   border-radius: 24px;
-  background:
-    linear-gradient(135deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 40%),
-    rgb(255 255 255 / 0.42);
+  background: rgb(255 255 255 / 0.45); /* the nav bar's glass (2026-12-05; was 58 %, blur 32) */
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
   box-shadow:
     inset 0 1px 1px rgb(255 255 255 / 0.95),
-    inset 0 -1px 1px rgb(255 255 255 / 0.45),
-    inset 0 0 24px rgb(255 255 255 / 0.25),
-    0 16px 40px -16px rgb(16 16 20 / 0.16);
+    0 1px 2px rgb(16 16 20 / 0.06),
+    0 20px 48px -16px rgb(16 16 20 / 0.24);
+}
+
+/* A card inside a HUD pane (the panel's sections, the sheet's cards) is a light tile, not a second pane: a second
+   backdrop blur over the first costs a pass and only greys it. Mesh cards keep their colour */
+@layer utilities {
+  .hud .card:not([class*="mesh-"]) {
+    background: rgb(255 255 255 / 0.5);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.9);
+  }
+}
+
+/* The right panel and the phone sheet: clear liquid glass like the nav bar (user decision 2026-12-05: "transparent like
+   the navbar"; was near-solid white 94 %). A little more blur than the bar keeps the text readable over the room. Big
+   cards inside are a thinner pane of the same glass (no second blur: the panel already blurs what is behind) */
+@utility panel {
+  border: 1px solid rgb(255 255 255 / 0.65);
+  border-radius: 28px;
+  background: rgb(255 255 255 / 0.45);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.9),
+    inset 0 -1px 1px rgb(255 255 255 / 0.35),
+    0 24px 56px -20px rgb(16 16 20 / 0.3);
+}
+@layer utilities {
+  .panel .card:not([class*="mesh-"]) {
+    border-color: rgb(255 255 255 / 0.7);
+    background: rgb(255 255 255 / 0.38);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow:
+      inset 0 1px 1px rgb(255 255 255 / 0.9),
+      0 8px 24px -14px rgb(16 16 20 / 0.2);
+  }
 }
 
 /* Small cards rise 4 px on hover and spring back (user decision 2026-11-26: livelier motion). `translate`, not
@@ -67,10 +99,18 @@
   }
 }
 
-/* Sheets and panels that float over the app (notifications, settings, the assistant, reports): without a backdrop
-   blur the cards behind would show through, so these are near-opaque */
+/* Sheets that float over the app (notifications, cart, settings, the assistant, reports): the nav bar's clear glass
+   (user decision 2026-12-05; were solid). A stronger blur than the bar smears the page's text behind them, which showed
+   through on a phone when they had no blur. Cards inside are a thinner pane, without a second blur */
 dialog .card {
-  background: rgb(250 250 251); /* solid: at 97 % the page's dark text and badges still showed through on a phone */
+  background: rgb(255 255 255 / 0.5);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+}
+dialog .card .card {
+  background: rgb(255 255 255 / 0.55);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* Frosted sheen for gradient surfaces: a white wash over the top of the element, under its content */
@@ -139,14 +179,6 @@ dialog .card {
 @utility tint-mint {
   background: radial-gradient(circle at 88% 92%, #a3d48e 0%, #d3ebc4 40%, #eff7e9 100%);
   box-shadow: inset 0 0 20px 2px rgb(255 255 255 / 0.35);
-}
-
-/* DESIGN.md studio-card: a pale peach and green wash behind the transparent WebGL canvas, on the glass */
-@utility studio-glow {
-  background:
-    radial-gradient(60% 55% at 78% 92%, rgb(248 214 176 / 0.45), transparent 70%),
-    radial-gradient(55% 50% at 18% 12%, rgb(200 228 176 / 0.4), transparent 70%),
-    rgb(255 255 255 / 0.62);
 }
 
 /* DESIGN.md masked edges: every vertical scroll area fades 24 px at top and bottom instead of cutting rows;
@@ -274,30 +306,6 @@ dialog .card {
 
 html {
   background: var(--color-canvas);
-}
-
-/* The page behind the glass (2026-11-27, reverses the flat page of 2026-11-22): pale fields of green, orange and
-   lime (the pink one went 2026-11-27: the lower cards turned pink), drifting slowly. One fixed layer, moved by transform only (compositor, painted once);
-   it rests under reduced motion */
-body::before {
-  content: "";
-  position: fixed;
-  inset: -25%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(36% 30% at 26% 30%, rgb(63 160 71 / 0.32), transparent 70%),
-    radial-gradient(32% 28% at 76% 24%, rgb(240 122 26 / 0.26), transparent 70%),
-    radial-gradient(28% 24% at 22% 78%, rgb(228 243 92 / 0.34), transparent 70%);
-  @media (prefers-reduced-motion: no-preference) {
-    animation: page-drift 40s ease-in-out infinite alternate;
-  }
-}
-@keyframes page-drift {
-  to {
-    translate: 6% -4%;
-    rotate: 8deg;
-  }
 }
 
 body {

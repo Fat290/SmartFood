@@ -1,5 +1,6 @@
 "use client";
 
+import { Bone } from "@/components/ui/Skeleton";
 import { useShared } from "@/components/ui/Who";
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -86,7 +87,7 @@ export function EntryCheck({ item }: { item: FoodItem }) {
             ))}
           </ol>
         ) : (
-          <p className="text-[12px] leading-4 text-body">{history.isPending ? t("loading") : t("never")}</p>
+          history.isPending ? <Bone className="h-3 w-1/2" /> : <p className="text-[12px] leading-4 text-body">{t("never")}</p>
         )}
       </section>
 

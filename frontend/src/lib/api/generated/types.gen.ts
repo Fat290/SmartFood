@@ -29,6 +29,54 @@ export type ActionRead = {
 };
 
 /**
+ * ActivityRead
+ */
+export type ActivityRead = {
+    /**
+     * At
+     *
+     * When
+     */
+    at: string;
+    /**
+     * Kind
+     *
+     * added (put in the kitchen), used, discarded, or cart (put on the shopping list)
+     */
+    kind: 'added' | 'used' | 'discarded' | 'cart';
+    /**
+     * User Id
+     *
+     * Who did it
+     */
+    user_id: string | null;
+    /**
+     * By
+     *
+     * Their full name
+     */
+    by: string | null;
+    /**
+     * Name
+     *
+     * The food
+     */
+    name: string;
+    /**
+     * Quantity
+     *
+     * How much was used, thrown away or is to buy; null for an added food
+     */
+    quantity: number | null;
+    /**
+     * Unit
+     *
+     * Unit of quantity
+     */
+    unit: 'pcs' | 'g' | 'kg' | 'ml' | 'l' | 'pack' | 'bunch' | 'bulb' | null;
+};
+
+/**
  * AuthResponse
  */
 export type AuthResponse = {
@@ -99,9 +147,33 @@ export type BarcodeRead = {
 };
 
 /**
+ * Body_cook_upload_cook_photo
+ */
+export type BodyCookUploadCookPhoto = {
+    /**
+     * File
+     *
+     * Photo of the cooked dish, JPEG, PNG or WebP, at most 10 MB
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_meals_analyze_meal
  */
 export type BodyMealsAnalyzeMeal = {
+    /**
+     * File
+     *
+     * Photo of the dish, JPEG, PNG or WebP, at most 10 MB
+     */
+    file: Blob | File;
+};
+
+/**
+ * Body_meals_upload_meal_photo
+ */
+export type BodyMealsUploadMealPhoto = {
     /**
      * File
      *
@@ -475,6 +547,204 @@ export type ConversationRead = {
      * Last message time; the list is newest first
      */
     updated_at: string;
+};
+
+/**
+ * CookAsk
+ */
+export type CookAsk = {
+    /**
+     * Servings
+     *
+     * People to cook for
+     */
+    servings?: number;
+    /**
+     * Max Minutes
+     *
+     * Longest total time; null: any
+     */
+    max_minutes?: number | null;
+    /**
+     * Equipment
+     *
+     * Tools for this meal; null: those in the kitchen profile
+     */
+    equipment?: Array<'pan' | 'airfryer' | 'microwave' | 'steamer' | 'ricecooker' | 'hob' | 'oven'> | null;
+    /**
+     * Styles
+     *
+     * Kinds of dish wanted this time; empty: any
+     */
+    styles?: Array<'quick' | 'light' | 'soup' | 'stirfry' | 'snack'>;
+};
+
+/**
+ * CookDishRead
+ */
+export type CookDishRead = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Style
+     *
+     * Picks the card's icon and colour
+     */
+    style: 'soup' | 'stirfry' | 'braise' | 'steam' | 'grill' | 'salad' | 'rice_noodle' | 'other';
+    /**
+     * Minutes
+     *
+     * Total time, preparation included
+     */
+    minutes: number;
+    /**
+     * Servings
+     *
+     * People the quantities are for
+     */
+    servings: number;
+    /**
+     * Summary
+     *
+     * One line on the dish; may be empty
+     */
+    summary: string;
+    /**
+     * Ingredients
+     */
+    ingredients: Array<CookIngredientRead>;
+    /**
+     * Steps
+     */
+    steps: Array<string>;
+    /**
+     * Saved
+     *
+     * Kept with the heart: survives new batches
+     */
+    saved: boolean;
+    /**
+     * Photo Url
+     *
+     * The user's photo once cooked
+     */
+    photo_url: string | null;
+};
+
+/**
+ * CookIdeasRead
+ */
+export type CookIdeasRead = {
+    /**
+     * Dishes
+     *
+     * Saved dishes first, then the latest batch
+     */
+    dishes: Array<CookDishRead>;
+    /**
+     * Stale
+     *
+     * The kitchen changed (food added, used up or changed state) since the last batch
+     */
+    stale: boolean;
+    /**
+     * Available
+     *
+     * False when the AI is not set up on this server
+     */
+    available: boolean;
+};
+
+/**
+ * CookIngredientRead
+ */
+export type CookIngredientRead = {
+    /**
+     * Label
+     *
+     * Ingredient name
+     */
+    label: string;
+    /**
+     * Quantity
+     *
+     * Amount for the dish's servings; for kitchen food in its entry's unit
+     */
+    quantity: number | null;
+    /**
+     * Unit
+     *
+     * Unit of quantity
+     */
+    unit: 'pcs' | 'g' | 'kg' | 'ml' | 'l' | 'pack' | 'bunch' | 'bulb' | null;
+    /**
+     * Staple
+     *
+     * Seasoning or staple assumed at home: never to buy
+     */
+    staple: boolean;
+    /**
+     * Entry Id
+     *
+     * Kitchen entry it is taken from now; null: not at home
+     */
+    entry_id: string | null;
+    /**
+     * Quantity Left
+     *
+     * How much that entry still holds, in its unit
+     */
+    quantity_left: number | null;
+    /**
+     * Use Soon
+     *
+     * That entry should be used soon
+     */
+    use_soon: boolean;
+    /**
+     * Grams
+     *
+     * Edible grams in one serving (for logging the meal)
+     */
+    grams: number;
+    /**
+     * Fdc Id
+     *
+     * USDA FoodData Central food it counts as when the meal is logged
+     */
+    fdc_id: number | null;
+};
+
+/**
+ * CookSave
+ */
+export type CookSave = {
+    /**
+     * Saved
+     */
+    saved: boolean;
+};
+
+/**
+ * CookWeekRead
+ */
+export type CookWeekRead = {
+    /**
+     * Days
+     */
+    days: Array<PlannedDinnerRead>;
+    /**
+     * Leftovers
+     *
+     * Food to use soon that no dinner uses
+     */
+    leftovers: Array<LeftoverRead>;
 };
 
 /**
@@ -1080,6 +1350,24 @@ export type JoinRequest = {
 };
 
 /**
+ * KitchenActivityRead
+ */
+export type KitchenActivityRead = {
+    /**
+     * Events
+     *
+     * The last 7 days, newest first, at most 200
+     */
+    events: Array<ActivityRead>;
+    /**
+     * Members
+     *
+     * Per person over the last 30 days (counts, no rank); nobody with nothing
+     */
+    members: Array<MemberActivityRead>;
+};
+
+/**
  * KitchenProfile
  *
  * What the recipe advisor knows about the kitchen. Unknown stored keys are ignored on read.
@@ -1180,6 +1468,24 @@ export type KitchenProfileUpdate = {
 };
 
 /**
+ * LeftoverRead
+ */
+export type LeftoverRead = {
+    /**
+     * Entry Id
+     */
+    entry_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Freshness
+     */
+    freshness: string | null;
+};
+
+/**
  * LoginRequest
  */
 export type LoginRequest = {
@@ -1213,6 +1519,12 @@ export type MealCreate = {
      * Day it was eaten; default today
      */
     eaten_on?: string | null;
+    /**
+     * Meal Type
+     *
+     * Meal of the day; the app guesses it from the local hour
+     */
+    meal_type?: 'breakfast' | 'lunch' | 'dinner' | 'snack' | null;
     /**
      * Ingredients
      *
@@ -1392,6 +1704,18 @@ export type MealRead = {
      */
     eaten_on: string;
     /**
+     * Meal Type
+     *
+     * Meal of the day; null on meals logged before meal types
+     */
+    meal_type: 'breakfast' | 'lunch' | 'dinner' | 'snack' | null;
+    /**
+     * Photo Url
+     *
+     * The dish photo; null when typed in or not uploaded
+     */
+    photo_url: string | null;
+    /**
      * Ingredients
      *
      * Ingredients with their figures
@@ -1411,6 +1735,86 @@ export type MealRead = {
      * When it was logged
      */
     created_at: string;
+};
+
+/**
+ * MealSummaryDayRead
+ */
+export type MealSummaryDayRead = {
+    /**
+     * Day
+     *
+     * A day with at least one meal logged
+     */
+    day: string;
+    /**
+     * Meals
+     *
+     * Meals logged that day
+     */
+    meals: number;
+    /**
+     * Kcal
+     *
+     * Energy of the day, from USDA FoodData Central
+     */
+    kcal: number;
+    /**
+     * Photo Url
+     *
+     * The day's first dish photo; null: none
+     */
+    photo_url: string | null;
+};
+
+/**
+ * MealSummaryRead
+ *
+ * Several days of the log at a glance: the week strip and the month journey.
+ */
+export type MealSummaryRead = {
+    /**
+     * Days
+     *
+     * Logged days in the range, oldest first; days with none are left out
+     */
+    days: Array<MealSummaryDayRead>;
+    /**
+     * Streak
+     *
+     * Days in a row with a meal logged, ending today (today not logged yet does not break it)
+     */
+    streak: number;
+};
+
+/**
+ * MemberActivityRead
+ */
+export type MemberActivityRead = {
+    /**
+     * User Id
+     *
+     * Who
+     */
+    user_id: string;
+    /**
+     * Added
+     *
+     * Foods they put in the kitchen
+     */
+    added: number;
+    /**
+     * Used
+     *
+     * Usage records they made
+     */
+    used: number;
+    /**
+     * Discarded
+     *
+     * Waste records they made
+     */
+    discarded: number;
 };
 
 /**
@@ -1645,6 +2049,20 @@ export type PlannedDayRead = {
      * null: no recipe fits with what is left
      */
     meal: RecipeSuggestionRead | null;
+};
+
+/**
+ * PlannedDinnerRead
+ */
+export type PlannedDinnerRead = {
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * null: no dish fits that day
+     */
+    dish: CookDishRead | null;
 };
 
 /**
@@ -2536,6 +2954,12 @@ export type SummaryRead = {
      * Used vs discarded per day, oldest first, today last
      */
     last_7_days: Array<DayOutcomeRead>;
+    /**
+     * Last 30 Days
+     *
+     * The same over 30 days (the chart's longer range)
+     */
+    last_30_days: Array<DayOutcomeRead>;
 };
 
 /**
@@ -3592,6 +4016,31 @@ export type InventoryWasteReportResponses = {
 
 export type InventoryWasteReportResponse = InventoryWasteReportResponses[keyof InventoryWasteReportResponses];
 
+export type InventoryKitchenActivityData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/inventory/activity';
+};
+
+export type InventoryKitchenActivityErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type InventoryKitchenActivityError = InventoryKitchenActivityErrors[keyof InventoryKitchenActivityErrors];
+
+export type InventoryKitchenActivityResponses = {
+    /**
+     * Successful Response
+     */
+    200: KitchenActivityRead;
+};
+
+export type InventoryKitchenActivityResponse = InventoryKitchenActivityResponses[keyof InventoryKitchenActivityResponses];
+
 export type InventoryWasteReportCsvData = {
     body?: never;
     path?: never;
@@ -4560,6 +5009,74 @@ export type MealsCreateMealResponses = {
 
 export type MealsCreateMealResponse = MealsCreateMealResponses[keyof MealsCreateMealResponses];
 
+export type MealsUploadMealPhotoData = {
+    body: BodyMealsUploadMealPhoto;
+    path: {
+        /**
+         * Meal Id
+         */
+        meal_id: string;
+    };
+    query?: never;
+    url: '/api/v1/meals/{meal_id}/photo';
+};
+
+export type MealsUploadMealPhotoErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MealsUploadMealPhotoError = MealsUploadMealPhotoErrors[keyof MealsUploadMealPhotoErrors];
+
+export type MealsUploadMealPhotoResponses = {
+    /**
+     * Successful Response
+     */
+    200: MealRead;
+};
+
+export type MealsUploadMealPhotoResponse = MealsUploadMealPhotoResponses[keyof MealsUploadMealPhotoResponses];
+
+export type MealsMealSummaryData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Start
+         *
+         * First day, YYYY-MM-DD
+         */
+        start: string;
+        /**
+         * End
+         *
+         * Last day, YYYY-MM-DD; at most 62 days after start
+         */
+        end: string;
+    };
+    url: '/api/v1/meals/summary';
+};
+
+export type MealsMealSummaryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MealsMealSummaryError = MealsMealSummaryErrors[keyof MealsMealSummaryErrors];
+
+export type MealsMealSummaryResponses = {
+    /**
+     * Successful Response
+     */
+    200: MealSummaryRead;
+};
+
+export type MealsMealSummaryResponse = MealsMealSummaryResponses[keyof MealsMealSummaryResponses];
+
 export type MealsDeleteMealData = {
     body?: never;
     path: {
@@ -4589,6 +5106,177 @@ export type MealsDeleteMealResponses = {
 };
 
 export type MealsDeleteMealResponse = MealsDeleteMealResponses[keyof MealsDeleteMealResponses];
+
+export type CookListCookIdeasData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/cook/ideas';
+};
+
+export type CookListCookIdeasErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookListCookIdeasError = CookListCookIdeasErrors[keyof CookListCookIdeasErrors];
+
+export type CookListCookIdeasResponses = {
+    /**
+     * Successful Response
+     */
+    200: CookIdeasRead;
+};
+
+export type CookListCookIdeasResponse = CookListCookIdeasResponses[keyof CookListCookIdeasResponses];
+
+export type CookAskCookIdeasData = {
+    body: CookAsk;
+    headers?: {
+        /**
+         * Accept-Language
+         */
+        'accept-language'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/cook/ideas';
+};
+
+export type CookAskCookIdeasErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookAskCookIdeasError = CookAskCookIdeasErrors[keyof CookAskCookIdeasErrors];
+
+export type CookAskCookIdeasResponses = {
+    /**
+     * Successful Response
+     */
+    200: CookIdeasRead;
+};
+
+export type CookAskCookIdeasResponse = CookAskCookIdeasResponses[keyof CookAskCookIdeasResponses];
+
+export type CookSaveCookIdeaData = {
+    body: CookSave;
+    path: {
+        /**
+         * Idea Id
+         */
+        idea_id: string;
+    };
+    query?: never;
+    url: '/api/v1/cook/ideas/{idea_id}';
+};
+
+export type CookSaveCookIdeaErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookSaveCookIdeaError = CookSaveCookIdeaErrors[keyof CookSaveCookIdeaErrors];
+
+export type CookSaveCookIdeaResponses = {
+    /**
+     * Successful Response
+     */
+    200: CookDishRead;
+};
+
+export type CookSaveCookIdeaResponse = CookSaveCookIdeaResponses[keyof CookSaveCookIdeaResponses];
+
+export type CookUploadCookPhotoData = {
+    body: BodyCookUploadCookPhoto;
+    path: {
+        /**
+         * Idea Id
+         */
+        idea_id: string;
+    };
+    query?: never;
+    url: '/api/v1/cook/ideas/{idea_id}/photo';
+};
+
+export type CookUploadCookPhotoErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookUploadCookPhotoError = CookUploadCookPhotoErrors[keyof CookUploadCookPhotoErrors];
+
+export type CookUploadCookPhotoResponses = {
+    /**
+     * Successful Response
+     */
+    200: CookDishRead;
+};
+
+export type CookUploadCookPhotoResponse = CookUploadCookPhotoResponses[keyof CookUploadCookPhotoResponses];
+
+export type CookCookMealDraftData = {
+    body?: never;
+    path: {
+        /**
+         * Idea Id
+         */
+        idea_id: string;
+    };
+    query?: never;
+    url: '/api/v1/cook/ideas/{idea_id}/meal';
+};
+
+export type CookCookMealDraftErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookCookMealDraftError = CookCookMealDraftErrors[keyof CookCookMealDraftErrors];
+
+export type CookCookMealDraftResponses = {
+    /**
+     * Successful Response
+     */
+    200: DishDraftRead;
+};
+
+export type CookCookMealDraftResponse = CookCookMealDraftResponses[keyof CookCookMealDraftResponses];
+
+export type CookCookWeekData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/cook/week';
+};
+
+export type CookCookWeekErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookCookWeekError = CookCookWeekErrors[keyof CookCookWeekErrors];
+
+export type CookCookWeekResponses = {
+    /**
+     * Successful Response
+     */
+    200: CookWeekRead;
+};
+
+export type CookCookWeekResponse = CookCookWeekResponses[keyof CookCookWeekResponses];
 
 export type NotificationsPushStatusData = {
     body?: never;

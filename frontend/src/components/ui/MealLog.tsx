@@ -1,7 +1,7 @@
 "use client";
 
 import { RowsSkeleton } from "@/components/ui/Skeleton";
-import { useDeferredValue, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, Check, ChevronLeft, ChevronRight, PenLine, Plus, Search, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -10,7 +10,9 @@ import {
   mealsCreateMealMutation,
   mealsDeleteMealMutation,
   mealsMealDayOptions,
+  mealsMealSummaryOptions,
   mealsSearchFoodsOptions,
+  mealsUploadMealPhotoMutation,
   usersReadKitchenProfileOptions,
   usersUpdateKitchenProfileMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
@@ -19,21 +21,31 @@ import { errorText } from "@/lib/auth";
 import { preparePhoto } from "@/lib/image";
 import { gsap, leave, motionDuration, POP, popIn, useGSAP, useListMotion } from "@/lib/motion";
 import { Count } from "@/components/ui/Count";
+import { useSceneStore } from "@/store/useSceneStore";
 
 /** One ingredient of the dish being logged. The figures are USDA FoodData Central per 100 g times these grams. */
 type Part = { id: string; label: string; grams: number; food: FoodRead | null; searching?: boolean };
 type Nutrients = Record<string, unknown[]>;
+type Slot = NonNullable<MealRead["meal_type"]>;
 
+const SLOTS: Slot[] = ["breakfast", "lunch", "dinner", "snack"];
 const MACROS = ["protein", "fat", "carbohydrate", "fiber"] as const;
 const MAX_GRAMS = 3000;
 const amount = (n: Nutrients | undefined, key: string) => Number(n?.[key]?.[0] ?? 0);
-const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const shift = (day: string, by: number) => {
+export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const shiftDay = (day: string, by: number) => {
   const d = new Date(`${day}T00:00`);
   d.setDate(d.getDate() + by);
   return isoDay(d);
 };
 const newId = () => Math.random().toString(36).slice(2);
+/** The meal of the day at a local time (user decision 2026-12-05): before 10 breakfast, 10-15 lunch, 17-22 dinner,
+ * any other hour a snack. Also files meals logged before meal types existed. */
+const slotAt = (d: Date): Slot => {
+  const h = d.getHours();
+  return h < 10 ? "breakfast" : h < 15 ? "lunch" : h >= 17 && h < 22 ? "dinner" : "snack";
+};
+const slotOf = (m: MealRead) => m.meal_type ?? slotAt(new Date(m.created_at));
 
 /** Shown figures of a part, scaled from the USDA row exactly as the backend does when it saves (domain/meals.py). */
 function scaled(p: Part): Nutrients {
@@ -46,59 +58,69 @@ function sum(all: Nutrients[]): Nutrients {
   return out;
 }
 
-/** Meals tab (meal-3.7): photograph a cooked dish, correct what the model saw, log it; one day of the log beside it. */
-export function MealLog() {
+/** Meals tab, one day (redesign 2026-12-05): the week strip, kcal ring and macros of the day; photograph or type a
+ * dish, correct what the model saw, file it under breakfast / lunch / dinner / snack; the day's meals by meal. The
+ * photo is uploaded once the meal is saved (a cancelled draft keeps nothing). */
+export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => void }) {
   const t = useTranslations("meals");
   const format = useFormatter();
   const queryClient = useQueryClient();
   const today = isoDay(new Date());
-  const [day, setDay] = useState(today);
-  const [dish, setDish] = useState<string | null>(null); // null: no draft open
-  const [parts, setParts] = useState<Part[]>([]);
+  // A dish just cooked in the Cook tab arrives as an open draft (its one-portion USDA match and the photo taken)
+  const [arrived] = useState(() => useSceneStore.getState().mealDraft);
+  useEffect(() => void (arrived && useSceneStore.getState().setMealDraft(null)), [arrived]);
+  const [dish, setDish] = useState<string | null>(arrived?.draft.dish ?? null); // null: no draft open
+  const [parts, setParts] = useState<Part[]>(() => (arrived?.draft.ingredients ?? []).map((i) => ({ id: newId(), label: i.label, grams: i.grams, food: i.food ?? null })));
+  const [slot, setSlot] = useState<Slot>(() => slotAt(new Date()));
+  const [photo, setPhoto] = useState<File | null>(arrived?.photo ?? null); // the analysed photo, kept until the meal is saved
   const [pickError, setPickError] = useState<string | null>(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
 
   const log = useQuery(mealsMealDayOptions({ query: { day } }));
+  const open = (next: string) => {
+    setSlot(slotAt(new Date()));
+    setPhotoFailed(false);
+    setDish(next);
+  };
   const analyze = useMutation({
     ...mealsAnalyzeMealMutation(),
     onSuccess: (d) => {
-      setDish(d.dish);
+      open(d.dish);
       setParts(d.ingredients.map((i) => ({ id: newId(), label: i.label, grams: i.grams, food: i.food ?? null })));
     },
   });
+  const upload = useMutation(mealsUploadMealPhotoMutation());
+  const close = () => {
+    setDish(null);
+    setParts([]);
+    setPhoto(null);
+    analyze.reset();
+  };
   const save = useMutation({
     ...mealsCreateMealMutation(),
-    onSuccess: () => {
-      setDish(null);
-      setParts([]);
-      setDay(today);
-      queryClient.invalidateQueries();
+    onSuccess: async (meal) => {
+      const file = photo;
+      close();
+      if (file) await upload.mutateAsync({ path: { meal_id: meal.id }, body: { file } }).catch(() => setPhotoFailed(true));
+      await queryClient.invalidateQueries();
     },
   });
   const remove = useMutation({ ...mealsDeleteMealMutation(), onSuccess: () => queryClient.invalidateQueries() });
 
   const draft = useRef<HTMLDivElement>(null);
   const logBox = useRef<HTMLElement>(null);
-  const way = useRef(0); // -1 an earlier day, 1 a later one
   // The draft pops up part by part when it opens; added or removed parts slide the others into place
   useGSAP(() => void (dish !== null && popIn(".draft-in", { stagger: 0.04 })), { dependencies: [dish !== null], scope: draft });
   useListMotion(draft, parts.map((p) => p.id).join());
-  // Another day: its meals come in from the side you moved towards; added or removed meals slide the rest
-  useGSAP(
-    () => {
-      if (log.isSuccess) popIn(".meal-row", {}, { x: 28 * way.current });
-    },
-    { dependencies: [day, log.isSuccess], scope: logBox },
-  );
+  // Another day: its meals pop in; added or removed meals slide the rest
+  useGSAP(() => void (log.isSuccess && popIn(".meal-row", { stagger: 0.04 })), { dependencies: [day, log.isSuccess], scope: logBox });
   useListMotion(logBox, (log.data?.meals ?? []).map((m) => m.id).join());
-  const goDay = (by: number) => {
-    way.current = by;
-    setDay(shift(day, by));
-  };
 
   const update = (id: string, patch: Partial<Part>) => setParts((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const draftTotals = sum(parts.map(scaled));
   const uncounted = parts.filter((p) => !p.food).length;
   const valid = dish !== null && dish.trim() && parts.length > 0 && parts.every((p) => p.label.trim() && p.grams > 0);
+  const dayName = day === today ? t("today") : format.dateTime(new Date(`${day}T00:00`), { weekday: "long", day: "numeric", month: "long" });
 
   async function pick(file: File) {
     setPickError(null);
@@ -107,15 +129,23 @@ export function MealLog() {
       setPickError(t(ready === "type" ? "photoType" : "photoSize"));
       return;
     }
+    setPhoto(ready);
     analyze.mutate({ body: { file: ready } });
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      {/* Left: photo, then the draft to correct */}
-      <section aria-label={t("draftTitle")} className="flex flex-col gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      {/* Left: the week, then the day at a glance */}
+      <section aria-label={dayName} className="flex flex-col gap-3">
+        <WeekStrip day={day} onDay={onDay} target={log.data?.target_kcal ?? null} />
+        <DayRing day={dayName} eaten={amount(log.data?.totals, "energy_kcal")} target={log.data?.target_kcal ?? null} />
+        <Macros totals={log.data?.totals ?? {}} />
+      </section>
+
+      {/* Right: log a dish, then the day's meals by meal */}
+      <section ref={logBox} aria-label={t("logTitle")} className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-2">
-          <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink/8 bg-tile px-4 text-[14px] font-medium transition-[transform,background-color] hover:bg-pill active:scale-[0.97] has-focus-visible:outline-2 has-focus-visible:outline-ink">
+          <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-white transition-[transform,background-color] hover:bg-ink/85 active:scale-[0.97] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -134,10 +164,11 @@ export function MealLog() {
           <button
             type="button"
             onClick={() => {
-              setDish("");
+              setPhoto(null);
               setParts([{ id: newId(), label: "", grams: 100, food: null, searching: true }]);
+              open("");
             }}
-            className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink/8 bg-tile px-4 text-[14px] font-medium transition-[transform,background-color] hover:bg-pill active:scale-[0.97]"
+            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-white/70 px-4 text-[14px] font-medium ring-1 ring-inset ring-ink/8 transition-[transform,background-color] hover:bg-white active:scale-[0.97]"
           >
             <PenLine size={16} strokeWidth={1.5} aria-hidden />
             {t("byHand")}
@@ -153,13 +184,33 @@ export function MealLog() {
             {pickError ?? (analyze.error && "detail" in analyze.error ? errorText(analyze.error) : t("readFailed"))}
           </p>
         ) : null}
+        {photoFailed ? (
+          <p role="alert" className="rounded-2xl bg-tile p-4 text-[13px] leading-5 text-semi-ink">
+            {t("photoFailed")}
+          </p>
+        ) : null}
 
         {dish !== null ? (
-          <div ref={draft} className="relative flex flex-col gap-2 rounded-2xl bg-tile p-3">
+          <div ref={draft} className="card relative flex flex-col gap-2 p-3">
             <label className="draft-in flex flex-col gap-1 text-[12px] font-medium leading-4 text-body">
               {t("dish")}
               <input value={dish} onChange={(e) => setDish(e.target.value)} maxLength={120} placeholder={t("dishPlaceholder")} className="field text-[15px]! font-medium" />
             </label>
+            {/* Which meal: guessed from the hour, one tap to change */}
+            <div role="radiogroup" aria-label={t("slotPick")} className="draft-in flex flex-wrap gap-1.5">
+              {SLOTS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  role="radio"
+                  aria-checked={slot === s}
+                  onClick={() => setSlot(s)}
+                  className="h-9 cursor-pointer rounded-full bg-tile px-3.5 text-[13px] font-medium transition-[transform,background-color,color] hover:bg-pill active:scale-[0.97] aria-checked:bg-ink aria-checked:text-white"
+                >
+                  {t(`slot.${s}`)}
+                </button>
+              ))}
+            </div>
             {analyze.data && !analyze.data.ingredients.length ? <p className="text-[13px] text-body">{t("noFood")}</p> : null}
             <ul className="flex flex-col gap-2">
               {parts.map((p) => (
@@ -185,11 +236,7 @@ export function MealLog() {
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setDish(null);
-                  setParts([]);
-                  analyze.reset();
-                }}
+                onClick={close}
                 className="flex min-h-11 cursor-pointer items-center rounded-full bg-pill px-5 text-[14px] font-medium transition-[transform,background-color] hover:bg-ink/10 active:scale-[0.97]"
               >
                 {t("cancel")}
@@ -202,6 +249,7 @@ export function MealLog() {
                     body: {
                       dish_name: dish!.trim(),
                       eaten_on: day,
+                      meal_type: slot,
                       ingredients: parts.map((p) => ({ label: p.label.trim(), grams: p.grams, fdc_id: p.food?.fdc_id ?? null })),
                     },
                   })
@@ -209,40 +257,95 @@ export function MealLog() {
                 className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-ink px-5 text-[14px] font-medium text-white transition-[transform,background-color,opacity] hover:bg-ink/85 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Check size={16} strokeWidth={1.5} aria-hidden />
-                {save.isPending ? t("saving") : t("save", { day: day === today ? t("today") : format.dateTime(new Date(`${day}T00:00`), { day: "numeric", month: "short" }) })}
+                {save.isPending || upload.isPending ? t("saving") : t("save", { day: day === today ? t("today") : format.dateTime(new Date(`${day}T00:00`), { day: "numeric", month: "short" }) })}
               </button>
             </div>
           </div>
         ) : null}
-      </section>
 
-      {/* Right: one day of the log */}
-      <section ref={logBox} aria-label={t("logTitle")} className="relative flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
-          <button type="button" aria-label={t("prevDay")} onClick={() => goDay(-1)} className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-pill transition-colors hover:bg-ink/10">
-            <ChevronLeft size={18} strokeWidth={1.5} aria-hidden />
-          </button>
-          <span className="text-[15px] font-medium">{day === today ? t("today") : format.dateTime(new Date(`${day}T00:00`), { weekday: "long", day: "numeric", month: "long" })}</span>
-          <button
-            type="button"
-            aria-label={t("nextDay")}
-            disabled={day >= today}
-            onClick={() => goDay(1)}
-            className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-pill transition-colors hover:bg-ink/10 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronRight size={18} strokeWidth={1.5} aria-hidden />
-          </button>
-        </div>
-        <DayTarget eaten={amount(log.data?.totals, "energy_kcal")} target={log.data?.target_kcal ?? null} />
-        <Totals totals={log.data?.totals ?? {}} hideEnergy />
-        {log.isPending ? <RowsSkeleton rows={2} /> : null}
-        {log.data && !log.data.meals.length ? <p className="rounded-2xl bg-tile p-4 text-[13px] leading-5 text-body">{t("empty")}</p> : null}
-        <ul className="flex flex-col gap-2">
-          {log.data?.meals.map((m) => (
-            <MealRow key={m.id} meal={m} busy={remove.isPending} onRemove={(row) => void leave(row, () => remove.mutateAsync({ path: { meal_id: m.id } })).catch(() => {})} />
-          ))}
-        </ul>
+        {log.isPending ? <RowsSkeleton rows={3} /> : null}
+        {log.data ? (
+          <div className="flex flex-col gap-3">
+            {SLOTS.map((s) => {
+              const ms = log.data.meals.filter((m) => slotOf(m) === s);
+              return (
+                <div key={s} className="flex flex-col gap-1.5">
+                  <p className="flex items-baseline justify-between px-1 text-[13px] font-semibold leading-5">
+                    {t(`slot.${s}`)}
+                    <span className="text-[12px] font-medium tabular-nums text-body">
+                      {ms.length ? t("kcal", { value: Math.round(ms.reduce((a, m) => a + amount(m.totals, "energy_kcal"), 0)) }) : t("slotEmpty")}
+                    </span>
+                  </p>
+                  {ms.length ? (
+                    <ul className="flex flex-col gap-1.5">
+                      {ms.map((m) => (
+                        <MealRow key={m.id} meal={m} busy={remove.isPending} onRemove={(row) => void leave(row, () => remove.mutateAsync({ path: { meal_id: m.id } })).catch(() => {})} />
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
       </section>
+    </div>
+  );
+}
+
+/** Mon-Sun of the week holding `day`: a column of kcal per day against the target (or the week's most), tap to open
+ * a day; the arrows move a week. Days after today cannot be picked. */
+function WeekStrip({ day, onDay, target }: { day: string; onDay: (day: string) => void; target: number | null }) {
+  const t = useTranslations("meals");
+  const format = useFormatter();
+  const today = isoDay(new Date());
+  const monday = shiftDay(day, -((new Date(`${day}T00:00`).getDay() + 6) % 7));
+  const days = Array.from({ length: 7 }, (_, i) => shiftDay(monday, i));
+  const week = useQuery(mealsMealSummaryOptions({ query: { start: days[0], end: days[6] } }));
+  const kcal = new Map(week.data?.days.map((d) => [d.day, d.kcal]));
+  const top = Math.max(target ?? 0, ...kcal.values(), 1);
+  return (
+    <div className="card flex flex-col gap-2 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" aria-label={t("prevWeek")} onClick={() => onDay(shiftDay(day, -7))} className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-pill transition-colors hover:bg-ink/10">
+          <ChevronLeft size={16} strokeWidth={1.5} aria-hidden />
+        </button>
+        <span className="text-[13px] font-medium tabular-nums">
+          {format.dateTime(new Date(`${days[0]}T00:00`), { day: "numeric", month: "short" })} – {format.dateTime(new Date(`${days[6]}T00:00`), { day: "numeric", month: "short" })}
+        </span>
+        <button
+          type="button"
+          aria-label={t("nextWeek")}
+          disabled={days[6] >= today}
+          onClick={() => onDay(shiftDay(day, 7) > today ? today : shiftDay(day, 7))}
+          className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-pill transition-colors hover:bg-ink/10 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <ChevronRight size={16} strokeWidth={1.5} aria-hidden />
+        </button>
+      </div>
+      <ul className="grid grid-cols-7 gap-1">
+        {days.map((d) => {
+          const k = kcal.get(d) ?? 0;
+          return (
+            <li key={d}>
+              <button
+                type="button"
+                disabled={d > today}
+                aria-pressed={d === day}
+                aria-label={`${format.dateTime(new Date(`${d}T00:00`), { weekday: "long", day: "numeric", month: "long" })}: ${t("kcal", { value: Math.round(k) })}`}
+                onClick={() => onDay(d)}
+                className="flex h-24 w-full cursor-pointer flex-col items-center gap-1 rounded-xl py-1.5 transition-colors hover:bg-pill disabled:cursor-not-allowed disabled:opacity-35 aria-pressed:bg-ink aria-pressed:text-white"
+              >
+                <span className="flex w-2 flex-1 items-end overflow-hidden rounded-full bg-ink/8">
+                  <span className={`w-full rounded-full ${target && k > target ? "bg-semi" : "bg-fresh"}`} style={{ height: `${(k / top) * 100}%` }} />
+                </span>
+                <span className="text-[12px] font-medium leading-3 opacity-70">{format.dateTime(new Date(`${d}T00:00`), { weekday: "narrow" })}</span>
+                <span className="text-[13px] font-medium leading-4 tabular-nums">{Number(d.slice(8))}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -349,8 +452,8 @@ function Totals({ totals, hideEnergy }: { totals: Nutrients; hideEnergy?: boolea
   );
 }
 
-/** kcal eaten against the user's own target, which they can set right here (kitchen profile, optional). */
-function DayTarget({ eaten, target }: { eaten: number; target: number | null }) {
+/** The day's kcal as a ring against the user's own target, which they can set right here (kitchen profile, optional). */
+function DayRing({ day, eaten, target }: { day: string; eaten: number; target: number | null }) {
   const t = useTranslations("meals");
   const queryClient = useQueryClient();
   const profile = useQuery(usersReadKitchenProfileOptions());
@@ -359,16 +462,30 @@ function DayTarget({ eaten, target }: { eaten: number; target: number | null }) 
   const [value, setValue] = useState("");
   const share = target ? Math.min(1, eaten / target) : 0;
   const over = target !== null && eaten > target;
-  const fill = useRef<HTMLDivElement>(null);
-  // The bar runs to the new share with a little overshoot
-  useGSAP(() => void gsap.to(fill.current, { width: `${share * 100}%`, duration: motionDuration(0.8), ease: POP }), { dependencies: [share, !!target] });
+  const arc = useRef<SVGCircleElement>(null);
+  const R = 46;
+  const C = 2 * Math.PI * R;
+  // The ring runs to the new share with a little overshoot
+  useGSAP(() => void gsap.to(arc.current, { strokeDashoffset: C * (1 - share), duration: motionDuration(0.9), ease: POP }), { dependencies: [share] });
   return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-tile p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[32px] font-light leading-9 tabular-nums">
-          <Count value={Math.round(eaten)} />
-          <span className="ml-1 text-[13px] font-normal text-body">{target ? t("ofTarget", { target }) : "kcal"}</span>
+    <div className="card flex items-center gap-4 p-4">
+      <div className="relative size-28 shrink-0">
+        <svg viewBox="0 0 108 108" className="size-full -rotate-90" role="meter" aria-valuemin={0} aria-valuemax={target ?? undefined} aria-valuenow={Math.round(eaten)} aria-label={t("target")}>
+          <circle cx="54" cy="54" r={R} fill="none" strokeWidth="10" className="stroke-ink/8" />
+          <circle ref={arc} cx="54" cy="54" r={R} fill="none" strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C} opacity={share > 0 ? 1 : 0} className={over ? "stroke-semi" : "stroke-fresh"} />
+        </svg>
+        <span className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-[24px] font-light leading-7 tabular-nums">
+            <Count value={Math.round(eaten)} />
+          </span>
+          <span className="text-[12px] leading-3 text-body">{target ? t("ofTarget", { target }) : "kcal"}</span>
         </span>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+        <p className="text-[15px] font-medium leading-5">{day}</p>
+        <p className={`text-[13px] leading-4 ${over ? "text-semi-ink" : "text-body"}`}>
+          {target ? (over ? t("over", { value: Math.round(eaten - target) }) : t("left", { value: Math.round(target - eaten) })) : t("noTarget")}
+        </p>
         {editing ? (
           <form
             className="flex items-center gap-1.5"
@@ -395,27 +512,48 @@ function DayTarget({ eaten, target }: { eaten: number; target: number | null }) 
             {target ? t("changeTarget") : t("setTarget")}
           </button>
         )}
+        {setTarget.error ? <p className="text-[12px] text-rotten-ink">{t("targetRange")}</p> : null}
       </div>
-      {target ? (
-        <div className="h-2 overflow-hidden rounded-full bg-ink/6" role="meter" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.round(eaten)} aria-label={t("target")}>
-          <div ref={fill} className={`h-full w-0 rounded-full transition-colors ${over ? "bg-semi" : "bg-fresh"}`} />
-        </div>
-      ) : null}
-      {setTarget.error ? <p className="text-[12px] text-rotten-ink">{t("targetRange")}</p> : null}
     </div>
   );
 }
 
-/** A logged meal: dish, kcal and macros, its ingredients with the USDA food each was counted as. */
+/** Protein, fat, carbs and fiber of the day as bars against the largest of them (no targets: no body data is asked). */
+function Macros({ totals }: { totals: Nutrients }) {
+  const t = useTranslations("meals");
+  const top = Math.max(1, ...MACROS.map((k) => amount(totals, k)));
+  return (
+    <dl className="card grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4">
+      {MACROS.map((k) => (
+        <div key={k} className="contents">
+          <dt className="text-[12px] font-medium leading-4 text-body">{t(`nutrient.${k}`)}</dt>
+          <span aria-hidden className="h-2 overflow-hidden rounded-full bg-ink/8">
+            <span className="block h-full rounded-full bg-ink/70 transition-[width] duration-500" style={{ width: `${(amount(totals, k) / top) * 100}%` }} />
+          </span>
+          <dd className="text-right text-[13px] leading-5 tabular-nums">
+            <Count value={amount(totals, k)} decimals={1} /> <span className="text-[12px] text-body">g</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A logged meal: its photo (or an icon), dish, macros and kcal, its ingredients with the USDA food each counted as. */
 function MealRow({ meal, busy, onRemove }: { meal: MealRead; busy: boolean; onRemove: (row: Element | null) => void }) {
   const t = useTranslations("meals");
   const [open, setOpen] = useState(false);
   return (
-    <li data-flip={meal.id} className="meal-row flex flex-col gap-2 rounded-2xl bg-tile p-3">
+    <li data-flip={meal.id} className="meal-row flex flex-col gap-2 rounded-2xl bg-tile p-2">
       <div className="flex items-center gap-3">
-        <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-white/80 text-body">
-          <UtensilsCrossed size={18} strokeWidth={1.5} />
-        </span>
+        {meal.photo_url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a stored dish photo (Cloudinary or the dev media folder)
+          <img src={meal.photo_url} alt="" className="size-12 shrink-0 rounded-xl object-cover" />
+        ) : (
+          <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/80 text-body">
+            <UtensilsCrossed size={18} strokeWidth={1.5} />
+          </span>
+        )}
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-w-0 flex-1 cursor-pointer flex-col items-start text-left">
           <span className="w-full truncate text-[15px] font-medium leading-5">{meal.dish_name}</span>
           <span className="text-[12px] leading-4 tabular-nums text-body">
@@ -430,7 +568,7 @@ function MealRow({ meal, busy, onRemove }: { meal: MealRead; busy: boolean; onRe
         </button>
       </div>
       {open ? (
-        <ul className="flex flex-col gap-1 border-t border-ink/6 pt-2">
+        <ul className="flex flex-col gap-1 border-t border-ink/6 px-1 pt-2">
           {meal.ingredients.map((i, k) => (
             <li key={k} className="flex items-baseline justify-between gap-2 text-[12px] leading-4">
               <span className="min-w-0">

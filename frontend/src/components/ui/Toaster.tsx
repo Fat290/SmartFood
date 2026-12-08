@@ -41,8 +41,20 @@ function Note({ toast, text, onShow }: { toast: Toast; text: string; onShow: (te
       role={toast.tone === "error" ? "alert" : undefined}
       className="toast-in relative flex items-start gap-2.5 overflow-hidden rounded-2xl bg-white p-3 pr-2 shadow-[0_16px_40px_-12px_rgb(16_16_20/0.3)] ring-1 ring-ink/6"
     >
-      {toast.who ? <Who name={toast.who} size={24} /> : <Icon size={20} strokeWidth={1.75} aria-hidden className={`mt-0.5 shrink-0 ${ink}`} />}
+      {toast.who ? <Who name={toast.who} size={24} /> : <Icon size={20} strokeWidth={1.5} aria-hidden className={`mt-0.5 shrink-0 ${ink}`} />}
       <p className={`min-w-0 flex-1 text-[13px] font-medium leading-5 ${toast.tone === "error" ? "text-rotten-ink" : "text-ink"}`}>{text}</p>
+      {toast.action ? (
+        <button
+          type="button"
+          onClick={() => {
+            toast.action?.run();
+            useToasts.getState().dismiss(id, true);
+          }}
+          className="-my-1 h-8 shrink-0 cursor-pointer rounded-full bg-pill px-3 text-[13px] font-medium transition-colors hover:bg-ink/10"
+        >
+          {t(toast.action.key)}
+        </button>
+      ) : null}
       <button type="button" onClick={onGone} aria-label={t("close")} className="-my-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-body hover:bg-pill hover:text-ink">
         <X size={16} strokeWidth={1.5} aria-hidden />
       </button>

@@ -2,7 +2,7 @@
   "common": {
     "state": {
       "Fresh": "Fresh",
-      "Semi-Fresh": "Fairly fresh",
+      "Semi-Fresh": "Use soon",
       "Rotten": "Spoiled",
       "Unchecked": "Not checked"
     },
@@ -30,8 +30,8 @@
       "top": "Top"
     },
     "part": {
-      "Fridge_Freezer": "Freezer door",
-      "Fridge_Door": "Fridge door"
+      "Fridge_Door_Top": "Freezer door",
+      "Fridge_Door_Bottom": "Fridge door"
     },
     "hotspot": {
       "fridge": "Fridge",
@@ -122,16 +122,12 @@
     "people": "People you cook for",
     "fewer": "Fewer",
     "more": "More",
-    "household": "Household",
-    "householdLead": "Everyone here shares one fridge, pantry and history",
     "kitchenName": "Kitchen name",
     "inviteCode": "Invite code",
     "copyCode": "Copy the invite code",
-    "copy": "Copy",
     "copied": "Copied",
-    "newCode": "Make a new invite code",
     "newCodeConfirm": "Make a new code? The current one stops working.",
-    "inviteHint": "Someone enters it under “Join another kitchen” on their phone.",
+    "inviteHint": "Someone opens Shared kitchen on their device and enters it under “Join another kitchen”.",
     "members": "Members",
     "you": "you",
     "owner": "Owner",
@@ -153,16 +149,19 @@
     "back": "Back",
     "group": {
       "account": "Account",
-      "household": "Shared kitchen",
       "cooking": "Cooking",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "report": "Reports"
     },
     "groupLead": {
       "account": "Name, language, privacy",
-      "household": "Members, invite code",
       "cooking": "Tools, diet, allergies",
-      "notifications": "Alerts, best-before reminders"
-    }
+      "notifications": "Alerts, best-before reminders",
+      "report": "Used and thrown away"
+    },
+    "tour": "Show the tour again",
+    "tourTitle": "App tour",
+    "tourLead": "The three-step tour of the app"
   },
   "push": {
     "title": "Reminders on this device",
@@ -176,7 +175,6 @@
   "entryCheck": {
     "history": "History",
     "historyOf": "History of {name}",
-    "loading": "Loading…",
     "never": "Not checked yet",
     "source": {
       "scan": "from a scan",
@@ -216,7 +214,7 @@
     "lead": "{count, plural, =0 {Nothing to buy} one {# thing to buy} other {# things to buy}} · shared with your household",
     "close": "Close",
     "open": "Open the shopping cart",
-    "openCount": "Shopping cart, {count} to buy",
+    "openCount": "Shopping cart, {count} to buy or buy again",
     "ideasTitle": "Ideas for you",
     "askIdeas": "Ideas from AI",
     "asking": "Picking foods for you…",
@@ -323,6 +321,7 @@
     "tapToExplore": "Tap to open the fridge in 3D",
     "open3d": "Open the fridge in 3D",
     "fridgeParts": "Open fridge parts",
+    "sheet": "Drag to resize, tap to open further",
     "viewAngle": "View angle",
     "sections": "Sections",
     "bar": {
@@ -344,16 +343,25 @@
     "photo": "Photo",
     "calendarTitle": "Expiry Calendar",
     "calendarLead": "What reaches its date, day by day",
-    "recipesTitle": "Recipes",
-    "recipesLead": "Built around what should be eaten first",
+    "recipesTitle": "Cook",
+    "recipesLead": "AI dishes from what is in your kitchen, food to use soon first",
     "tools": "Tools",
     "settings": "Settings",
-    "recipesView": "Suggestion type",
-    "recipesToday": "Recipes",
+    "recipesView": "View",
+    "recipesToday": "Dishes",
     "weekTitle": "Week menu",
-    "weekLead": "One dinner a day that uses up what spoils first. Tools and household size come from Settings",
+    "weekLead": "One of the suggested dishes each evening, laid out so what spoils first is eaten first",
     "mealsTitle": "Meals",
-    "mealsLead": "Photograph a cooked dish to estimate its calories and nutrients, kept in a daily log"
+    "mealsLead": "Photograph a cooked dish to estimate its calories and nutrients, kept in a daily log",
+    "explore": "Explore",
+    "exploreLabel": "Walk around the kitchen",
+    "exploreExit": "Show panels",
+    "exploreReset": "Reset view",
+    "exploreHint": "Drag to look · scroll to walk · click the floor to go there",
+    "exploreHintTouch": "Swipe to look · pinch to walk · tap the floor",
+    "mealsView": "Meals view",
+    "mealsDay": "Day",
+    "mealsJourney": "Journey"
   },
   "food": {
     "pastDate": "Past its best-before date, check it",
@@ -373,7 +381,7 @@
   "focus": {
     "freshness": "Freshness",
     "urgentFirst": "Most urgent first",
-    "urgentOrder": "Spoiled, then fairly fresh",
+    "urgentOrder": "Spoiled, then use soon",
     "zoneAnalysis": "Zone Analysis",
     "pickPin": "Pick a numbered pin in the model, or one of these",
     "lead": {
@@ -415,7 +423,12 @@
       "kitchen": "What's in my fridge, and how should I store it?",
       "cook": "What can I cook tonight with what I have?",
       "protein": "How much protein is in 100 g of chicken breast?",
-      "keep": "How long does {name} keep in the {zone}?"
+      "keep": "How long does {name} keep in the {zone}?",
+      "menu": "Plan today's meals to use {names} first",
+      "spoiled": "I have {count} spoiled foods. What should I do, and what should I buy again?",
+      "kcal": "I have about {kcal} kcal left today. What can I eat from what I have?",
+      "missing": "Which ingredients are the suggested dishes still missing?",
+      "expiring": "What should I use first this week?"
     },
     "placeholder": "Ask about food, storage or nutrition…",
     "question": "Your message",
@@ -477,12 +490,16 @@
       "inventory": "Browse inventory"
     },
     "consumption": "Consumption",
-    "last7": "Last 7 days",
+    "chartEmpty": "Nothing used or thrown away in this time",
+    "wasted": "{count, plural, one {item} other {items}} · {pct}% wasted",
+    "days": "{count} days",
+    "range": "Time range",
+    "soFar": "total so far",
     "today": "Today",
     "used": "Used {count}",
     "discarded": "Discarded {count}",
     "report": "Report",
-    "chartAria": "Used {used} and discarded {discarded} items this week"
+    "chartAria": "Used {used} and discarded {discarded} items in the last {days} days"
   },
   "scanner": {
     "uploadFailed": "The photo could not be uploaded. Check the server and try again",
@@ -543,49 +560,6 @@
     "photoSize": "The photo is larger than 10 MB, even after shrinking it",
     "undoConfirm": "Undo confirm ({count})"
   },
-  "recipes": {
-    "steps": "Steps",
-    "step": {
-      "tools": "Kitchen tools",
-      "taste": "Taste and servings",
-      "suggestions": "Suggestions"
-    },
-    "picked": "{count} of {total} picked",
-    "whichMeal": "What kind of meal?",
-    "style": {
-      "quick": "Quick, under 15 min",
-      "light": "Light and healthy",
-      "soup": "Soup or broth",
-      "stirfry": "Stir-fry or braise",
-      "snack": "Snack"
-    },
-    "servings": "Servings",
-    "fewer": "Fewer servings",
-    "more": "More servings",
-    "useFirst": "Will use first",
-    "ranking": "Ranking recipes for your kitchen…",
-    "failed": "Could not load recipes. Check the server and try again",
-    "none": "No recipe fits these tools and tastes. Go back and pick another meal type or tool",
-    "match": "ingredient match",
-    "best": "Best",
-    "timeFor": "{minutes} min · for {servings}",
-    "useSoon": "use soon",
-    "toBuy": "to buy",
-    "onList": "On the shopping list",
-    "addToList": "Add {count} to the shopping list",
-    "cooked": "Cooked · {count, plural, one {# item} other {# items}} cleared",
-    "cookedThis": "I cooked this",
-    "change": "Change answers",
-    "back": "Back",
-    "rankedNote": "Ranked to use up what should be eaten first. Spoiled food is never used",
-    "stepOf": "Step {n} of {total}",
-    "nextTaste": "Next: taste",
-    "whichTools": "Which tools do you have?",
-    "pickUpTo": "Pick up to {count}",
-    "howMany": "How many people?",
-    "fromKitchen": "From your kitchen",
-    "show": "Show recipes"
-  },
   "calendar": {
     "month": "Month",
     "prev": "Previous month",
@@ -600,7 +574,7 @@
     "cookNow": "Cook now",
     "used": "Used",
     "pickDay": "Pick a day with a dot to see what reaches its date",
-    "note": "Dates are the best-before you entered, or purchase day plus USDA FoodKeeper shelf life. Fairly fresh and Spoiled come from the photo, so they sit on today"
+    "note": "Dates are the best-before you entered, or purchase day plus USDA FoodKeeper shelf life. Use soon and Spoiled come from the photo, so they sit on today"
   },
   "notifications": {
     "title": "Notifications",
@@ -625,7 +599,7 @@
       "other": "Other",
       "handled": "Already handled"
     },
-    "recheckLine": "Marked fairly fresh a while ago. Is it still good?",
+    "recheckLine": "Marked use soon a while ago. Is it still good?",
     "discard": "Thrown away",
     "nowSpoiled": "It has spoiled",
     "stillGood": "Still good",
@@ -644,7 +618,7 @@
     "priorityLead": "Use soon, then the nearest dates",
     "priorityEmpty": "Nothing needs using soon",
     "cookNow": "Suggest a recipe",
-    "list": "In the fridge",
+    "list": "In your kitchen",
     "listLead": "{count, plural, one {# item} other {# items}}, most urgent first",
     "scanMore": "Scan more",
     "filter": "Filter",
@@ -669,7 +643,6 @@
     "inspectorEmpty": "Pick a food in the list to see how to keep it",
     "source": "USDA FoodKeeper · {record}",
     "noRecord": "USDA FoodKeeper has no record for this food",
-    "loading": "Loading…",
     "noData": "No storage data",
     "noTimeRule": "no storage time is given for it",
     "here": "Here: {place}",
@@ -691,23 +664,28 @@
     "otherSections": "Other sections",
     "more": "+{count} more",
     "addedBy": "Put in by {name} · {date}",
-    "filtersOn": "Filters, {count} on"
+    "filtersOn": "Filters, {count} on",
+    "doorHint": "Click a fridge door in the kitchen to open it and see each shelf.",
+    "zoneAll": "All",
+    "status": "Status"
   },
   "mealPlan": {
     "planning": "Planning 7 days of dinners…",
     "today": "Today",
     "unplanned": "Not in any meal yet, use soon",
-    "noMeal": "No recipe fits what is left",
+    "noMeal": "No dish fits what is left that day",
     "showSteps": "Show the steps",
-    "addMissing": "Add {count} missing items to the shopping list",
-    "note": "The menu is worked out again whenever the stock changes. Fairly fresh food is only planned for today, dated food only up to its date, spoiled food never"
+    "addMissing": "Add {count} items to buy to the cart",
+    "note": "Laid out by code from the dishes the AI suggested, again whenever the kitchen changes. Use-soon food only today, dated food only up to its date, spoiled food never",
+    "toBuy": "to buy",
+    "noDishes": "No suggested dishes to plan yet. Open Dishes so the AI can think of some first"
   },
   "meals": {
     "draftTitle": "Log a meal",
     "logTitle": "Food log",
     "photo": "Take a photo",
     "byHand": "Type it in",
-    "privacy": "Location data is removed from the photo, then Google Gemini guesses the dish and its ingredients; the photo is not kept. Figures come from USDA FoodData Central.",
+    "privacy": "Location data is removed from the photo, then Google Gemini guesses the dish and its ingredients. Once you save the meal its photo is kept for your journey, and deleted with the meal. Figures come from USDA FoodData Central.",
     "reading": "Looking at the dish…",
     "readFailed": "The photo could not be read, try again",
     "photoType": "Pick a JPEG, PNG or WebP photo",
@@ -751,7 +729,30 @@
       "fat": "Fat",
       "carbohydrate": "Carbs",
       "fiber": "Fiber"
-    }
+    },
+    "slot": {
+      "breakfast": "Breakfast",
+      "lunch": "Lunch",
+      "dinner": "Dinner",
+      "snack": "Snack"
+    },
+    "slotPick": "Which meal",
+    "slotEmpty": "Nothing yet",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "left": "{value} kcal left",
+    "over": "{value} kcal over the target",
+    "noTarget": "No daily target set",
+    "photoFailed": "The meal is saved, but its photo could not be uploaded",
+    "journey": "Food journey",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "streak": "{count, plural, one {# day} other {# days}} in a row",
+    "noStreak": "No streak yet",
+    "loggedDays": "{count, plural, =0 {No day logged} one {# day logged} other {# days logged}}",
+    "dayCell": "{count, plural, one {# meal} other {# meals}}, {kcal} kcal",
+    "dayEmpty": "nothing logged",
+    "journeyEmpty": "Photograph your meals: each day fills in with its dish."
   },
   "notFound": {
     "title": "This page has gone off",
@@ -805,6 +806,170 @@
     "left": "Left the kitchen",
     "memberRemoved": "Removed the member",
     "newCode": "New invite code made",
-    "saved": "Saved"
+    "saved": "Saved",
+    "cleared": "Cleared out {count} spoiled foods and added them to the cart",
+    "undo": "Undo",
+    "rebuy": "Buy again"
+  },
+  "home": {
+    "hello": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}{name, select, none {} other {, {name}}}",
+    "lead": "Here is how your kitchen looks today",
+    "band": {
+      "onTrack": "All good, nothing urgent",
+      "useSoonFirst": "A few things to use soon",
+      "checkFridge": "Some food needs a look",
+      "none": "Nothing checked yet"
+    },
+    "count": {
+      "Fresh": "{count} fresh",
+      "Semi-Fresh": "{count} use soon",
+      "Rotten": "{count} spoiled"
+    },
+    "today": "To do today",
+    "seeFridge": "See fridge",
+    "allClear": "Nothing needs you today.",
+    "task": {
+      "Unchecked": "Freshness not checked",
+      "date": "Fresh · {when}"
+    },
+    "rescue": {
+      "title": "{count} foods to use soon",
+      "dish": "Suggested dish · uses {count} use-soon foods",
+      "cook": "Cook now"
+    },
+    "clear": {
+      "title": "{count} spoiled · do not eat",
+      "act": "Clear out & add to cart"
+    },
+    "act": {
+      "ideas": "Recipe ideas",
+      "check": "Check",
+      "used": "Used"
+    },
+    "scan": "Scan food",
+    "byHand": "or add an item by hand",
+    "empty": {
+      "title": "Your kitchen is empty",
+      "lead": "Add your first food and the app reminds you before it goes off.",
+      "cta": "Scan your first food",
+      "s1": "Photograph your food",
+      "d1": "Fruit, vegetables, meat, fish: several at once",
+      "s2": "Check and save",
+      "d2": "Fix the name, amount or shelf if needed",
+      "s3": "Get reminders",
+      "d3": "Before a food reaches its date or should be used"
+    },
+    "explore": "Explore the kitchen"
+  },
+  "tour": {
+    "step": "Step {n} of 3",
+    "skip": "Skip",
+    "next": "Next",
+    "done": "Start",
+    "tabs": {
+      "title": "The parts of your kitchen",
+      "body": "Switch between Fridge, Calendar, Meals and Cook here. You can also click things in the kitchen."
+    },
+    "scan": {
+      "title": "Scan food",
+      "body": "Photograph what you bought or what is in the fridge. The app names each food; you check it, then save."
+    },
+    "assistant": {
+      "title": "Ask the kitchen assistant",
+      "body": "Ask how to store something or what to cook with what is left. The bell warns before food goes off; the cart is your shopping list."
+    }
+  },
+  "cook": {
+    "people": "People",
+    "time": "Time",
+    "timeMax": "≤ {minutes} min",
+    "timeAny": "Any",
+    "saved": "Saved ({count})",
+    "more": "Other dishes",
+    "thinking": "Thinking of dishes from your kitchen…",
+    "unavailable": "AI dishes are not set up on this server",
+    "failed": "Could not suggest dishes now. Try again in a few minutes",
+    "empty": "No dishes yet. Tap Other dishes and the AI will think of some from your kitchen",
+    "noneSaved": "Nothing saved yet. Tap ♥ on a dish to keep it",
+    "save": "Save {name}",
+    "unsave": "Unsave {name}",
+    "minutes": "{minutes} min",
+    "atHome": "{have}/{total} at home",
+    "usesSoon": "Uses {count} use-soon",
+    "useSoon": "use soon",
+    "forPeople": "for {count}",
+    "back": "All dishes",
+    "home": "At home ({count})",
+    "buy": "To buy ({count})",
+    "nothingToBuy": "Everything is at home",
+    "staples": "Staples assumed at home: {names}",
+    "addToCart": "Add {count} to the cart",
+    "inCart": "Added to the cart",
+    "steps": "Steps",
+    "cooked": "I cooked this",
+    "review": "How much did you use?",
+    "reviewLead": "Untick what you did not use, change amounts that differ. Food used up is recorded as used",
+    "left": "{amount} left",
+    "amountOf": "Amount of {name} used",
+    "photo": "Photograph the dish",
+    "photoTaken": "Photo added",
+    "photoType": "Only JPEG, PNG or WebP photos",
+    "photoSize": "The photo is larger than 10 MB, even after shrinking",
+    "cancel": "Cancel",
+    "deduct": "Take from the kitchen",
+    "deducted": "Took {count} items from the kitchen",
+    "deductFailed": "Could not take: {names}",
+    "logAsk": "Log this dish in Meals? Calories come from USDA for one portion; you can edit before saving",
+    "logMeal": "Log in Meals",
+    "later": "Later",
+    "note": "The AI suggests from your kitchen with the tools and taste you pick, food to use soon first; spoiled food is never used. Saved ♥ or photographed dishes stay across suggestions",
+    "stepsLabel": "Steps",
+    "step": {
+      "tools": "Tools",
+      "taste": "Taste",
+      "dishes": "Dishes"
+    },
+    "whichTools": "Which tools for this meal?",
+    "picked": "{count} of {total} picked",
+    "toolsNote": "Taken from Settings › Cooking; a change here only applies to this suggestion",
+    "toDishes": "See current dishes",
+    "nextTaste": "Next: taste",
+    "whichMeal": "What kind of meal?",
+    "pickUpTo": "Up to {count}, or none",
+    "style": {
+      "quick": "Quick, under 15 min",
+      "light": "Light",
+      "soup": "Soup or broth",
+      "stirfry": "Stir-fry or braise",
+      "snack": "Snack"
+    },
+    "useFirst": "Will use first",
+    "fromKitchen": "From your kitchen",
+    "prev": "Back",
+    "generate": "Suggest dishes",
+    "staleNote": "Your kitchen changed since these dishes; there may be better ones",
+    "again": "Suggest again"
+  },
+  "kitchen": {
+    "title": "Shared kitchen",
+    "close": "Close the shared kitchen",
+    "sharing": "{count} people share one fridge, pantry and history",
+    "alone": "Just you so far. Invite someone to share the fridge, pantry and history",
+    "newCode": "New code",
+    "stats": "30 days: added {added} · used {used} · threw away {discarded}",
+    "activity": "Activity",
+    "activityLead": "What everyone did in the last 7 days",
+    "empty": "Nothing happened in the last 7 days",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "someone": "A member",
+    "youDid": "You",
+    "did": {
+      "added": "added {what}",
+      "used": "used {what}",
+      "discarded": "threw away {what}",
+      "cart": "put {what} on the shopping list"
+    },
+    "more": "{names} and {count, plural, one {# more food} other {# more foods}}"
   }
 }

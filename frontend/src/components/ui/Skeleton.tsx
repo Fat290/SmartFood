@@ -74,43 +74,26 @@ function CardSkeleton({ i, figure = false, className = "" }: { i: number; figure
   );
 }
 
-/** The whole app while it starts: the rail, the top bar and the Home layout (studio card plus bento cards) as
- * placeholders in their real places, so nothing jumps when the app arrives. */
+/** The whole app while it starts: the brand chip and the Home panel as placeholders in their real places, so nothing
+ * jumps when the app arrives. suppressHydrationWarning: LiquidGlass may style these panes before React hydrates them. */
 export function ShellSkeleton() {
   const t = useTranslations("common");
   return (
-    <div role="status" aria-label={t("loading")} className="skeleton-in flex min-h-dvh lg:h-dvh lg:overflow-hidden">
-      <div aria-hidden className="hidden w-14 shrink-0 flex-col items-center gap-2 py-4 lg:flex">
-        <span className="mb-4 flex size-10 items-center justify-center rounded-full bg-ink text-white">
-          <Leaf size={20} strokeWidth={1.5} />
+    // The HUD's outline (DESIGN.md v6): the fridge drawing where the room will be, the brand chip, and the panel
+    <div role="status" aria-label={t("loading")} className="skeleton-in fixed inset-0 flex items-center justify-center">
+      <FridgeSketch className="h-40" />
+      <span suppressHydrationWarning className="glass absolute left-3 top-3 flex h-12 items-center gap-3 rounded-full pl-2 pr-5 lg:left-6 lg:top-6 lg:h-14">
+        <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-ink text-white lg:size-10">
+          <Leaf size={18} strokeWidth={1.5} />
         </span>
-        {[1, 2, 3].map((k) => (
-          <Bone key={k} i={k} className="size-10 rounded-full" />
-        ))}
-        <Bone i={6} className="mt-auto size-9 rounded-full" />
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 pt-[max(1rem,env(safe-area-inset-top))] lg:p-4 lg:pl-0">
-        <div className="flex items-center gap-3 lg:h-14 lg:justify-between">
-          <span className="mr-auto flex flex-col gap-1.5 lg:mr-0 lg:w-56">
-            <span className="text-[15px] font-medium leading-5">Smart Food Guardian</span>
-            <Bone i={1} className="h-3 w-28" />
-          </span>
-          <Bone i={2} className="size-9 rounded-full lg:hidden" />
-          <Bone i={2} className="h-12 w-140 max-w-[50vw] rounded-full max-lg:hidden" />
-          <span className="hidden w-56 lg:block" />
-        </div>
-        <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
-          <div className="card relative flex h-[52dvh] items-center justify-center lg:h-auto lg:basis-[60%]">
-            <FridgeSketch className="h-40" />
-            <Bone i={3} className="absolute left-3 top-3 h-14 w-44 rounded-2xl" />
-          </div>
-          <div className="grid min-w-0 flex-1 auto-rows-min gap-4 sm:grid-cols-2">
-            <CardSkeleton i={3} figure className="min-h-44 sm:col-span-2" />
-            <CardSkeleton i={5} />
-            <CardSkeleton i={6} />
-            <CardSkeleton i={7} className="sm:col-span-2" />
-          </div>
-        </div>
+        <span className="flex flex-col gap-1.5">
+          <span className="text-[15px] font-medium leading-5">Smart Food Guardian</span>
+          <Bone i={1} className="h-3 w-28" />
+        </span>
+      </span>
+      <div suppressHydrationWarning className="card absolute inset-x-0 bottom-0 flex h-56 flex-col gap-3 rounded-b-none p-4 lg:inset-x-auto lg:bottom-auto lg:right-6 lg:top-24 lg:h-auto lg:w-110 lg:rounded-b-3xl">
+        <CardSkeleton i={3} figure className="min-h-44" />
+        <CardSkeleton i={5} className="max-lg:hidden" />
       </div>
     </div>
   );

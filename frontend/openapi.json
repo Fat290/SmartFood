@@ -1302,6 +1302,43 @@
         }
       }
     },
+    "/api/v1/inventory/activity": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Kitchen Activity",
+        "description": "The shared kitchen's feed: who put food in, used it, threw it away or put it on the shopping list in the last\n7 days, and how many of each every person did in 30 days.",
+        "operationId": "inventory_kitchen_activity",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KitchenActivityRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/inventory/report.csv": {
       "get": {
         "tags": [
@@ -2963,6 +3000,128 @@
         }
       }
     },
+    "/api/v1/meals/{meal_id}/photo": {
+      "post": {
+        "tags": [
+          "meals"
+        ],
+        "summary": "Upload Meal Photo",
+        "description": "Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had.",
+        "operationId": "meals_upload_meal_photo",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "meal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Meal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_meals_upload_meal_photo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meals/summary": {
+      "get": {
+        "tags": [
+          "meals"
+        ],
+        "summary": "Meal Summary",
+        "description": "Per logged day: meals, kcal and the first dish photo (the week strip and the month journey), plus the streak.",
+        "operationId": "meals_meal_summary",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First day, YYYY-MM-DD",
+              "title": "Start"
+            },
+            "description": "First day, YYYY-MM-DD"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day, YYYY-MM-DD; at most 62 days after start",
+              "title": "End"
+            },
+            "description": "Last day, YYYY-MM-DD; at most 62 days after start"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealSummaryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/meals/{meal_id}": {
       "delete": {
         "tags": [
@@ -3002,6 +3161,310 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/cook/ideas": {
+      "get": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "List Cook Ideas",
+        "description": "The user's dishes checked against the kitchen now (what is at home, what to buy), and whether the kitchen changed\nsince they were made (the app then asks for new ones).",
+        "operationId": "cook_list_cook_ideas",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookIdeasRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Ask Cook Ideas",
+        "description": "New dishes in place of those not saved: food to use soon first, spoiled food never, the user's tools, diet,\ntastes and allergies (allergens are also filtered out by code). Each ingredient is matched to a USDA food so a\ncooked dish can be logged with figures from USDA, never from the model.",
+        "operationId": "cook_ask_cook_ideas",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookAsk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookIdeasRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/ideas/{idea_id}": {
+      "patch": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Save Cook Idea",
+        "description": "Keep a dish with the heart (it survives new batches), or let it go.",
+        "operationId": "cook_save_cook_idea",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idea_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idea Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookDishRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/ideas/{idea_id}/photo": {
+      "post": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Upload Cook Photo",
+        "description": "The user's photo of the dish once cooked (EXIF stripped); the card shows it instead of the style icon, and the\ndish is kept (saved) so a new batch does not drop it.",
+        "operationId": "cook_upload_cook_photo",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idea_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idea Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_cook_upload_cook_photo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookDishRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/ideas/{idea_id}/meal": {
+      "get": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Cook Meal Draft",
+        "description": "One person's portion of a cooked dish as a meal-log draft (the USDA foods matched when the dish was made), for\nthe user to correct and save with POST /meals like a dish photo's draft. Staples count only when matched.",
+        "operationId": "cook_cook_meal_draft",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idea_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idea Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DishDraftRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/week": {
+      "get": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Cook Week",
+        "description": "The user's dishes laid over the next seven dinners so food that spoils first is eaten first (Semi-Fresh food only\ntoday, spoiled food never); the food to use soon that no dinner uses is listed apart.",
+        "operationId": "cook_cook_week",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookWeekRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/notifications/push": {
@@ -3161,6 +3624,102 @@
         "title": "ActionRead",
         "description": "Something the assistant proposes; the app shows a button and only the user's tap writes anything."
       },
+      "ActivityRead": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "When"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "added",
+              "used",
+              "discarded",
+              "cart"
+            ],
+            "title": "Kind",
+            "description": "added (put in the kitchen), used, discarded, or cart (put on the shopping list)"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id",
+            "description": "Who did it"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By",
+            "description": "Their full name"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The food"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "How much was used, thrown away or is to buy; null for an added food"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Unit of quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "kind",
+          "user_id",
+          "by",
+          "name",
+          "quantity",
+          "unit"
+        ],
+        "title": "ActivityRead"
+      },
       "AuthResponse": {
         "properties": {
           "access_token": {
@@ -3271,6 +3830,21 @@
         ],
         "title": "BarcodeRead"
       },
+      "Body_cook_upload_cook_photo": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Photo of the cooked dish, JPEG, PNG or WebP, at most 10 MB"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_cook_upload_cook_photo"
+      },
       "Body_meals_analyze_meal": {
         "properties": {
           "file": {
@@ -3285,6 +3859,21 @@
           "file"
         ],
         "title": "Body_meals_analyze_meal"
+      },
+      "Body_meals_upload_meal_photo": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Photo of the dish, JPEG, PNG or WebP, at most 10 MB"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_meals_upload_meal_photo"
       },
       "Body_vision_create_scan": {
         "properties": {
@@ -3833,6 +4422,337 @@
           "updated_at"
         ],
         "title": "ConversationRead"
+      },
+      "CookAsk": {
+        "properties": {
+          "servings": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Servings",
+            "description": "People to cook for",
+            "default": 2
+          },
+          "max_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 240.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Minutes",
+            "description": "Longest total time; null: any"
+          },
+          "equipment": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "pan",
+                    "airfryer",
+                    "microwave",
+                    "steamer",
+                    "ricecooker",
+                    "hob",
+                    "oven"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipment",
+            "description": "Tools for this meal; null: those in the kitchen profile"
+          },
+          "styles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "quick",
+                "light",
+                "soup",
+                "stirfry",
+                "snack"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Styles",
+            "description": "Kinds of dish wanted this time; empty: any"
+          }
+        },
+        "type": "object",
+        "title": "CookAsk"
+      },
+      "CookDishRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "soup",
+              "stirfry",
+              "braise",
+              "steam",
+              "grill",
+              "salad",
+              "rice_noodle",
+              "other"
+            ],
+            "title": "Style",
+            "description": "Picks the card's icon and colour"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes",
+            "description": "Total time, preparation included"
+          },
+          "servings": {
+            "type": "integer",
+            "title": "Servings",
+            "description": "People the quantities are for"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "One line on the dish; may be empty"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/CookIngredientRead"
+            },
+            "type": "array",
+            "title": "Ingredients"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved",
+            "description": "Kept with the heart: survives new batches"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url",
+            "description": "The user's photo once cooked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "style",
+          "minutes",
+          "servings",
+          "summary",
+          "ingredients",
+          "steps",
+          "saved",
+          "photo_url"
+        ],
+        "title": "CookDishRead"
+      },
+      "CookIdeasRead": {
+        "properties": {
+          "dishes": {
+            "items": {
+              "$ref": "#/components/schemas/CookDishRead"
+            },
+            "type": "array",
+            "title": "Dishes",
+            "description": "Saved dishes first, then the latest batch"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "description": "The kitchen changed (food added, used up or changed state) since the last batch"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "False when the AI is not set up on this server"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dishes",
+          "stale",
+          "available"
+        ],
+        "title": "CookIdeasRead"
+      },
+      "CookIngredientRead": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Ingredient name"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Amount for the dish's servings; for kitchen food in its entry's unit"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "Unit of quantity"
+          },
+          "staple": {
+            "type": "boolean",
+            "title": "Staple",
+            "description": "Seasoning or staple assumed at home: never to buy"
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id",
+            "description": "Kitchen entry it is taken from now; null: not at home"
+          },
+          "quantity_left": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Left",
+            "description": "How much that entry still holds, in its unit"
+          },
+          "use_soon": {
+            "type": "boolean",
+            "title": "Use Soon",
+            "description": "That entry should be used soon"
+          },
+          "grams": {
+            "type": "number",
+            "title": "Grams",
+            "description": "Edible grams in one serving (for logging the meal)"
+          },
+          "fdc_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fdc Id",
+            "description": "USDA FoodData Central food it counts as when the meal is logged"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "quantity",
+          "unit",
+          "staple",
+          "entry_id",
+          "quantity_left",
+          "use_soon",
+          "grams",
+          "fdc_id"
+        ],
+        "title": "CookIngredientRead"
+      },
+      "CookSave": {
+        "properties": {
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "saved"
+        ],
+        "title": "CookSave"
+      },
+      "CookWeekRead": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedDinnerRead"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "leftovers": {
+            "items": {
+              "$ref": "#/components/schemas/LeftoverRead"
+            },
+            "type": "array",
+            "title": "Leftovers",
+            "description": "Food to use soon that no dinner uses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "leftovers"
+        ],
+        "title": "CookWeekRead"
       },
       "DayOutcomeRead": {
         "properties": {
@@ -4856,6 +5776,32 @@
         ],
         "title": "JoinRequest"
       },
+      "KitchenActivityRead": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityRead"
+            },
+            "type": "array",
+            "title": "Events",
+            "description": "The last 7 days, newest first, at most 200"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberActivityRead"
+            },
+            "type": "array",
+            "title": "Members",
+            "description": "Per person over the last 30 days (counts, no rank); nobody with nothing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "events",
+          "members"
+        ],
+        "title": "KitchenActivityRead"
+      },
       "KitchenProfile": {
         "properties": {
           "equipment": {
@@ -5062,6 +6008,37 @@
         "title": "KitchenProfileUpdate",
         "description": "Partial update: only the fields sent are changed."
       },
+      "LeftoverRead": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "name",
+          "freshness"
+        ],
+        "title": "LeftoverRead"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -5107,6 +6084,24 @@
             ],
             "title": "Eaten On",
             "description": "Day it was eaten; default today"
+          },
+          "meal_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meal Type",
+            "description": "Meal of the day; the app guesses it from the local hour"
           },
           "ingredients": {
             "items": {
@@ -5378,6 +6373,36 @@
             "title": "Eaten On",
             "description": "Day eaten"
           },
+          "meal_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meal Type",
+            "description": "Meal of the day; null on meals logged before meal types"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url",
+            "description": "The dish photo; null when typed in or not uploaded"
+          },
           "ingredients": {
             "items": {
               "$ref": "#/components/schemas/MealIngredientRead"
@@ -5407,11 +6432,110 @@
           "id",
           "dish_name",
           "eaten_on",
+          "meal_type",
+          "photo_url",
           "ingredients",
           "totals",
           "created_at"
         ],
         "title": "MealRead"
+      },
+      "MealSummaryDayRead": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "A day with at least one meal logged"
+          },
+          "meals": {
+            "type": "integer",
+            "title": "Meals",
+            "description": "Meals logged that day"
+          },
+          "kcal": {
+            "type": "number",
+            "title": "Kcal",
+            "description": "Energy of the day, from USDA FoodData Central"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url",
+            "description": "The day's first dish photo; null: none"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "meals",
+          "kcal",
+          "photo_url"
+        ],
+        "title": "MealSummaryDayRead"
+      },
+      "MealSummaryRead": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/MealSummaryDayRead"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "Logged days in the range, oldest first; days with none are left out"
+          },
+          "streak": {
+            "type": "integer",
+            "title": "Streak",
+            "description": "Days in a row with a meal logged, ending today (today not logged yet does not break it)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "streak"
+        ],
+        "title": "MealSummaryRead",
+        "description": "Several days of the log at a glance: the week strip and the month journey."
+      },
+      "MemberActivityRead": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id",
+            "description": "Who"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added",
+            "description": "Foods they put in the kitchen"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used",
+            "description": "Usage records they made"
+          },
+          "discarded": {
+            "type": "integer",
+            "title": "Discarded",
+            "description": "Waste records they made"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "added",
+          "used",
+          "discarded"
+        ],
+        "title": "MemberActivityRead"
       },
       "MemberOutcomeRead": {
         "properties": {
@@ -5733,6 +6857,32 @@
           "meal"
         ],
         "title": "PlannedDayRead"
+      },
+      "PlannedDinnerRead": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "dish": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CookDishRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no dish fits that day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "dish"
+        ],
+        "title": "PlannedDinnerRead"
       },
       "PredictRequest": {
         "properties": {
@@ -7144,6 +8294,14 @@
             "type": "array",
             "title": "Last 7 Days",
             "description": "Used vs discarded per day, oldest first, today last"
+          },
+          "last_30_days": {
+            "items": {
+              "$ref": "#/components/schemas/DayOutcomeRead"
+            },
+            "type": "array",
+            "title": "Last 30 Days",
+            "description": "The same over 30 days (the chart's longer range)"
           }
         },
         "type": "object",
@@ -7155,7 +8313,8 @@
           "unassessed_count",
           "expiring_soon_count",
           "freshness_score",
-          "last_7_days"
+          "last_7_days",
+          "last_30_days"
         ],
         "title": "SummaryRead"
       },

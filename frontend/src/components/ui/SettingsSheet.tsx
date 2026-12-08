@@ -1,17 +1,11 @@
 "use client";
 
 import { PillMark } from "@/components/ui/PillMark";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Check, ChefHat, ChevronLeft, ChevronRight, Copy, Lock, LogOut, RefreshCw, UserMinus, UserRound, Users, X, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, ChefHat, Compass, ChevronLeft, ChevronRight, LogOut, UserRound, X, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
-  householdsJoinHouseholdMutation,
-  householdsLeaveHouseholdMutation,
-  householdsReadHouseholdOptions,
-  householdsRegenerateInviteCodeMutation,
-  householdsRemoveMemberMutation,
-  householdsRenameHouseholdMutation,
   usersReadKitchenProfileOptions,
   usersReadMeOptions,
   usersUpdateKitchenProfileMutation,
@@ -22,8 +16,9 @@ import type { KitchenProfile } from "@/lib/api/generated/types.gen";
 import { errorText, setSignedIn } from "@/lib/auth";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { LOCALES, setLocale, useLocale, type Locale } from "@/lib/i18n";
-import { useFoodStore } from "@/store/useFoodStore";
 import { PushToggle } from "@/components/ui/PushToggle";
+import { ConsumptionChart } from "@/components/ui/OverviewBento";
+import { useSceneStore } from "@/store/useSceneStore";
 
 type Tool = NonNullable<KitchenProfile["equipment"]>[number];
 // Same ids as the Recipe Wizard's first step; words from the "tools" messages
@@ -258,135 +253,6 @@ function Nutrition() {
   );
 }
 
-function Household() {
-  const t = useTranslations("settings");
-  const queryClient = useQueryClient();
-  const me = useQuery(usersReadMeOptions());
-  const home = useQuery(householdsReadHouseholdOptions());
-  const itemCount = useFoodStore((s) => s.items.length);
-  const done = { onSuccess: () => queryClient.invalidateQueries() };
-  const rename = useMutation({ ...householdsRenameHouseholdMutation(), ...done });
-  const regenerate = useMutation({ ...householdsRegenerateInviteCodeMutation(), ...done });
-  const join = useMutation({ ...householdsJoinHouseholdMutation(), ...done });
-  const leave = useMutation({ ...householdsLeaveHouseholdMutation(), ...done });
-  const remove = useMutation({ ...householdsRemoveMemberMutation(), ...done });
-  const [copied, setCopied] = useState(false);
-  if (!home.data || !me.data) return null;
-  const h = home.data;
-  const owner = me.data.household_role === "owner";
-  const alone = h.members.length === 1;
-  // Only someone alone in their own kitchen may join another (user rule 2026-11-27): a member leaves first, an owner
-  // with members stays (and cannot leave while they have members)
-  const canJoin = owner && alone;
-  const error = rename.error ?? regenerate.error ?? join.error ?? leave.error ?? remove.error;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(h.invite_code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // clipboard blocked: the code stays visible to read out
-    }
-  };
-  const submitJoin = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const code = String(new FormData(e.currentTarget).get("code")).trim();
-    const what = itemCount ? t("joinMoves", { count: itemCount }) : t("joinEmpty");
-    if (code && window.confirm(t("joinConfirm", { code: code.toUpperCase(), what }))) join.mutate({ body: { code } });
-  };
-
-  return (
-    <Section title={t("household")} lead={t("householdLead")}>
-      <InlineName label={t("kitchenName")} value={h.name} max={80} disabled={!owner} onSave={(name) => rename.mutate({ body: { name } })} />
-
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium leading-5">{t("inviteCode")}</span>
-        <div className="flex items-center gap-2">
-          <output aria-label={t("inviteCode")} className="flex-1 rounded-xl bg-lime px-3 py-2 text-center font-mono text-[18px] font-medium tracking-[0.3em]">
-            {h.invite_code}
-          </output>
-          <button type="button" onClick={copy} aria-label={t("copyCode")} className={`${SMALL_BTN} bg-pill hover:bg-ink/10`}>
-            {copied ? <Check size={16} strokeWidth={1.5} aria-hidden /> : <Copy size={16} strokeWidth={1.5} aria-hidden />}
-            {copied ? t("copied") : t("copy")}
-          </button>
-          {owner ? (
-            <button
-              type="button"
-              onClick={() => window.confirm(t("newCodeConfirm")) && regenerate.mutate({})}
-              aria-label={t("newCode")}
-              className={`${SMALL_BTN} bg-pill px-2.5 hover:bg-ink/10`}
-            >
-              <RefreshCw size={16} strokeWidth={1.5} aria-hidden />
-            </button>
-          ) : null}
-        </div>
-        <p className="text-[12px] leading-4 text-body">{t("inviteHint")}</p>
-      </div>
-
-      <ul aria-label={t("members")} className="flex flex-col gap-1">
-        {h.members.map((m) => (
-          <li key={m.id} className="flex items-center gap-3 rounded-2xl bg-tile px-3 py-2">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-medium leading-5">
-                {m.full_name}
-                {m.id === me.data.id ? <span className="font-normal text-body"> ({t("you")})</span> : null}
-              </span>
-              <span className="block truncate text-[12px] leading-4 text-body">{m.email}</span>
-            </span>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${m.role === "owner" ? "bg-lime" : "bg-pill text-body"}`}>
-              {m.role === "owner" ? t("owner") : t("member")}
-            </span>
-            {owner && m.id !== me.data.id ? (
-              <button
-                type="button"
-                aria-label={t("remove", { name: m.full_name })}
-                onClick={() => window.confirm(t("removeConfirm", { name: m.full_name })) && remove.mutate({ path: { member_id: m.id } })}
-                className="flex size-8 cursor-pointer items-center justify-center rounded-full text-rotten-ink hover:bg-rotten/10"
-              >
-                <UserMinus size={16} strokeWidth={1.5} aria-hidden />
-              </button>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-
-      {canJoin ? (
-        <form onSubmit={submitJoin} className="flex flex-col gap-1.5">
-          <label htmlFor="join-code" className="text-[13px] font-medium leading-5">
-            {t("join")}
-          </label>
-          <div className="flex gap-2">
-            <input id="join-code" name="code" required minLength={6} maxLength={10} autoComplete="off" autoCapitalize="characters" placeholder="ABC123" className="field font-mono uppercase" />
-            <button type="submit" disabled={join.isPending} className={`${SMALL_BTN} h-11 bg-ink px-4 text-white hover:bg-ink/85`}>
-              {t("joinButton")}
-            </button>
-          </div>
-        </form>
-      ) : (
-        // Why there is no join box, and the one way out
-        <div className="flex flex-col gap-2 rounded-2xl bg-tile p-3">
-          <p className="flex gap-2 text-[13px] leading-5 text-body">
-            <Lock size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0" />
-            {owner ? t("ownerLocked", { count: h.members.length - 1 }) : t("memberLocked", { name: h.name })}
-          </p>
-          {!owner ? (
-            <button
-              type="button"
-              disabled={leave.isPending}
-              onClick={() => window.confirm(t("leaveConfirm")) && leave.mutate({})}
-              className={`${SMALL_BTN} w-fit bg-rotten/10 text-rotten-ink hover:bg-rotten/15`}
-            >
-              {t("leave")}
-            </button>
-          ) : null}
-        </div>
-      )}
-      {error ? <Failure error={error} /> : null}
-    </Section>
-  );
-}
-
 function Failure({ error }: { error: unknown }) {
   return (
     <p role="alert" className="rounded-2xl bg-rotten/10 px-3 py-2 text-[13px] leading-5 text-rotten-ink">
@@ -419,25 +285,38 @@ function Language() {
   );
 }
 
-type Group = "account" | "household" | "cooking" | "notifications";
+type Group = "account" | "cooking" | "notifications" | "report";
 const GROUPS: { id: Group; Icon: LucideIcon }[] = [
   { id: "account", Icon: UserRound },
-  { id: "household", Icon: Users },
   { id: "cooking", Icon: ChefHat },
   { id: "notifications", Icon: Bell },
+  { id: "report", Icon: BarChart3 },
 ];
 
 /** One group's sections (2026-12-01: the settings split into four groups with a menu). */
-function GroupBody({ group }: { group: Group }) {
+function GroupBody({ group, onClose }: { group: Group; onClose: () => void }) {
   const t = useTranslations("settings");
   if (group === "account")
     return (
       <>
         <Account />
         <Language />
+        <Section title={t("tourTitle")} lead={t("tourLead")}>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              useSceneStore.getState().setTour(0);
+            }}
+            className="flex h-11 w-fit cursor-pointer items-center gap-2 rounded-full bg-ink px-5 text-[14px] font-medium text-white transition-transform active:scale-[0.97]"
+          >
+            <Compass size={16} strokeWidth={1.5} aria-hidden />
+            {t("tour")}
+          </button>
+        </Section>
       </>
     );
-  if (group === "household") return <Household />;
+  if (group === "report") return <ConsumptionChart />;
   if (group === "cooking")
     return (
       <>
@@ -540,7 +419,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
               aria-label={t(`group.${group}`)}
               className={`group-body -mb-4 -mr-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pb-4 pr-4 masked-edges ${page ? "" : "max-sm:hidden"}`}
             >
-              <GroupBody group={group} />
+              <GroupBody group={group} onClose={close} />
             </section>
           </div>
         </div>

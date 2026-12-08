@@ -1,36 +1,40 @@
 "use client";
 
-import { useState } from "react";
-import { ExpiringPriority, priorityOf } from "@/components/fridge/ExpiringPriority";
-import { HealthCard } from "@/components/fridge/HealthCard";
+import { Refrigerator } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { CompartmentBar } from "@/components/fridge/CompartmentBar";
 import { InventoryList } from "@/components/fridge/InventoryList";
 import { PreservationInspector } from "@/components/fridge/PreservationInspector";
-import { compartmentOf } from "@/components/fridge/compartments";
-import { byUrgency, useFoodStore } from "@/store/useFoodStore";
+import { useFoodStore } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 
-/** Fridge Preservation Studio (the Inventory tab, 2026-11-21), the right side of the 42 / 58 split: the fridge's
- * health and what to use first, the food list with its quick actions, and the Preservation Inspector of the food
- * picked in the list. The 3D studio card on the left zooms into the compartment picked by pin or chip. */
+/** The Fridge tab (v6, 2026-12-05): zone tiles that filter, the food list with its actions, and how to open the fridge
+ * in the room. The food picked (in the list, or a Home "Check" button) opens its Preservation Inspector under its own
+ * row; a second tap closes it (user decision 2026-12-05: at the foot of the list it was out of sight). */
 export function FridgeStudio() {
+  const t = useTranslations("fridge");
   const items = useFoodStore((s) => s.items);
   const loading = useFoodStore((s) => s.isLoading);
-  const compartment = useSceneStore((s) => s.compartment);
-  const [picked, setPicked] = useState<string | null>(null);
-  const inFridge = items.filter((i) => i.location !== "Pantry");
-  const scope = compartment ? items.filter((i) => compartmentOf(i) === compartment) : inFridge;
-  // The inspected food: the one picked, else the most urgent of the compartment (or of the fridge)
-  const fallback = priorityOf(scope)[0] ?? [...scope].sort(byUrgency)[0];
-  const item = items.find((i) => i.id === picked) ?? fallback;
+  const picked = useSceneStore((s) => s.inspected);
+  const setPicked = useSceneStore((s) => s.inspect);
+  const item = items.find((i) => i.id === picked);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <HealthCard items={scope} />
-        <ExpiringPriority items={scope} onPick={setPicked} />
+    <div className="flex flex-col gap-3">
+      <div className="px-2">
+        <CompartmentBar />
       </div>
-      <InventoryList items={items} selectedId={item?.id ?? null} onSelect={setPicked} loading={loading} />
-      <PreservationInspector item={item} />
+      <InventoryList
+        items={items}
+        selectedId={item?.id ?? null}
+        onSelect={(id) => setPicked(id === item?.id ? null : id)}
+        detail={item ? <PreservationInspector item={item} /> : null}
+        loading={loading}
+      />
+      <p className="mx-2 flex items-center gap-2.5 rounded-2xl bg-lime/40 px-3 py-2.5 text-[13px] font-medium leading-5">
+        <Refrigerator size={16} strokeWidth={1.5} aria-hidden className="shrink-0" />
+        {t("doorHint")}
+      </p>
     </div>
   );
 }

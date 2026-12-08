@@ -213,7 +213,7 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
                         <span className="bar-y bg-rotten" style={{ height: `${(w.discarded / maxWeek) * 100}%` }} />
                         <span className="bar-y bg-fresh" style={{ height: `${(w.used / maxWeek) * 100}%` }} />
                       </div>
-                      <span className="text-[11px] tabular-nums text-body">{format.dateTime(new Date(`${w.week_start}T12:00:00`), { day: "numeric", month: "short" })}</span>
+                      <span className="text-[12px] tabular-nums text-body">{format.dateTime(new Date(`${w.week_start}T12:00:00`), { day: "numeric", month: "short" })}</span>
                     </div>
                   ))}
                 </div>

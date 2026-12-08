@@ -19,7 +19,7 @@ import { FRESHNESS, useFoodStore, type FoodItem, type Freshness } from "@/store/
 /** One food, inspected: what USDA FoodKeeper says for it in each zone (rule-based, not AI) and the date that gives
  * it there, with a button to move it where it keeps longer. Spoiled and use-soon food shows only its fixed advice,
  * never a storage time (rule 1). */
-export function PreservationInspector({ item }: { item: FoodItem | undefined }) {
+export function PreservationInspector({ item }: { item: FoodItem }) {
   const { shared } = useShared();
   const t = useTranslations("fridge");
   const f = useTranslations("food");
@@ -32,17 +32,10 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
   const queryClient = useQueryClient();
   const moveFood = useFoodStore((s) => s.moveFood);
   const storage = useQuery(storageListLocationsOptions());
-  const advice = useQuery({ ...advisoryStorageAdviceOptions({ path: { entry_id: item?.id ?? "" } }), enabled: item !== undefined });
+  const advice = useQuery({ ...advisoryStorageAdviceOptions({ path: { entry_id: item.id } }), });
   const recalc = useMutation(advisoryCalculatePredictionsMutation());
   const [moving, setMoving] = useState<string | null>(null);
   const sections = sectionsOf(storage.data);
-
-  if (!item)
-    return (
-      <section aria-label={t("inspector")} className="bento-card card p-5">
-        <CardHead title={t("inspector")} lead={t("inspectorEmpty")} />
-      </section>
-    );
 
   const a = advice.data;
   const current = a?.zones.find((z) => z.zone === a.zone);
@@ -70,9 +63,9 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
     d ? `${t("until", { date: format.dateTime(new Date(`${d}T12:00:00`), { day: "numeric", month: "short" }) })}${days != null ? ` · ${days < 0 ? t("past") : t("daysLeft", { count: days })}` : ""}` : null;
 
   return (
-    <section aria-label={t("inspector")} className="bento-card card flex flex-col gap-3 p-2">
-      <div className="px-3 pt-3">
-        <CardHead title={`${t("inspector")} · ${item.name}`} lead={advice.isPending ? t("loading") : a?.record ? undefined : t("noRecord")}>
+    <section aria-label={t("inspector")} className="flex flex-col gap-2 border-t border-ink/6 pt-2">
+      <div className="px-2 pt-1">
+        <CardHead title={`${t("inspector")} · ${item.name}`} lead={advice.isPending || a?.record ? undefined : t("noRecord")}>
           <StatusPill state={item.freshness} />
         </CardHead>
       </div>
@@ -82,7 +75,7 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
           {item.freshness === "Rotten" || item.freshness === "Semi-Fresh" ? L.advice(item.freshness) : t("noData")} · {t("noTimeRule")}
         </p>
       ) : (
-        <div className="grid gap-1 sm:grid-cols-[1.2fr_1fr]">
+        <div className="flex flex-col gap-1">
           <div className="flex flex-col gap-1.5 rounded-2xl bg-tile p-3.5">
             <p className="text-[12px] font-medium leading-4 text-body">
               {t("here", { place: item.section ? L.section(item.section) : L.zone(item.location) })}
@@ -136,7 +129,7 @@ export function PreservationInspector({ item }: { item: FoodItem | undefined }) 
           aria-label={f("freshnessOf", { name: item.name })}
           value={item.freshness}
           onChange={(e) => setFreshness(item.id, e.target.value as Freshness).catch(() => {})}
-          className="field min-h-11! w-36 rounded-full! px-4 text-[13px]"
+          className="field min-h-11! w-32 rounded-full! px-4 text-[13px]"
         >
           {item.freshness === "Unchecked" ? (
             <option value="Unchecked" disabled>

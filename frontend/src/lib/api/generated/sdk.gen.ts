@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AdvisoryCalculatePredictionsData, AdvisoryCalculatePredictionsErrors, AdvisoryCalculatePredictionsResponses, AdvisoryGetCalendarData, AdvisoryGetCalendarErrors, AdvisoryGetCalendarResponses, AdvisoryListNotificationsData, AdvisoryListNotificationsErrors, AdvisoryListNotificationsResponses, AdvisoryMarkAllNotificationsReadData, AdvisoryMarkAllNotificationsReadErrors, AdvisoryMarkAllNotificationsReadResponses, AdvisoryMarkNotificationReadData, AdvisoryMarkNotificationReadErrors, AdvisoryMarkNotificationReadResponses, AdvisoryStorageAdviceData, AdvisoryStorageAdviceErrors, AdvisoryStorageAdviceResponses, AssistantCreateConversationData, AssistantCreateConversationErrors, AssistantCreateConversationResponses, AssistantDeleteConversationData, AssistantDeleteConversationErrors, AssistantDeleteConversationResponses, AssistantGetConversationData, AssistantGetConversationErrors, AssistantGetConversationResponses, AssistantListConversationsData, AssistantListConversationsErrors, AssistantListConversationsResponses, AssistantSendMessageData, AssistantSendMessageErrors, AssistantSendMessageResponses, AuthGoogleLoginData, AuthGoogleLoginErrors, AuthGoogleLoginResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthRegisterData, AuthRegisterErrors, AuthRegisterResponses, CatalogListCategoriesData, CatalogListCategoriesResponses, CatalogListItemsData, CatalogListItemsErrors, CatalogListItemsResponses, CatalogLookupBarcodeData, CatalogLookupBarcodeErrors, CatalogLookupBarcodeResponses, HouseholdsHouseholdEventsData, HouseholdsHouseholdEventsErrors, HouseholdsHouseholdEventsResponses, HouseholdsJoinHouseholdData, HouseholdsJoinHouseholdErrors, HouseholdsJoinHouseholdResponses, HouseholdsLeaveHouseholdData, HouseholdsLeaveHouseholdErrors, HouseholdsLeaveHouseholdResponses, HouseholdsReadHouseholdData, HouseholdsReadHouseholdErrors, HouseholdsReadHouseholdResponses, HouseholdsRegenerateInviteCodeData, HouseholdsRegenerateInviteCodeErrors, HouseholdsRegenerateInviteCodeResponses, HouseholdsRemoveMemberData, HouseholdsRemoveMemberErrors, HouseholdsRemoveMemberResponses, HouseholdsRenameHouseholdData, HouseholdsRenameHouseholdErrors, HouseholdsRenameHouseholdResponses, InventoryConsumeEntryData, InventoryConsumeEntryErrors, InventoryConsumeEntryResponses, InventoryCreateEntryData, InventoryCreateEntryErrors, InventoryCreateEntryResponses, InventoryDeleteEntryData, InventoryDeleteEntryErrors, InventoryDeleteEntryResponses, InventoryDiscardEntryData, InventoryDiscardEntryErrors, InventoryDiscardEntryResponses, InventoryEntryHistoryData, InventoryEntryHistoryErrors, InventoryEntryHistoryResponses, InventoryGetSummaryData, InventoryGetSummaryErrors, InventoryGetSummaryResponses, InventoryListEntriesData, InventoryListEntriesErrors, InventoryListEntriesResponses, InventoryUpdateEntryData, InventoryUpdateEntryErrors, InventoryUpdateEntryResponses, InventoryWasteReportCsvData, InventoryWasteReportCsvErrors, InventoryWasteReportCsvResponses, InventoryWasteReportData, InventoryWasteReportErrors, InventoryWasteReportResponses, MealsAnalyzeMealData, MealsAnalyzeMealErrors, MealsAnalyzeMealResponses, MealsCreateMealData, MealsCreateMealErrors, MealsCreateMealResponses, MealsDeleteMealData, MealsDeleteMealErrors, MealsDeleteMealResponses, MealsMealDayData, MealsMealDayErrors, MealsMealDayResponses, MealsSearchFoodsData, MealsSearchFoodsErrors, MealsSearchFoodsResponses, NotificationsPushStatusData, NotificationsPushStatusErrors, NotificationsPushStatusResponses, NotificationsSubscribeData, NotificationsSubscribeErrors, NotificationsSubscribeResponses, NotificationsUnsubscribeData, NotificationsUnsubscribeErrors, NotificationsUnsubscribeResponses, RecipesPlanWeekData, RecipesPlanWeekErrors, RecipesPlanWeekResponses, RecipesSuggestData, RecipesSuggestErrors, RecipesSuggestResponses, ShoppingAddIdeaData, ShoppingAddIdeaErrors, ShoppingAddIdeaResponses, ShoppingAddItemData, ShoppingAddItemErrors, ShoppingAddItemResponses, ShoppingAskIdeasData, ShoppingAskIdeasErrors, ShoppingAskIdeasResponses, ShoppingDeleteItemData, ShoppingDeleteItemErrors, ShoppingDeleteItemResponses, ShoppingDismissIdeaData, ShoppingDismissIdeaErrors, ShoppingDismissIdeaResponses, ShoppingListIdeasData, ShoppingListIdeasErrors, ShoppingListIdeasResponses, ShoppingListItemsData, ShoppingListItemsErrors, ShoppingListItemsResponses, ShoppingListSuggestionsData, ShoppingListSuggestionsErrors, ShoppingListSuggestionsResponses, ShoppingUpdateItemData, ShoppingUpdateItemErrors, ShoppingUpdateItemResponses, StorageListLocationsData, StorageListLocationsErrors, StorageListLocationsResponses, SystemHealthData, SystemHealthResponses, UsersReadKitchenProfileData, UsersReadKitchenProfileErrors, UsersReadKitchenProfileResponses, UsersReadMeData, UsersReadMeErrors, UsersReadMeResponses, UsersUpdateKitchenProfileData, UsersUpdateKitchenProfileErrors, UsersUpdateKitchenProfileResponses, UsersUpdateMeData, UsersUpdateMeErrors, UsersUpdateMeResponses, VisionConfirmScanData, VisionConfirmScanErrors, VisionConfirmScanResponses, VisionCreateScanData, VisionCreateScanErrors, VisionCreateScanResponses, VisionGetScanData, VisionGetScanErrors, VisionGetScanResponses, VisionListScansData, VisionListScansErrors, VisionListScansResponses } from './types.gen';
+import type { AdvisoryCalculatePredictionsData, AdvisoryCalculatePredictionsErrors, AdvisoryCalculatePredictionsResponses, AdvisoryGetCalendarData, AdvisoryGetCalendarErrors, AdvisoryGetCalendarResponses, AdvisoryListNotificationsData, AdvisoryListNotificationsErrors, AdvisoryListNotificationsResponses, AdvisoryMarkAllNotificationsReadData, AdvisoryMarkAllNotificationsReadErrors, AdvisoryMarkAllNotificationsReadResponses, AdvisoryMarkNotificationReadData, AdvisoryMarkNotificationReadErrors, AdvisoryMarkNotificationReadResponses, AdvisoryStorageAdviceData, AdvisoryStorageAdviceErrors, AdvisoryStorageAdviceResponses, AssistantCreateConversationData, AssistantCreateConversationErrors, AssistantCreateConversationResponses, AssistantDeleteConversationData, AssistantDeleteConversationErrors, AssistantDeleteConversationResponses, AssistantGetConversationData, AssistantGetConversationErrors, AssistantGetConversationResponses, AssistantListConversationsData, AssistantListConversationsErrors, AssistantListConversationsResponses, AssistantSendMessageData, AssistantSendMessageErrors, AssistantSendMessageResponses, AuthGoogleLoginData, AuthGoogleLoginErrors, AuthGoogleLoginResponses, AuthLoginData, AuthLoginErrors, AuthLoginResponses, AuthLogoutData, AuthLogoutResponses, AuthRegisterData, AuthRegisterErrors, AuthRegisterResponses, CatalogListCategoriesData, CatalogListCategoriesResponses, CatalogListItemsData, CatalogListItemsErrors, CatalogListItemsResponses, CatalogLookupBarcodeData, CatalogLookupBarcodeErrors, CatalogLookupBarcodeResponses, CookAskCookIdeasData, CookAskCookIdeasErrors, CookAskCookIdeasResponses, CookCookMealDraftData, CookCookMealDraftErrors, CookCookMealDraftResponses, CookCookWeekData, CookCookWeekErrors, CookCookWeekResponses, CookListCookIdeasData, CookListCookIdeasErrors, CookListCookIdeasResponses, CookSaveCookIdeaData, CookSaveCookIdeaErrors, CookSaveCookIdeaResponses, CookUploadCookPhotoData, CookUploadCookPhotoErrors, CookUploadCookPhotoResponses, HouseholdsHouseholdEventsData, HouseholdsHouseholdEventsErrors, HouseholdsHouseholdEventsResponses, HouseholdsJoinHouseholdData, HouseholdsJoinHouseholdErrors, HouseholdsJoinHouseholdResponses, HouseholdsLeaveHouseholdData, HouseholdsLeaveHouseholdErrors, HouseholdsLeaveHouseholdResponses, HouseholdsReadHouseholdData, HouseholdsReadHouseholdErrors, HouseholdsReadHouseholdResponses, HouseholdsRegenerateInviteCodeData, HouseholdsRegenerateInviteCodeErrors, HouseholdsRegenerateInviteCodeResponses, HouseholdsRemoveMemberData, HouseholdsRemoveMemberErrors, HouseholdsRemoveMemberResponses, HouseholdsRenameHouseholdData, HouseholdsRenameHouseholdErrors, HouseholdsRenameHouseholdResponses, InventoryConsumeEntryData, InventoryConsumeEntryErrors, InventoryConsumeEntryResponses, InventoryCreateEntryData, InventoryCreateEntryErrors, InventoryCreateEntryResponses, InventoryDeleteEntryData, InventoryDeleteEntryErrors, InventoryDeleteEntryResponses, InventoryDiscardEntryData, InventoryDiscardEntryErrors, InventoryDiscardEntryResponses, InventoryEntryHistoryData, InventoryEntryHistoryErrors, InventoryEntryHistoryResponses, InventoryGetSummaryData, InventoryGetSummaryErrors, InventoryGetSummaryResponses, InventoryKitchenActivityData, InventoryKitchenActivityErrors, InventoryKitchenActivityResponses, InventoryListEntriesData, InventoryListEntriesErrors, InventoryListEntriesResponses, InventoryUpdateEntryData, InventoryUpdateEntryErrors, InventoryUpdateEntryResponses, InventoryWasteReportCsvData, InventoryWasteReportCsvErrors, InventoryWasteReportCsvResponses, InventoryWasteReportData, InventoryWasteReportErrors, InventoryWasteReportResponses, MealsAnalyzeMealData, MealsAnalyzeMealErrors, MealsAnalyzeMealResponses, MealsCreateMealData, MealsCreateMealErrors, MealsCreateMealResponses, MealsDeleteMealData, MealsDeleteMealErrors, MealsDeleteMealResponses, MealsMealDayData, MealsMealDayErrors, MealsMealDayResponses, MealsMealSummaryData, MealsMealSummaryErrors, MealsMealSummaryResponses, MealsSearchFoodsData, MealsSearchFoodsErrors, MealsSearchFoodsResponses, MealsUploadMealPhotoData, MealsUploadMealPhotoErrors, MealsUploadMealPhotoResponses, NotificationsPushStatusData, NotificationsPushStatusErrors, NotificationsPushStatusResponses, NotificationsSubscribeData, NotificationsSubscribeErrors, NotificationsSubscribeResponses, NotificationsUnsubscribeData, NotificationsUnsubscribeErrors, NotificationsUnsubscribeResponses, RecipesPlanWeekData, RecipesPlanWeekErrors, RecipesPlanWeekResponses, RecipesSuggestData, RecipesSuggestErrors, RecipesSuggestResponses, ShoppingAddIdeaData, ShoppingAddIdeaErrors, ShoppingAddIdeaResponses, ShoppingAddItemData, ShoppingAddItemErrors, ShoppingAddItemResponses, ShoppingAskIdeasData, ShoppingAskIdeasErrors, ShoppingAskIdeasResponses, ShoppingDeleteItemData, ShoppingDeleteItemErrors, ShoppingDeleteItemResponses, ShoppingDismissIdeaData, ShoppingDismissIdeaErrors, ShoppingDismissIdeaResponses, ShoppingListIdeasData, ShoppingListIdeasErrors, ShoppingListIdeasResponses, ShoppingListItemsData, ShoppingListItemsErrors, ShoppingListItemsResponses, ShoppingListSuggestionsData, ShoppingListSuggestionsErrors, ShoppingListSuggestionsResponses, ShoppingUpdateItemData, ShoppingUpdateItemErrors, ShoppingUpdateItemResponses, StorageListLocationsData, StorageListLocationsErrors, StorageListLocationsResponses, SystemHealthData, SystemHealthResponses, UsersReadKitchenProfileData, UsersReadKitchenProfileErrors, UsersReadKitchenProfileResponses, UsersReadMeData, UsersReadMeErrors, UsersReadMeResponses, UsersUpdateKitchenProfileData, UsersUpdateKitchenProfileErrors, UsersUpdateKitchenProfileResponses, UsersUpdateMeData, UsersUpdateMeErrors, UsersUpdateMeResponses, VisionConfirmScanData, VisionConfirmScanErrors, VisionConfirmScanResponses, VisionCreateScanData, VisionCreateScanErrors, VisionCreateScanResponses, VisionGetScanData, VisionGetScanErrors, VisionGetScanResponses, VisionListScansData, VisionListScansErrors, VisionListScansResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -352,6 +352,18 @@ export const inventoryGetSummary = <ThrowOnError extends boolean = false>(option
 export const inventoryWasteReport = <ThrowOnError extends boolean = false>(options: Options<InventoryWasteReportData, ThrowOnError>): RequestResult<InventoryWasteReportResponses, InventoryWasteReportErrors, ThrowOnError> => (options.client ?? client).get<InventoryWasteReportResponses, InventoryWasteReportErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/inventory/report',
+    ...options
+});
+
+/**
+ * Kitchen Activity
+ *
+ * The shared kitchen's feed: who put food in, used it, threw it away or put it on the shopping list in the last
+ * 7 days, and how many of each every person did in 30 days.
+ */
+export const inventoryKitchenActivity = <ThrowOnError extends boolean = false>(options?: Options<InventoryKitchenActivityData, ThrowOnError>): RequestResult<InventoryKitchenActivityResponses, InventoryKitchenActivityErrors, ThrowOnError> => (options?.client ?? client).get<InventoryKitchenActivityResponses, InventoryKitchenActivityErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/inventory/activity',
     ...options
 });
 
@@ -759,11 +771,123 @@ export const mealsCreateMeal = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
+ * Upload Meal Photo
+ *
+ * Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had.
+ */
+export const mealsUploadMealPhoto = <ThrowOnError extends boolean = false>(options: Options<MealsUploadMealPhotoData, ThrowOnError>): RequestResult<MealsUploadMealPhotoResponses, MealsUploadMealPhotoErrors, ThrowOnError> => (options.client ?? client).post<MealsUploadMealPhotoResponses, MealsUploadMealPhotoErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/meals/{meal_id}/photo',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Meal Summary
+ *
+ * Per logged day: meals, kcal and the first dish photo (the week strip and the month journey), plus the streak.
+ */
+export const mealsMealSummary = <ThrowOnError extends boolean = false>(options: Options<MealsMealSummaryData, ThrowOnError>): RequestResult<MealsMealSummaryResponses, MealsMealSummaryErrors, ThrowOnError> => (options.client ?? client).get<MealsMealSummaryResponses, MealsMealSummaryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/meals/summary',
+    ...options
+});
+
+/**
  * Delete Meal
  */
 export const mealsDeleteMeal = <ThrowOnError extends boolean = false>(options: Options<MealsDeleteMealData, ThrowOnError>): RequestResult<MealsDeleteMealResponses, MealsDeleteMealErrors, ThrowOnError> => (options.client ?? client).delete<MealsDeleteMealResponses, MealsDeleteMealErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/meals/{meal_id}',
+    ...options
+});
+
+/**
+ * List Cook Ideas
+ *
+ * The user's dishes checked against the kitchen now (what is at home, what to buy), and whether the kitchen changed
+ * since they were made (the app then asks for new ones).
+ */
+export const cookListCookIdeas = <ThrowOnError extends boolean = false>(options?: Options<CookListCookIdeasData, ThrowOnError>): RequestResult<CookListCookIdeasResponses, CookListCookIdeasErrors, ThrowOnError> => (options?.client ?? client).get<CookListCookIdeasResponses, CookListCookIdeasErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cook/ideas',
+    ...options
+});
+
+/**
+ * Ask Cook Ideas
+ *
+ * New dishes in place of those not saved: food to use soon first, spoiled food never, the user's tools, diet,
+ * tastes and allergies (allergens are also filtered out by code). Each ingredient is matched to a USDA food so a
+ * cooked dish can be logged with figures from USDA, never from the model.
+ */
+export const cookAskCookIdeas = <ThrowOnError extends boolean = false>(options: Options<CookAskCookIdeasData, ThrowOnError>): RequestResult<CookAskCookIdeasResponses, CookAskCookIdeasErrors, ThrowOnError> => (options.client ?? client).post<CookAskCookIdeasResponses, CookAskCookIdeasErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cook/ideas',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Save Cook Idea
+ *
+ * Keep a dish with the heart (it survives new batches), or let it go.
+ */
+export const cookSaveCookIdea = <ThrowOnError extends boolean = false>(options: Options<CookSaveCookIdeaData, ThrowOnError>): RequestResult<CookSaveCookIdeaResponses, CookSaveCookIdeaErrors, ThrowOnError> => (options.client ?? client).patch<CookSaveCookIdeaResponses, CookSaveCookIdeaErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cook/ideas/{idea_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Upload Cook Photo
+ *
+ * The user's photo of the dish once cooked (EXIF stripped); the card shows it instead of the style icon, and the
+ * dish is kept (saved) so a new batch does not drop it.
+ */
+export const cookUploadCookPhoto = <ThrowOnError extends boolean = false>(options: Options<CookUploadCookPhotoData, ThrowOnError>): RequestResult<CookUploadCookPhotoResponses, CookUploadCookPhotoErrors, ThrowOnError> => (options.client ?? client).post<CookUploadCookPhotoResponses, CookUploadCookPhotoErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cook/ideas/{idea_id}/photo',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Cook Meal Draft
+ *
+ * One person's portion of a cooked dish as a meal-log draft (the USDA foods matched when the dish was made), for
+ * the user to correct and save with POST /meals like a dish photo's draft. Staples count only when matched.
+ */
+export const cookCookMealDraft = <ThrowOnError extends boolean = false>(options: Options<CookCookMealDraftData, ThrowOnError>): RequestResult<CookCookMealDraftResponses, CookCookMealDraftErrors, ThrowOnError> => (options.client ?? client).get<CookCookMealDraftResponses, CookCookMealDraftErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cook/ideas/{idea_id}/meal',
+    ...options
+});
+
+/**
+ * Cook Week
+ *
+ * The user's dishes laid over the next seven dinners so food that spoils first is eaten first (Semi-Fresh food only
+ * today, spoiled food never); the food to use soon that no dinner uses is listed apart.
+ */
+export const cookCookWeek = <ThrowOnError extends boolean = false>(options?: Options<CookCookWeekData, ThrowOnError>): RequestResult<CookCookWeekResponses, CookCookWeekErrors, ThrowOnError> => (options?.client ?? client).get<CookCookWeekResponses, CookCookWeekErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/cook/week',
     ...options
 });
 

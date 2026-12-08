@@ -2,7 +2,7 @@
 
 import { useShared, Who } from "@/components/ui/Who";
 import { RowsSkeleton } from "@/components/ui/Skeleton";
-import { createElement, useId, useRef, useState } from "react";
+import { createElement, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Plus, Search, SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
@@ -11,8 +11,15 @@ import { foodIcon, useShelfLife } from "@/components/ui/FridgeInventory";
 import { CardHead, StatusPill } from "@/components/ui/OverviewBento";
 import { compartmentOf } from "@/components/fridge/compartments";
 import { priorityOf } from "@/components/fridge/ExpiringPriority";
-import { byUrgency, useFoodStore, type FoodItem } from "@/store/useFoodStore";
+import { byUrgency, useFoodStore, type FoodItem, type ItemState } from "@/store/useFoodStore";
 import { COMPARTMENTS, COMPARTMENT_IDS, useSceneStore, type Compartment } from "@/store/useSceneStore";
+
+// The quick state filter under the search (v6): the states that ask for something, with their dot
+const STATUS: [ItemState, string][] = [
+  ["Semi-Fresh", "bg-semi"],
+  ["Rotten", "bg-rotten"],
+  ["Unchecked", "bg-muted"],
+];
 
 // "mine" (the foods I put in) only in a shared kitchen
 const FILTERS = ["all", "expiring", "scanned", "packaged", "mine"] as const;
@@ -25,7 +32,7 @@ const CHIP =
 const ACTION =
   "h-11 shrink-0 cursor-pointer rounded-full border px-3.5 text-[13px] font-medium transition-[transform,background-color] active:scale-[0.97] hover:bg-pill disabled:opacity-50";
 
-function Row({ item, selected, onSelect, shared }: { item: FoodItem; selected: boolean; onSelect: () => void; shared: boolean }) {
+function Row({ item, selected, onSelect, shared, children }: { item: FoodItem; selected: boolean; onSelect: () => void; shared: boolean; children?: ReactNode }) {
   const t = useTranslations("fridge");
   const L = useLabels();
   const shelfLife = useShelfLife();
@@ -35,10 +42,17 @@ function Row({ item, selected, onSelect, shared }: { item: FoodItem; selected: b
   const consumeFood = useFoodStore((s) => s.consumeFood);
   const discardFood = useFoodStore((s) => s.discardFood);
   const busy = useFoodStore((s) => s.busy);
+  // Opened (here, or from a Home "Check" button): the row goes to the top of the list, its inspector under it
+  // ("nearest" left it at the foot of the phone sheet, under the tab bar)
+  const row = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (selected) row.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [selected]);
   return (
-    <li data-flip={item.id} className={`food-row flex flex-wrap items-center gap-2 rounded-2xl p-2 ${selected ? "bg-white shadow-pin" : "bg-tile"}`}>
-      {/* The row opens the food in the Preservation Inspector */}
-      <button type="button" onClick={onSelect} aria-pressed={selected} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl text-left">
+    <li ref={row} data-flip={item.id} className={`food-row @container flex scroll-mt-8 flex-wrap items-center gap-2 rounded-2xl p-2 ${selected ? "bg-white shadow-pin" : "bg-tile"}`}>
+      {/* The row opens the food in the Preservation Inspector. Sized by the row, not the screen: in the 440 px desktop
+          panel the buttons squeezed the name to "R…" (2026-12-05), so below 32 rem the controls go on a line of their own */}
+      <button type="button" onClick={onSelect} aria-expanded={selected} className="flex min-h-11 min-w-0 flex-1 cursor-pointer @max-lg:basis-full items-center gap-3 rounded-xl text-left">
         {/* An icon, not the scan photo: one photo holds several foods and no box is kept per entry, so every food
             of a scan would show the same picture */}
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white">
@@ -53,12 +67,12 @@ function Row({ item, selected, onSelect, shared }: { item: FoodItem; selected: b
               pantry, so the main shelf and the freezer need no name). Not on a phone: the row is narrow and the days
               left or the discard advice must stay whole */}
           <span className="flex items-center gap-1.5 truncate text-[13px] font-medium leading-4 tabular-nums">
-            {inner ? <span className="text-body max-sm:hidden">{L.section(inner)} ·</span> : null}
+            {inner ? <span className="text-body @max-sm:hidden">{L.section(inner)} ·</span> : null}
             {life.tone === "text-soon-ink" ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-soon" /> : null}
             <span className={life.tone}>{life.text}</span>
           </span>
         </span>
-        <span className="max-sm:hidden">
+        <span className="@max-xs:hidden">
           <StatusPill state={item.freshness} />
         </span>
         <span className="w-12 shrink-0 text-right text-[14px] leading-5 tabular-nums">
@@ -67,7 +81,7 @@ function Row({ item, selected, onSelect, shared }: { item: FoodItem; selected: b
         </span>
       </button>
       {/* Spoiled food is only thrown away, as in the calendar (food-safety rule: never offer "use" for it) */}
-      <span className="flex gap-1.5">
+      <span className="flex gap-1.5 @max-lg:ml-auto">
         {item.freshness !== "Rotten" ? (
           <button type="button" disabled={busy} onClick={(e) => void leave(e.currentTarget.closest("li"), () => consumeFood(item.id)).catch(() => {})} className={`${ACTION} border-ink/8 bg-white`}>
             {t("useAll")}
@@ -77,13 +91,27 @@ function Row({ item, selected, onSelect, shared }: { item: FoodItem; selected: b
           {t("discard")}
         </button>
       </span>
+      {selected && children ? <div className="basis-full">{children}</div> : null}
     </li>
   );
 }
 
 /** The fridge studio's food list: filters, the compartment of the 3D pins, chunked by section (Miller), most
  * urgent first, each row opening the food in the Preservation Inspector. */
-export function InventoryList({ items, loading, selectedId, onSelect }: { items: FoodItem[]; loading: boolean; selectedId: string | null; onSelect: (id: string) => void }) {
+export function InventoryList({
+  items,
+  loading,
+  selectedId,
+  onSelect,
+  detail,
+}: {
+  items: FoodItem[];
+  loading: boolean;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  /** The picked food's inspector, shown under its row */
+  detail?: ReactNode;
+}) {
   const t = useTranslations("fridge");
   const L = useLabels();
   const root = useRef<HTMLElement>(null);
@@ -91,16 +119,17 @@ export function InventoryList({ items, loading, selectedId, onSelect }: { items:
   const [query, setQuery] = useState("");
   const f = useTranslations("food");
   const compartment = useSceneStore((s) => s.compartment);
-  const selectCompartment = useSceneStore((s) => s.selectCompartment);
+  const [status, setStatus] = useState<ItemState | null>(null);
   const setTab = useSceneStore((s) => s.setTab);
 
   const { shared, meId } = useShared();
   const filterBox = useId();
-  const active = (compartment ? 1 : 0) + (filter !== "all" ? 1 : 0); // filters on, shown on the Filters button
+  const active = filter !== "all" ? 1 : 0; // shown on the Filters button (the zone is picked on the tiles above)
   const soon = new Set(priorityOf(items).map((i) => i.id));
   const shown = [...items]
     .filter((i) => !compartment || compartmentOf(i) === compartment)
     .filter((i) => !query.trim() || i.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter((i) => !status || i.freshness === status)
     .filter((i) =>
       filter === "all" || (filter === "mine" ? i.addedById === meId : filter === "expiring" ? soon.has(i.id) || i.freshness === "Rotten" : filter === "scanned" ? i.fromScan : i.category === "Dry Goods"),
     )
@@ -112,10 +141,9 @@ export function InventoryList({ items, loading, selectedId, onSelect }: { items:
     .map((g) => ({ g, items: shown.filter((i) => groupOf(i) === g) }))
     .filter((x) => x.items.length);
   const label = (g: string) => (g in COMPARTMENTS ? L.compartment(g as Compartment) : L.zone(g as FoodItem["location"]));
-  const countIn = (c: Compartment) => items.filter((i) => compartmentOf(i) === c).length;
 
   // A new filter or compartment (a pin, the bar or the chips): the rows pop in, 30 ms apart
-  useGSAP(() => void popIn(".food-row", { stagger: 0.03 }), { dependencies: [filter, compartment, query], scope: root });
+  useGSAP(() => void popIn(".food-row", { stagger: 0.03 }), { dependencies: [filter, compartment, query, status], scope: root });
   // Used up, thrown away or added: the other rows slide to their new place
   const list = useRef<HTMLDivElement>(null);
   useListMotion(list, items.map((i) => i.id).join());
@@ -145,21 +173,10 @@ export function InventoryList({ items, loading, selectedId, onSelect }: { items:
           >
             <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden />
             <span className="max-sm:hidden">{t("filters.button")}</span>
-            {active ? <span className="flex size-5 items-center justify-center rounded-full bg-lime text-[11px] text-ink tabular-nums">{active}</span> : null}
+            {active ? <span className="flex size-5 items-center justify-center rounded-full bg-lime text-[12px] text-ink tabular-nums">{active}</span> : null}
           </button>
           <div id={filterBox} popover="auto" className="use-menu w-[min(20rem,calc(100vw-2rem))] rounded-2xl border-0 bg-white p-3 shadow-[0_16px_40px_-12px_rgb(16_16_20/0.3)] ring-1 ring-ink/6">
             <div className="flex flex-col gap-3">
-              <div role="group" aria-label={t("compartments")} className="flex flex-col gap-1.5">
-                <span className="px-1 text-[12px] font-medium leading-4 text-body">{t("filters.where")}</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {[null, ...COMPARTMENT_IDS].map((c) => (
-                    <button key={c ?? "all"} type="button" aria-pressed={compartment === c} onClick={() => selectCompartment(c)} className={CHIP}>
-                      {c === null ? t("everywhere") : L.compartment(c)}
-                      {c ? <span className="ml-1.5 tabular-nums opacity-70">{countIn(c)}</span> : null}
-                    </button>
-                  ))}
-                </div>
-              </div>
               <div role="group" aria-label={t("filter")} className="flex flex-col gap-1.5">
                 <span className="px-1 text-[12px] font-medium leading-4 text-body">{t("filters.kind")}</span>
                 <div className="flex flex-wrap gap-1.5">
@@ -174,10 +191,7 @@ export function InventoryList({ items, loading, selectedId, onSelect }: { items:
                 <button
                   type="button"
                   disabled={!active}
-                  onClick={() => {
-                    selectCompartment(null);
-                    setFilter("all");
-                  }}
+                  onClick={() => setFilter("all")}
                   className="h-9 cursor-pointer rounded-full px-3 text-[13px] font-medium text-body hover:bg-pill disabled:cursor-default disabled:opacity-40"
                 >
                   {t("filters.reset")}
@@ -188,6 +202,17 @@ export function InventoryList({ items, loading, selectedId, onSelect }: { items:
               </div>
             </div>
           </div>
+        </div>
+        <div role="group" aria-label={t("status")} className="flex flex-wrap gap-1.5">
+          <button type="button" aria-pressed={status === null} onClick={() => setStatus(null)} className={CHIP}>
+            {t("zoneAll")}
+          </button>
+          {STATUS.map(([state, dot]) => (
+            <button key={state} type="button" aria-pressed={status === state} onClick={() => setStatus(status === state ? null : state)} className={`${CHIP} flex items-center gap-1.5`}>
+              <span aria-hidden className={`size-2 rounded-full ${dot}`} />
+              {L.state(state)}
+            </button>
+          ))}
         </div>
       </div>
       {/* No scroll box of its own: the whole right column scrolls (a short inner box under the KPI cards felt stuck) */}
@@ -201,7 +226,9 @@ export function InventoryList({ items, loading, selectedId, onSelect }: { items:
               </p>
               <ul className="flex flex-col gap-1">
                 {g.items.map((item) => (
-                  <Row key={item.id} item={item} shared={shared} selected={item.id === selectedId} onSelect={() => onSelect(item.id)} />
+                  <Row key={item.id} item={item} shared={shared} selected={item.id === selectedId} onSelect={() => onSelect(item.id)}>
+                    {item.id === selectedId ? detail : null}
+                  </Row>
                 ))}
               </ul>
             </div>

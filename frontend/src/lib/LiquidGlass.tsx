@@ -72,16 +72,15 @@ function displacementMap(w: number, h: number, r: number): string {
   return canvas.toDataURL();
 }
 
-// Every glass surface of the app (user decision 2026-12-01, "the whole app"): cards and the floating `glass` bars.
-// Not inside a <dialog> (sheets stay solid so the page behind never shows through their text) and not the mesh cards
-// (opaque colour: nothing to bend, only cost)
-const PANES = ".card, .glass";
-const skip = (el: Element) => !!el.closest("dialog") || /mesh-/.test(el.className);
+// The small floating `glass` bars (nav, phone tab bar, angle and compartment bars). The big HUD panes (`card`) blur
+// without bending since the full-screen kitchen (DESIGN.md v5, 2026-12-05). Never inside a <dialog>
+const PANES = ".glass";
+const skip = (el: Element) => !!el.closest("dialog");
 
-type Box = { w: number; h: number; r: number; lite: boolean }; // lite: a card (one displacement, no split)
+type Box = { w: number; h: number; r: number };
 // Sizes go to 4 px steps, so panes of nearly one size share a filter and a window resize redraws few maps
 const step = (v: number) => Math.max(4, Math.round(v / 4) * 4);
-const keyOf = ({ w, h, r, lite }: Box) => `${w}x${h}x${Math.round(r)}${lite ? "l" : ""}`;
+const keyOf = ({ w, h, r }: Box) => `${w}x${h}x${Math.round(r)}`;
 const maps = new Map<string, string>(); // a map per pane size, drawn once
 
 /** Real refraction for every glass surface, mounted once (Providers): each card and `glass` bar gets a
@@ -109,10 +108,9 @@ export function LiquidGlass() {
         const h = el.offsetHeight;
         if (!w || !h) continue; // hidden at this size (a phone-only or desktop-only bar)
         const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, h / 2, w / 2);
-        const lite = !el.classList.contains("glass");
-        const box = { w: step(w), h: step(h), r, lite };
+        const box = { w: step(w), h: step(h), r };
         panes.set(el, box);
-        el.style.backdropFilter = lite ? `url(#glass-${keyOf(box)})` : `url(#glass-${keyOf(box)}) ${FINISH}`;
+        el.style.backdropFilter = `url(#glass-${keyOf(box)}) ${FINISH}`;
       }
       changed.clear();
       publish();
@@ -125,7 +123,7 @@ export function LiquidGlass() {
     const scan = () => {
       document.querySelectorAll<HTMLElement>(PANES).forEach((el) => {
         if (!panes.has(el) && !skip(el)) {
-          panes.set(el, { w: 0, h: 0, r: 0, lite: true }); // measured by the first ResizeObserver call
+          panes.set(el, { w: 0, h: 0, r: 0 }); // measured by the first ResizeObserver call
           resize.observe(el);
         }
       });
@@ -149,22 +147,17 @@ export function LiquidGlass() {
         return (
           <filter key={key} id={`glass-${key}`} colorInterpolationFilters="sRGB">
             <feImage href={maps.get(key)} x="0" y="0" width={box.w} height={box.h} preserveAspectRatio="none" result="map" />
-            {box.lite ? <feDisplacementMap in="SourceGraphic" in2="map" scale={BEND} xChannelSelector="R" yChannelSelector="G" /> : null}
-            {box.lite ? null : CHANNELS.map(([c, extra, matrix]) => [
+            {CHANNELS.map(([c, extra, matrix]) => [
               <feDisplacementMap key={`d${c}`} in="SourceGraphic" in2="map" scale={BEND - extra} xChannelSelector="R" yChannelSelector="G" result={`d${c}`} />,
               <feColorMatrix key={c} in={`d${c}`} type="matrix" values={matrix} result={c} />,
             ])}
-            {box.lite ? null : (
-              <>
-                <feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg" />
-                <feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1" result="rgb" />
-                <feComponentTransfer in="rgb">
-                  <feFuncR type="linear" slope="3" />
-                  <feFuncG type="linear" slope="3" />
-                  <feFuncB type="linear" slope="3" />
-                </feComponentTransfer>
-              </>
-            )}
+            <feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg" />
+            <feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1" result="rgb" />
+            <feComponentTransfer in="rgb">
+              <feFuncR type="linear" slope="3" />
+              <feFuncG type="linear" slope="3" />
+              <feFuncB type="linear" slope="3" />
+            </feComponentTransfer>
           </filter>
         );
       })}

@@ -1,7 +1,20 @@
+import { shoppingAddItem } from "@/lib/api/generated";
+import type { EntryRead } from "@/lib/api/generated";
 import type { Toast } from "@/lib/toast";
 
 type Notice = Omit<Toast, "id">;
 type Data = { name?: string; dish_name?: string; dish?: string; entries?: unknown[]; ideas?: unknown[] } | null;
+
+let hush = 0;
+/** Writes that say how they went in one note of their own (Home's "clear out" card): no note per request. */
+export async function quietly<T>(run: () => Promise<T>): Promise<T> {
+  hush += 1;
+  try {
+    return await run();
+  } finally {
+    hush -= 1;
+  }
+}
 
 // Requests that say nothing on success (reads, background work, each −/+ step) or whose own screen shows the result
 const QUIET = [/^\/auth\/logout$/, /^\/advisory\//, /^\/assistant\//, /^\/push\//, /^\/recipes\//, /^\/vision\/scans$/, /^\/predictions\//];
@@ -10,7 +23,7 @@ const OWN_ERROR = [/^\/meals\/analyze$/, /^\/recipes\//, /^\/assistant\//, /^\/v
 
 /** What to tell the user after a write of the API succeeded: your own action, worded in the "toast" messages. */
 export function successNotice(method: string, path: string, body: unknown, data: Data): Notice | null {
-  if (QUIET.some((r) => r.test(path))) return null;
+  if (hush || QUIET.some((r) => r.test(path))) return null;
   const name = data?.name ?? data?.dish_name ?? data?.dish ?? "";
   const ok = (key: string, values: Record<string, string | number> = { name }): Notice => ({ tone: "ok", key: `toast.${key}`, values });
   const is = (m: string, re: RegExp) => method === m && re.test(path);
@@ -18,8 +31,14 @@ export function successNotice(method: string, path: string, body: unknown, data:
   if (is("POST", /^\/inventory\/entries$/)) return ok("stockAdded");
   if (is("PATCH", /^\/inventory\/entries\/[^/]+$/)) return ok("stockUpdated");
   if (is("DELETE", /^\/inventory\/entries\/[^/]+$/)) return ok("stockRemoved");
-  if (is("POST", /\/consume$/)) return ok("used");
-  if (is("POST", /\/discard$/)) return ok("discarded");
+  // Used up or thrown away (user decision 2026-12-08): the note offers to buy it again, as the cart does under "ran out"
+  const rebuy = (source: "used_up" | "discarded"): Notice["action"] => {
+    const e = data as unknown as EntryRead;
+    if (e.status === "active") return undefined; // some of it is left
+    return { key: "rebuy", run: () => void shoppingAddItem({ body: { name: e.name, food_item_id: e.food_item_id, unit: e.unit, zone: e.zone, source } }) };
+  };
+  if (is("POST", /\/consume$/)) return { ...ok("used"), action: rebuy("used_up") };
+  if (is("POST", /\/discard$/)) return { ...ok("discarded"), action: rebuy("discarded") };
   if (is("POST", /^\/vision\/scans\/[^/]+\/confirm$/)) return ok("scanSaved", { count: data?.entries?.length ?? 0 });
   if (is("POST", /^\/shopping\/items$/) || is("POST", /^\/shopping\/ideas\/[^/]+\/add$/)) return ok("cartAdded");
   if (is("PATCH", /^\/shopping\/items\/[^/]+$/)) {

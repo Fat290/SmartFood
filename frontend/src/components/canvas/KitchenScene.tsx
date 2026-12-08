@@ -1,38 +1,36 @@
 "use client";
 
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Environment, Lightformer, PerspectiveCamera, useGLTF, useTexture } from "@react-three/drei";
+import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, Outline, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { Effect, ToneMappingMode } from "postprocessing";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ContactShadows,
-  Environment,
-  Lightformer,
-  OrbitControls,
-  PerspectiveCamera,
-  useGLTF,
-  useTexture,
-} from "@react-three/drei";
-import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, Outline, TiltShift2, ToneMapping } from "@react-three/postprocessing";
-import { KernelSize, ToneMappingMode } from "postprocessing";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
-import {
-  Color,
+  AdditiveBlending,
+  BufferAttribute,
+  CanvasTexture,
+  LatheGeometry,
   MathUtils,
+  Raycaster,
   SRGBColorSpace,
+  ShaderChunk,
+  Vector2,
   Vector3,
+  type Group,
   type Mesh,
   type Object3D,
   type MeshStandardMaterial,
   type PerspectiveCamera as PerspectiveCameraImpl,
   type PointLight,
+  type Sprite,
   type Texture,
 } from "three";
-import { useLabels } from "@/lib/i18n";
 import { gsap, motionDuration, useGSAP } from "@/lib/motion";
 import { useIsMobile } from "@/lib/useIsMobile";
-import { daysUntil, freshnessScore, useFoodStore } from "@/store/useFoodStore";
+import { prepare, reactorOf } from "./reactions";
 import {
   ANGLES,
-  HOTSPOTS,
-  HOTSPOT_IDS,
+  TABS,
   useSceneStore,
   viewOf,
   type FridgePart,
@@ -42,84 +40,172 @@ import {
 
 type Vec3 = [number, number, number];
 
-// Built and exported by scripts/build_kitchen_scene_v3.py (run in Blender). That script and the numbers below
-// share one coordinate system: metres, Y up, room x -2..2, z -2..2 (open towards +x and +z), walls 3 high.
-// v3 is the toy-box kitchen (2026-11-28). v2 (kitchen_scene_v2.glb) and v1 (kitchen_scene.glb) are kept, but their
-// rooms are larger: going back means their script's numbers for VIEWS, PINS and the freezer as well
-const MODEL_URL = "/models/kitchen_scene_v3.glb";
-const LIGHTMAP_URL = "/models/kitchen_lightmap_v3.jpg"; // 4096 px
-const LIGHTMAP_PHONE = "/models/kitchen_lightmap_v3_2k.jpg"; // the same at 2048: a quarter of the GPU memory
-// The bake stores lighting / 3 (LIGHTMAP_RANGE in the build script) and three divides a light map by PI
-const LIGHTMAP_INTENSITY = 3 * Math.PI;
+// The walk-through kitchen: modelled by the user in Blender (d:\3d\scenes\kitchen_walkthrough_sfg.blend, recoloured
+// sage, pantry and pin board added; v6 2026-12-05 "cosy toy": every block rounded, brighter mint and cream, painted
+// oak, a bigger island with three stools, toy pot, pan, kettle, toaster, clock and pictures; collection Props_v6;
+// v7 2026-12-07: the room 0.5 m wider and deeper and 0.3 m higher, crisp 1 cm bevels, a stocked fridge, leafy plants,
+// a plant shelf, the pin board on the left wall, every prop tagged with what a tap does, see reactions.ts),
+// exported to glTF (meshopt compressed) with a Cycles light map baked from its own lights over the whole room. Blender
+// is Z up, the GLB Y up: a Blender point (x, y, z) is (x, z, -y) here. v6 (kitchen_scene_v6.glb) is kept as the backup
+const MODEL_URL = "/models/kitchen_scene_v7.glb"; // textures WebP, 1024 px at most: 4.5 MB, the same file on phones
+const LIGHTMAP_URL = "/models/kitchen_lightmap_v7.jpg"; // 4096 px
+const LIGHTMAP_PHONE = "/models/kitchen_lightmap_v7_2k.jpg"; // the same at 2048: a quarter of the GPU memory
+// The bake (a sun through the window, dimmer fills) stores lighting / 3 and three divides a light map by PI. Since
+// 2026-12-07 it is composed to look like the .blend's own viewport (user: "deep like in Blender"): the direct light
+// (a quarter of the ambient occlusion on it, for contact shadows) plus (the world's ambient 0.11 + 12 % of the bounced
+// light) x ambient occlusion; measured against an EEVEE render from the same camera. d:/3d/renders/lm_v7b_*.npy hold
+// the raw direct / indirect / AO passes, so the mix can change without baking again
+const LIGHTMAP_INTENSITY = 3 * Math.PI; // undoes the / 3 and three's / PI: the light of the .blend, one to one
+// The environment is for reflections only. Its diffuse part laid a flat, shadowless light over the bake, which is what
+// made colours pale next to Blender, so the materials drop it and keep the mirror part: metal mirrors the light
+// panels, glossy paint and glaze (the fridge, tiles, the sink) get their highlights, matt surfaces next to nothing
+const REFLECTIONS_ONLY = ShaderChunk.lights_fragment_maps.replace("iblIrradiance += getIBLIrradiance( geometryNormal );", "");
+// With MSAA an edge pixel is shaded at its centre, which can lie outside the triangle: its texture coordinate is then
+// extrapolated into the neighbouring island of the atlas, and the light map (or the plants' texture) showed white
+// specks along silhouettes (user 2026-12-08). `centroid` keeps the sample inside the triangle
+const centroid = (chunk: string) =>
+  chunk.replace("varying vec2 vLightMapUv", "centroid varying vec2 vLightMapUv").replace("varying vec2 vMapUv", "centroid varying vec2 vMapUv");
+const UV_VERTEX = centroid(ShaderChunk.uv_pars_vertex), UV_FRAGMENT = centroid(ShaderChunk.uv_pars_fragment);
+type Shader = { vertexShader: string; fragmentShader: string };
+const patch = (shader: Shader, lights: string) => {
+  shader.vertexShader = shader.vertexShader.replace("#include <uv_pars_vertex>", UV_VERTEX);
+  shader.fragmentShader = shader.fragmentShader.replace("#include <uv_pars_fragment>", UV_FRAGMENT).replace("#include <lights_fragment_maps>", lights);
+};
+const reflectionsOnly = (shader: Shader) => patch(shader, REFLECTIONS_ONLY);
+const METAL_ENV = 0.55, GLOSS_ENV = 0.35, MATT_ENV = 0.15; // how bright each kind mirrors the panels of <Environment>
+// The fridge's enamel also gets the soft highlights it has in Blender (user 2026-12-08). The bake holds matt light only
+// and the room has no real-time lights, so its shader adds the mirror part of the .blend's three area lights
+// (skylight, window, front fill: position here, strength). They slide with the camera like the real thing; they are
+// not shadowed, which the fridge front does not need
+const SHEEN = `${REFLECTIONS_ONLY}
+	vec4 lamps[ 3 ] = vec4[ 3 ]( vec4( 0.0, 3.25, - 0.2, 11.0 ), vec4( 2.92, 1.75, - 0.15, 7.5 ), vec4( 0.0, 2.15, 2.7, 3.0 ) );
+	for ( int i = 0; i < 3; i ++ ) {
+		vec3 toLamp = ( viewMatrix * vec4( lamps[ i ].xyz, 1.0 ) ).xyz - geometryPosition;
+		vec3 lampDir = normalize( toLamp );
+		reflectedLight.directSpecular += saturate( dot( geometryNormal, lampDir ) ) * lamps[ i ].w / dot( toLamp, toLamp ) * BRDF_GGX( lampDir, geometryViewDir, geometryNormal, material );
+	}
+`;
+const enamelSheen = (shader: Shader) => patch(shader, SHEEN);
 
-// The three overview angles, then one close-up per object (DESIGN.md, Tabs)
+// Camera stations: the Cam_Pos_* / Cam_Target_* empties of the .blend, and three Home angles picked in it
 const VIEWS: Record<View, { pos: Vec3; target: Vec3 }> = {
-  iso: { pos: [5.4, 5.0, 6.2], target: [0, 1.0, 0] },
-  front: { pos: [0.1, 3.0, 9.0], target: [0, 1.1, -0.2] },
-  top: { pos: [0.2, 10.5, 1.6], target: [0, 0, 0] },
-  fridge: { pos: [1.45, 2.5, 2.6], target: [1.45, 0.95, -1.4] }, // a little from above, to see onto the shelves
-  pantry: { pos: [1.6, 2.2, 0.55], target: [1.45, 2.33, -1.6] }, // level with the cabinet over the fridge, doors open
-  cooking: { pos: [0.5, 2.1, 0.9], target: [-1.62, 1.05, -0.32] }, // the range under its hood
-  scanner: { pos: [1.7, 1.75, 2.4], target: [0.4, 0.85, 0.5] }, // the tablet on the table
-  calendar: { pos: [0.58, 1.6, -0.55], target: [0.6, 1.58, -2.0] }, // the pin board right of the window
+  // Home (2026-12-05): from the front-right corner over the whole room; straight on, the bigger island filled the view
+  front: { pos: [2.25, 2.75, 2.55], target: [-0.3, 0.55, -0.9] }, // v7: further back and higher in the bigger room
+  iso: { pos: [-1.55, 1.75, 1.95], target: [0.55, 1.0, -1.2] },
+  top: { pos: [0.1, 2.75, 2.1], target: [0.15, 0.45, -1.1] },
+  fridge: { pos: [0.95, 1.5, 0.7], target: [1.9, 1.3, -1.55] },
+  pantry: { pos: [1.05, 1.7, 0.35], target: [1.94, 2.15, -1.7] },
+  cooking: { pos: [-0.28, 1.45, -0.45], target: [0, 1.06, -1.88] },
+  calendar: { pos: [-0.95, 1.6, 1.55], target: [-2.45, 1.92, 1.815] }, // v7: the pin board hangs on the left wall
+  meals: { pos: [-0.75, 1.45, 1.55], target: [0.15, 0.92, 0.35] }, // the island
 };
 const isAngle = (view: View) => view in ANGLES;
-const STUDIO_ZOOM = 1.5; // Inventory tab, on top of the fridge close-up
 
-// Where the camera starts before the intro flight: higher, further out and swung towards the window side
-const INTRO_POS: Vec3 = [2.2, 8, 10.5];
+// Where the camera starts before the intro flight: higher and swung to the right of the front view
+const INTRO_POS: Vec3 = [0.9, 2.3, 2.2];
 
-// Where each pin's anchor dot sits: on top of the object it belongs to. lift: leader length in px
-const PINS: Record<Hotspot, { at: Vec3; lift: string }> = {
-  fridge: { at: [1.45, 1.4, -1.36], lift: "h-7" },
-  cooking: { at: [-1.62, 1.1, -0.32], lift: "h-7" },
-  pantry: { at: [1.45, 2.88, -1.4], lift: "h-7" },
-  scanner: { at: [0.5, 0.97, 0.75], lift: "h-10" },
-  calendar: { at: [0.6, 1.88, -1.96], lift: "h-7" },
-};
+// Both fridge doors hang on the right, the wall side (x 2.38; 2026-12-05, they had opened across the view from the
+// left), and swing towards the room around Y (their origins are on the hinge)
+const FRIDGE_MOTION: Record<FridgePart, number> = { Fridge_Door_Top: 1.6, Fridge_Door_Bottom: 1.6 };
+// The pantry is one flap hinged at the top: it lifts towards the room while the camera is there
+const PANTRY_OPEN = -1.22;
 
-// How each fridge part opens: both doors of the retro fridge swing around Y on their right-hand hinge (the origin)
-const FRIDGE_MOTION: Record<
-  FridgePart,
-  { on: "rotation" | "position"; axis: "y" | "z"; open: number; closed: number }
-> = {
-  Fridge_Freezer: { on: "rotation", axis: "y", open: 1.75, closed: 0 },
-  Fridge_Door: { on: "rotation", axis: "y", open: 1.75, closed: 0 },
-};
+// Lens: the .blend camera's 18 mm on a 36 mm sensor, 90° across a landscape screen; a portrait phone keeps the
+// 16 mm of its renders over the height
+const HFOV = 90;
+const PHONE_VFOV = MathUtils.radToDeg(2 * Math.atan(18 / 16));
 
-// The pantry doors swing open (around Y, origins on their hinges) while the camera is at the pantry
-const PANTRY_MOTION = { Pantry_Door_L: -1.75, Pantry_Door_R: 1.75 };
-
-/** The named object a hit belongs to and the pin it opens, walking up from the clicked mesh. */
-function hitOf(object: Object3D | null): { name: string; hotspot: Hotspot } | null {
+/** The named object a hit belongs to and what it opens, walking up from the clicked mesh. */
+function hitOf(object: Object3D | null): { name: string; opens: Hotspot | "meals" } | null {
+  // A door first: a multi-material door loads as a group of meshes (Fridge_Door_Top_Panel_1 ...) under the door node,
+  // and the first Fridge_ name on the way up was that child, so a tap never opened the door (2026-12-05)
+  for (let o = object; o; o = o.parent) if (o.name in FRIDGE_MOTION) return { name: o.name, opens: "fridge" };
   for (let o = object; o; o = o.parent) {
-    if (o.name.startsWith("Fridge_")) return { name: o.name, hotspot: "fridge" };
-    if (o.name.startsWith("Pantry_")) return { name: o.name, hotspot: "pantry" };
-    if (o.name === "Board") return { name: o.name, hotspot: "calendar" };
+    if (o.name.startsWith("Fridge_")) return { name: o.name, opens: "fridge" };
+    if (o.name.startsWith("Pantry_")) return { name: o.name, opens: "pantry" };
+    if (o.name.startsWith("Calendar_")) return { name: o.name, opens: "calendar" };
+    if (o.name.startsWith("Stove_") || o.name.startsWith("RangeHood_") || o.name.startsWith("Toy_Pot_") || o.name.startsWith("Toy_Pan_"))
+      return { name: o.name, opens: "cooking" };
+    if (o.name.startsWith("Island_") || o.name.startsWith("Fruit_") || o.name.startsWith("Toy_Stool_")) return { name: o.name, opens: "meals" };
   }
   return null;
 }
+
+type Action = { kind: "open"; opens: Hotspot | "meals" } | { kind: "door"; name: FridgePart } | { kind: "react"; node: Object3D };
+
+/** What a tap on `object` does now (user decision 2026-12-07): the fridge, stove, island, pin board and pantry still
+ * open their tab; once there, or walking around in explore mode, their parts are played with like any other prop. */
+function actionOf(object: Object3D | null): Action | null {
+  const state = useSceneStore.getState();
+  const hit = hitOf(object);
+  const node = reactorOf(object);
+  const here = !hit || state.explore || (hit.opens === "meals" ? state.tab === "meals" : viewOf(state) === hit.opens);
+  if (hit && here && hit.name in FRIDGE_MOTION) return { kind: "door", name: hit.name as FridgePart };
+  if (node && here) return { kind: "react", node };
+  if (hit && (!here || state.explore)) return { kind: "open", opens: hit.opens };
+  return null;
+}
+
+const aim = new Vector3(); // where the camera looks; reused, tweened with the camera
+
+// The HUD covers part of the screen, so the room is framed in what is left (a lens shift, like the renders): left of
+// the desktop panel (half its width plus margins), above the phone sheet. In px; x moves the room left, y up
+// Exploring, the HUD is gone: no shift
+const shiftX = (mobile: boolean) => {
+  const s = useSceneStore.getState();
+  return mobile || s.explore ? 0 : (TABS[s.tab].panel + 48) / 2;
+};
+const shiftY = (mobile: boolean, height: number) => {
+  const s = useSceneStore.getState();
+  // By tab, not by the sheet's snap (user 2026-12-08): the room stands still while the sheet is pulled, so a phone
+  // draws no 3D frame under a moving sheet. Home leaves the room in view; the other tabs open their sheet halfway
+  return !mobile || s.explore ? 0 : s.tab === "overview" ? 100 : height * 0.26;
+};
+
+// Explore mode (2026-12-05): walking stays inside the room (v7 walls: x -2.5..3, Blender y -2.75..2.25), at eye height after a
+// floor click, and stops short of anything in the way (the island, the counters)
+const ROOM = { x: [-1.9, 2.4], z: [-1.65, 2.15] } as const; // the CLEARANCE inside the walls
+const EYE = 1.55;
+const CLEARANCE = 0.6; // m kept from a wall or an object (0.35 ended with the worktop filling the screen)
+const isFloor = (object: Object3D | null) => {
+  for (let o = object; o; o = o.parent) if (o.name.startsWith("Floor_")) return true;
+  return false;
+};
+const heading = new Vector3(); // reused by the explore handlers
+const goal = new Vector3(); // where a walk is heading
+const probe = new Raycaster();
+const from = new Vector3();
+const flat = new Vector3();
+/** Set by CameraRig: a floor click in explore mode walks the camera there. */
+const walker: { to: (point: Vector3) => void } = { to: () => {} };
 
 function CameraRig() {
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const mobile = useIsMobile();
+  const shift = useRef({ x: 0, y: 0 });
 
-  // The studio card changes shape between tabs: a narrow card widens the frame instead of moving the camera
-  // back, and a close-up stays a close-up. Damped per frame so the zoom follows the card's width tween; a resize
-  // invalidates on its own (R3F), and this asks for the next frame until the zoom has settled.
+  // Field of view and lens shift follow the screen and the HUD; damped per frame so a panel that widens slides the
+  // room along with it. frameloop "demand": asks for the next frame until it has settled
   useFrame((state, delta) => {
     const lens = state.camera as PerspectiveCameraImpl;
-    const fit = Math.min(1, state.size.width / state.size.height / 1.5);
-    const store = useSceneStore.getState();
-    const close = Math.max(fit, 0.45);
-    // The fridge studio (Inventory) frames only the fridge, still wide enough for both doors swung open
-    const target = isAngle(viewOf(store)) ? fit : store.tab === "inventory" ? close * STUDIO_ZOOM : close;
-    if (Math.abs(lens.zoom - target) < 1e-3) return;
-    lens.zoom = MathUtils.damp(lens.zoom, target, 6, delta);
-    lens.updateProjectionMatrix();
+    const { width, height } = state.size;
+    const aspect = width / height;
+    const fov = aspect >= 1 ? MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(HFOV / 2)) / aspect)) : PHONE_VFOV;
+    const x = shiftX(mobile);
+    const y = shiftY(mobile, height);
+    const s = shift.current;
+    const settled = Math.abs(s.x - x) < 0.5 && Math.abs(s.y - y) < 0.5 && Math.abs(lens.fov - fov) < 1e-3 && lens.view?.fullWidth === width && lens.view?.fullHeight === height;
+    if (settled) return;
+    // "demand": the first frame after a rest carries the whole pause as its delta, so the room jumped to its new
+    // framing in one frame while the sheet was still sliding (user 2026-12-08). One frame moves at most 1/30 s
+    const step = Math.min(delta, 1 / 30);
+    s.x = MathUtils.damp(s.x, x, 6, step);
+    s.y = MathUtils.damp(s.y, y, 6, step);
+    lens.fov = fov;
+    lens.setViewOffset(width, height, s.x, s.y, width, height); // also updates the projection matrix
     state.invalidate();
   });
 
@@ -127,50 +213,44 @@ function CameraRig() {
     (_, contextSafe) => {
       // View changes arrive after this function has returned, so their tweens join the context through contextSafe
       const flyTo = contextSafe!((view: View, duration = motionDuration(1.0), ease = "power2.inOut") => {
-        const orbit = controls.current;
-        if (!orbit) return;
         const [x, y, z] = VIEWS[view].pos;
         const [tx, ty, tz] = VIEWS[view].target;
         const tween = { duration, ease, overwrite: "auto" } as const;
-        orbit.enabled = false; // its per-frame update would clamp a close-up back into the orbit limits
         gsap.to(camera.position, { x, y, z, ...tween });
-        gsap.to(orbit.target, {
+        gsap.to(aim, {
           x: tx,
           y: ty,
           z: tz,
           ...tween,
           onUpdate: () => {
-            camera.lookAt(orbit.target);
+            camera.lookAt(aim);
             invalidate(); // frameloop="demand": a frame per step of the flight (both tweens share its timing)
-          },
-          onComplete: () => {
-            orbit.enabled = isAngle(view);
-            // OrbitControls sets touch-action: none; a close-up does not orbit, so a vertical swipe on a phone
-            // scrolls the page (the Inventory fridge card is half the screen) while a tap still opens a door
-            orbit.domElement?.style.setProperty("touch-action", orbit.enabled ? "none" : "pan-y");
           },
         });
       });
 
-      // Intro: start high and swung round, then settle into the 3/4 view while the cards build up
-      const view = viewOf(useSceneStore.getState());
+      // Intro: start high and to the side, then settle into the Home angle while the HUD builds up
+      let at = viewOf(useSceneStore.getState());
       let alive = true;
-      if (view === "iso" && controls.current) {
-        camera.position.set(...INTRO_POS);
-        controls.current.target.set(...VIEWS.iso.target);
-        camera.lookAt(controls.current.target);
-        invalidate();
-        // Compile every shader before the flight: started cold, its first frames stalled on shader compilation
-        // (~1 s worst frame measured 2026-11-21) and the camera seemed to jump
-        gl.compileAsync(scene, camera)
-          .catch(() => undefined)
-          .then(() => alive && flyTo("iso", motionDuration(2.4), "power3.out"));
-      } else {
-        flyTo(view);
-      }
+      camera.position.set(...INTRO_POS);
+      aim.set(...VIEWS[at].target);
+      camera.lookAt(aim);
+      invalidate();
+      // Compile every shader before the flight: started cold, its first frames stalled on shader compilation
+      // (~1 s worst frame measured 2026-11-21) and the camera seemed to jump
+      gl.compileAsync(scene, camera)
+        .catch(() => undefined)
+        .then(() => alive && flyTo(at, motionDuration(2.2), "power3.out"));
       const off = useSceneStore.subscribe((next, prev) => {
+        if (next.sheet !== prev.sheet && next.tab === prev.tab && next.explore === prev.explore) return; // only the phone sheet moved: nothing in the room follows it
+        invalidate(); // a new tab may move the lens shift (useFrame above)
+        if (next.tab === "scanner") return; // Scan is a button: the camera stays where it is
         const to = viewOf(next);
-        if (to !== viewOf(prev)) flyTo(to, motionDuration(isAngle(to) && isAngle(viewOf(prev)) ? 0.9 : 1.0));
+        // Leaving explore mode, or "Reset view" in it, flies back to the station even when the view is the same
+        const back = (prev.explore && !next.explore) || next.recentered !== prev.recentered;
+        if (to === at && !back) return;
+        flyTo(to, motionDuration(isAngle(to) && isAngle(at) ? 0.9 : 1.1));
+        at = to;
       });
       return () => {
         alive = false;
@@ -181,157 +261,379 @@ function CameraRig() {
     { dependencies: [camera, invalidate, gl, scene], revertOnUpdate: true },
   );
 
-  // Orbit limits keep the camera on the open side of the room, above the floor; wide enough for Front and Top
-  return (
-    <>
-      <PerspectiveCamera makeDefault fov={35} position={VIEWS.iso.pos} />
-      <OrbitControls
-        ref={controls}
-        makeDefault
-        enablePan={false}
-        minDistance={5}
-        maxDistance={13}
-        minPolarAngle={0.05}
-        maxPolarAngle={1.35}
-        minAzimuthAngle={-0.25}
-        maxAzimuthAngle={1.35}
-      />
-    </>
-  );
+  return <PerspectiveCamera makeDefault fov={60} near={0.05} far={30} position={INTRO_POS} />;
 }
 
-// Anisotropic filtering: without it the floor, the worktops and the light map smeared at the camera's slant (the
-// "blurry" kitchen, 2026-11-28). three clamps it to what the GPU supports
+/** Explore mode: drag to look around (the room follows the pointer), scroll or pinch to walk along the view, a floor
+ * click walks there (KitchenModel calls walker.to). Listens on the canvas only while exploring. */
+function ExploreControls() {
+  const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const { scene } = useGLTF(MODEL_URL);
+  const explore = useSceneStore((s) => s.explore);
+
+  useEffect(() => {
+    if (!explore) return;
+    const el = gl.domElement;
+    const pos = camera.position;
+    const lookAlong = (yaw: number, pitch: number) => {
+      heading.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+      aim.copy(pos).addScaledVector(heading, 2);
+      camera.lookAt(aim);
+      invalidate();
+    };
+    const turn = (dx: number, dy: number) => {
+      camera.getWorldDirection(heading);
+      const yaw = Math.atan2(-heading.x, -heading.z) + dx * 0.003;
+      const pitch = MathUtils.clamp(Math.asin(heading.y) + dy * 0.003, -1.2, 1.2);
+      lookAlong(yaw, pitch);
+    };
+    // Glide to goal; the view keeps its direction (moving the camera does not turn it), aim follows for later flights
+    let walk: gsap.core.Tween | null = null;
+    const glide = (duration: number) =>
+      (walk = gsap.to(pos, {
+        x: goal.x,
+        y: goal.y,
+        z: goal.z,
+        duration: motionDuration(duration),
+        ease: "power2.out",
+        overwrite: "auto",
+        onUpdate: () => {
+          camera.getWorldDirection(heading);
+          aim.copy(pos).addScaledVector(heading, 2);
+          invalidate();
+        },
+      }));
+    const inRoom = (v: Vector3) =>
+      v.set(MathUtils.clamp(v.x, ROOM.x[0], ROOM.x[1]), MathUtils.clamp(v.y, 1.0, 2.7), MathUtils.clamp(v.z, ROOM.z[0], ROOM.z[1]));
+    // How far one can go from `start` along the floor direction `dir` before getting too close to something: a ray at
+    // knee height (worktops, the island) and one at the eye
+    const room = (start: Vector3, dir: Vector3, want: number) => {
+      let free = want;
+      for (const h of [0.5, Math.max(start.y, 1.0)]) {
+        probe.set(from.set(start.x, h, start.z), dir);
+        probe.far = want + CLEARANCE;
+        const hit = probe.intersectObject(scene, true)[0];
+        if (hit) free = Math.min(free, Math.max(hit.distance - CLEARANCE, 0));
+      }
+      return free;
+    };
+    const step = (metres: number) => {
+      camera.getWorldDirection(heading);
+      flat.set(heading.x, 0, heading.z);
+      if (flat.lengthSq() < 1e-4) return; // looking straight down or up
+      flat.normalize().multiplyScalar(Math.sign(metres));
+      // From where the last step was going, so quick scrolls add up
+      const start = walk?.isActive() ? goal : goal.copy(pos);
+      inRoom(goal.copy(start).addScaledVector(flat, room(start, flat, Math.abs(metres))));
+      glide(0.35);
+    };
+    walker.to = (point) => {
+      gsap.killTweensOf(aim); // a flight still turning the view would fight the walk
+      flat.set(point.x - pos.x, 0, point.z - pos.z);
+      const want = flat.length();
+      if (want < 1e-3) return;
+      flat.normalize();
+      goal.copy(pos);
+      inRoom(goal.addScaledVector(flat, room(pos, flat, want)).setY(EYE));
+      glide(0.9);
+    };
+
+    // Start inside the walking box: the Front angle stands 3 cm from the front wall (inside the near plane, so turning
+    // round showed the void past it) and Top 5 cm under the ceiling
+    if (!inRoom(goal.copy(pos)).equals(pos)) glide(0.6);
+
+    const points = new Map<number, { x: number; y: number }>();
+    let pinch = 0;
+    const spread = () => {
+      const [a, b] = [...points.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      gsap.killTweensOf(aim); // grab the view from a flight in progress
+      if (points.size === 2) pinch = spread();
+    };
+    const move = (e: PointerEvent) => {
+      const p = points.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (points.size === 1) turn(dx, dy);
+      else if (points.size === 2) {
+        const d = spread();
+        step((d - pinch) * 0.01);
+        pinch = d;
+      }
+    };
+    const up = (e: PointerEvent) => {
+      points.delete(e.pointerId);
+      pinch = points.size === 2 ? spread() : 0;
+    };
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      step(MathUtils.clamp(-e.deltaY * 0.002, -0.5, 0.5));
+    };
+    el.style.setProperty("touch-action", "none"); // the browser would scroll or zoom the page
+    el.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move); // window: a drag that leaves the canvas keeps turning
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      el.style.removeProperty("touch-action");
+      el.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      el.removeEventListener("wheel", wheel);
+      walker.to = () => {};
+      walk?.kill(); // killed, not reverted: a gsap context revert (useGSAP) would put the camera back where it started
+    };
+  }, [explore, camera, gl, invalidate, scene]);
+
+  return null;
+}
+
+// Home orbit (user decision 2026-12-05): how far the camera may swing, in radians up from level, and the box it stays
+// in (inside the walls at x ±2.5, z ±2.25, under the ceiling)
+const ORBIT = { pitch: [0.12, 0.85], x: [-2.25, 2.25], y: [0.9, 2.6], z: [-1.95, 2.12] } as const;
+const offset = new Vector3();
+const swung = new Vector3();
+
+/** Home: drag (or swipe) to orbit round the point the view is aimed at. The angle stays until another tab opens, or a
+ * second tap on Home flies the camera back (CameraRig, via recentered). */
+function HomeOrbit() {
+  const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const home = useSceneStore((s) => s.tab === "overview" && !s.explore);
+
+  useEffect(() => {
+    if (!home) return;
+    const el = gl.domElement;
+    let drag: { id: number; x: number; y: number } | null = null;
+    const inBox = (v: Vector3) =>
+      v.x >= ORBIT.x[0] && v.x <= ORBIT.x[1] && v.y >= ORBIT.y[0] && v.y <= ORBIT.y[1] && v.z >= ORBIT.z[0] && v.z <= ORBIT.z[1];
+    const place = (r: number, yaw: number, pitch: number) =>
+      swung.set(aim.x + r * Math.cos(pitch) * Math.sin(yaw), aim.y + r * Math.sin(pitch), aim.z + r * Math.cos(pitch) * Math.cos(yaw));
+    const down = (e: PointerEvent) => {
+      if (drag || (e.pointerType === "mouse" && e.button !== 0)) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const move = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      if (!dx && !dy) return;
+      gsap.killTweensOf(camera.position); // grab the view from a flight in progress
+      gsap.killTweensOf(aim);
+      offset.copy(camera.position).sub(aim);
+      const r = offset.length();
+      const yaw = Math.atan2(offset.x, offset.z);
+      const pitch = MathUtils.clamp(Math.asin(offset.y / r) + dy * 0.004, ORBIT.pitch[0], ORBIT.pitch[1]);
+      // A step that would leave the room keeps the old yaw (and, failing that, the old height)
+      if (inBox(place(r, yaw - dx * 0.005, pitch)) || inBox(place(r, yaw, pitch))) camera.position.copy(swung);
+      camera.lookAt(aim);
+      invalidate();
+    };
+    const up = (e: PointerEvent) => {
+      if (drag?.id === e.pointerId) drag = null;
+    };
+    el.style.setProperty("touch-action", "none"); // a swipe turns the room instead of scrolling the page
+    el.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move); // window: a drag that leaves the canvas keeps turning
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      el.style.removeProperty("touch-action");
+      el.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [home, camera, gl, invalidate]);
+
+  return null;
+}
+
+// Anisotropic filtering: without it the floor, the worktops and the light map smear at the camera's slant
 const ANISOTROPY = 16;
 
 function setupLightMap(texture: Texture) {
   texture.flipY = false; // glTF UV convention
-  texture.channel = 1; // the GLB's second UV set
+  texture.channel = 1; // the GLB's second UV set ("Lightmap" in the .blend)
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = ANISOTROPY;
   texture.needsUpdate = true;
 }
 
-// The 3D effects of 2026-12-01 (toy shader, tilt-shift, grade, fridge and board outlines with the pulse). Off for a
-// lag test (2026-12-02: the page dropped to ~20 fps while the fridge outline pulsed under the refracting glass); set
-// true to bring them back
-const SCENE_FX = false;
-
-// Toy look (user decision 2026-12-01): no scene lights (the light is baked), so a small shader added to every material
-// draws what the bake cannot: a highlight from a fixed key light (glossy plastic and glaze) and a soft rim on the
-// silhouette (chunky, clay-like shapes). It costs nothing until a frame is drawn
-const TOY_GLSL = /* glsl */ `
-  vec3 toyView = normalize( vViewPosition );
-  vec3 toyKey = normalize( ( viewMatrix * vec4( 0.35, 1.0, 0.75, 0.0 ) ).xyz );
-  float toyRim = pow( 1.0 - saturate( dot( normal, toyView ) ), 3.0 );
-  float toySpec = uGloss * pow( saturate( dot( normal, normalize( toyKey + toyView ) ) ), uShine );
-  totalEmissiveRadiance += toySpec + uRim * toyRim;
-`;
-type Look = { gloss: number; shine: number; rim: number; tint?: string };
-const GLOSSY: Look = { gloss: 0.35, shine: 70, rim: 0.09 }; // enamel, glaze, plastic
-const GLASS: Look = { gloss: 0.45, shine: 140, rim: 0.1 };
-const FRUIT: Look = { gloss: 0.25, shine: 40, rim: 0.08 };
-const SOFT: Look = { gloss: 0.06, shine: 16, rim: 0.08 }; // clay, wood, food
-const NONE: Look = { gloss: 0, shine: 1, rim: 0 };
-const LOOKS: Record<string, Look> = {
-  SFG_Fridge_Green: GLOSSY,
-  SFG_Range: GLOSSY,
-  SFG_Ceramic: GLOSSY,
-  SFG_Plate_Mint: GLOSSY,
-  SFG_Plate_Sand: GLOSSY,
-  SFG_Plate_Pink: GLOSSY,
-  SFG_Sink: GLOSSY,
-  SFG_Sink_In: GLOSSY,
-  SFG_Shelf: GLOSSY,
-  SFG_Bottle_Green: GLASS,
-  SFG_Amber: GLASS,
-  SFG_Black_Glass: GLASS,
-  SFG_Fruit_Orange: FRUIT,
-  SFG_Fruit_Red: FRUIT,
-  SFG_Fruit_Green: FRUIT,
-  SFG_Fruit_Yellow: FRUIT,
-  SFG_Tomato: FRUIT,
-  SFG_Gingham: { gloss: 0, shine: 1, rim: 0.16, tint: "#fff3dc" }, // cloth: a warm sheen at the edges, no highlight
-  // Walls, floor, flat fronts and the lit parts: a grazing rim would wash whole faces, a highlight would blob the floor
-  SFG_Wall: NONE,
-  SFG_Checker: NONE,
-  SFG_Stripes: NONE,
-  SFG_Trim: NONE,
-  SFG_Base: NONE,
-  SFG_Cut: NONE,
-  SFG_Plinth: NONE,
-  SFG_Counter: NONE,
-  SFG_Cab_White: NONE,
-  SFG_Window_Glow: NONE,
-  SFG_Screen: NONE,
-  SFG_Under_Light: NONE,
-  SFG_Burner_Red: NONE,
+const meshesUnder = (node: Object3D | undefined) => {
+  const found: Object3D[] = [];
+  node?.traverse((o) => void ((o as Mesh).isMesh && found.push(o)));
+  return found;
 };
-const toyed = new WeakSet<MeshStandardMaterial>(); // the GLB scene is cached: inject once per material
 
-function addToyLook(material: MeshStandardMaterial) {
-  if (toyed.has(material)) return;
-  toyed.add(material);
-  const look = LOOKS[material.name] ?? (material.metalness > 0.5 ? NONE : SOFT); // metal: the environment reflects
-  const uniforms = {
-    uGloss: { value: look.gloss },
-    uShine: { value: look.shine },
-    uRim: { value: new Color(look.tint ?? "#ffffff").multiplyScalar(look.rim) },
-  };
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uGloss;\nuniform float uShine;\nuniform vec3 uRim;")
-      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${TOY_GLSL}`);
-  };
-  material.customProgramCacheKey = () => "sfg-toy";
-  material.needsUpdate = true;
+/** The meshes a click on `object` would open (the whole fridge, the stove and hood ...), for the hover outline. */
+function meshesOpening(scene: Object3D, opens: string) {
+  const found: Object3D[] = [];
+  scene.traverse((node) => {
+    if ((node as Mesh).isMesh && hitOf(node)?.opens === opens) found.push(node);
+  });
+  return found;
 }
 
-// Status colours of DESIGN.md: the fridge outline follows the score band (>= 70, 40-69, below 40), as the score card
-const FRESH = "#3FA047";
-const SEMI = "#F07A1A";
-const SPOILED = "#E0457A";
+// The stove's fire (user decisions 2026-12-05 and 2026-12-08 "real blue gas"): off in the room, lit while the camera
+// is at the stove (Cook tab): the front-left knob turns, a ring of small blue flames comes out under the pot
+// (Toy_Pot_Body on Stove_Burner_0, Blender (-0.24, 1.78), burner top 0.916, grate top 0.93, pot 0.11 m round) and thin
+// wisps of steam rise from the lid
+const BURNER: Vec3 = [-0.24, 0.918, -1.78];
+const FLAMES = Array.from({ length: 20 }, (_, i) => (i / 20) * Math.PI * 2);
+const FLAME_SIZE = 0.07; // m, the length of one flame
+const WISPS = [0, 1, 2, 3, 4, 5, 6];
+const STEAM_FROM = 0.16; // m above the burner: the pot lid
 
-type Parts = Record<Hotspot, Object3D[]>;
-const NO_PARTS: Parts = { fridge: [], pantry: [], calendar: [], cooking: [], scanner: [] };
+// One flame, 1 m long from its base: a teardrop, widest a quarter of the way up. It is drawn additively, so a dark
+// colour is also a clear one: pale cyan at the port, a blue body, a faint orange tip that fades out
+const FLAME = new LatheGeometry(
+  Array.from({ length: 13 }, (_, i) => new Vector2(Math.sin(Math.PI * (i / 12) ** 0.55) * 0.17, i / 12)),
+  10,
+);
+{
+  const PORT = [0.3, 0.7, 1], BODY = [0.06, 0.26, 1], TIP = [0.9, 0.4, 0.08];
+  const position = FLAME.getAttribute("position");
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const t = position.getY(i);
+    const [from, to, k] = t < 0.3 ? [PORT, BODY, t / 0.3] : [BODY, TIP, MathUtils.smoothstep(t, 0.55, 1)];
+    for (let c = 0; c < 3; c++) colors[i * 3 + c] = MathUtils.lerp(from[c], to[c], k) * (1 - t ** 4);
+  }
+  FLAME.setAttribute("color", new BufferAttribute(colors, 3));
+}
 
-/** The room. Reports the meshes of each clickable object (for the outlines). */
-function KitchenModel({ onParts, pulsing }: { onParts: (parts: Parts) => void; pulsing: boolean }) {
+/** A soft white dot: the steam is sprites of it, stretched into wisps. */
+function softDot() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const pen = canvas.getContext("2d")!;
+  const fade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, "rgba(255,255,255,1)");
+  fade.addColorStop(1, "rgba(255,255,255,0)");
+  pen.fillStyle = fade;
+  pen.fillRect(0, 0, 64, 64);
+  return new CanvasTexture(canvas);
+}
+
+/** Gas flames, their glow and the steam of the pot, while the Cook tab is open. Reduced motion: still flames, no steam. */
+function StoveFire({ scene }: { scene: Object3D }) {
+  const on = useSceneStore((s) => viewOf(s) === "cooking" && !s.explore);
+  const invalidate = useThree((s) => s.invalidate);
+  const flames = useRef<Group>(null);
+  const steam = useRef<Group>(null);
+  const glow = useRef<PointLight>(null);
+  const level = useRef({ v: 0 }); // 0 off, 1 full
+  const [dot] = useState(softDot);
+  useEffect(() => () => dot.dispose(), [dot]);
+
+  useGSAP(
+    () => {
+      // Once the camera is nearly there: the knob turns, then the gas catches with a small overshoot
+      const knob = scene.getObjectByName("Stove_Knob_0");
+      // Its spin axis (Blender local Z) is the node's local Y in the Y-up GLB
+      if (knob) gsap.to(knob.rotation, { y: on ? -Math.PI / 2 : 0, duration: motionDuration(0.4), delay: on ? motionDuration(0.7) : 0, overwrite: "auto", onUpdate: invalidate });
+      gsap.to(level.current, {
+        v: on ? 1 : 0,
+        duration: motionDuration(on ? 0.5 : 0.3),
+        delay: on ? motionDuration(1) : 0,
+        ease: on ? "back.out(2.5)" : "power2.in",
+        overwrite: "auto",
+        onUpdate: invalidate,
+      });
+    },
+    { dependencies: [on, scene, invalidate] },
+  );
+
+  useFrame((state) => {
+    const v = level.current.v;
+    if (!flames.current || !steam.current || !glow.current) return;
+    flames.current.visible = steam.current.visible = v > 0.01;
+    if (v <= 0.01) return void (glow.current.intensity = 0);
+    const still = motionDuration(1) === 0;
+    const t = still ? 0 : state.clock.elapsedTime;
+    glow.current.intensity = v * (0.3 + 0.03 * Math.sin(t * 13));
+    flames.current.children.forEach((spoke, i) => {
+      // Gas burns steadily: each flame only licks a little, out of step with its neighbours
+      const lick = 0.9 + 0.07 * Math.sin(t * 11 + i * 1.7) + 0.04 * Math.sin(t * 23 + i * 2.9);
+      spoke.children[0].scale.set(FLAME_SIZE, FLAME_SIZE * v * lick, FLAME_SIZE);
+    });
+    steam.current.visible = !still;
+    steam.current.children.forEach((child, i) => {
+      const wisp = child as Sprite;
+      const phase = (t * 0.2 + i / WISPS.length) % 1; // 0 at the lid, 1 gone
+      wisp.position.set(Math.sin(i * 2.4) * 0.05 + Math.sin(t * 0.9 + i * 2) * 0.03 * phase, STEAM_FROM + phase * 0.4, Math.cos(i * 1.7) * 0.04);
+      wisp.scale.set(0.03 + phase * 0.05, 0.1 + phase * 0.12, 1);
+      wisp.material.rotation = Math.sin(t * 0.7 + i) * 0.35 * phase;
+      wisp.material.opacity = v * 0.4 * Math.min(1, phase * 5) * (1 - phase);
+    });
+    if (!still) state.invalidate(); // frameloop="demand": keep drawing while the fire burns
+  });
+
+  return (
+    <group position={BURNER}>
+      <group ref={flames} visible={false}>
+        {FLAMES.map((a) => (
+          <group key={a} rotation-y={-a}>
+            {/* From the burner's edge the flame leans out under the pot and its tip licks up past the pot's rim */}
+            <group position-x={0.085} rotation-z={-1}>
+              <mesh geometry={FLAME}>
+                <meshBasicMaterial vertexColors transparent blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
+              </mesh>
+              {/* The hot core: the same teardrop, smaller and nearly white */}
+              <mesh geometry={FLAME} scale={[0.5, 0.45, 0.5]}>
+                <meshBasicMaterial vertexColors color={[2, 2.2, 1.6]} transparent blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
+              </mesh>
+            </group>
+          </group>
+        ))}
+      </group>
+      <group ref={steam} visible={false}>
+        {WISPS.map((i) => (
+          <sprite key={i}>
+            <spriteMaterial map={dot} transparent opacity={0} depthWrite={false} toneMapped={false} />
+          </sprite>
+        ))}
+      </group>
+      <pointLight ref={glow} position-y={0.01} intensity={0} distance={0.6} color="#7fb4ff" />
+    </group>
+  );
+}
+
+/** The room, its doors and the light that comes on inside an open fridge. onHover: the meshes under the pointer that
+ * a click opens (outlined), or none. */
+function KitchenModel({ onHover }: { onHover: (meshes: Object3D[]) => void }) {
   const { scene } = useGLTF(MODEL_URL);
   const lightMap = useTexture(useIsMobile() ? LIGHTMAP_PHONE : LIGHTMAP_URL, setupLightMap);
   const fridgeLight = useRef<PointLight>(null);
   const opened = useSceneStore((s) => s.fridgeOpen);
   const pantryOpen = useSceneStore((s) => viewOf(s) === "pantry");
   const invalidate = useThree((s) => s.invalidate);
-  const hover = useRef<Hotspot | null>(null);
-
-  useEffect(() => {
-    const parts: Parts = { fridge: [], pantry: [], calendar: [], cooking: [], scanner: [] };
-    scene.traverse((node) => {
-      const mesh = node as Mesh;
-      if (!mesh.isMesh) return;
-      if (SCENE_FX) addToyLook(mesh.material as MeshStandardMaterial);
-      const hit = hitOf(mesh);
-      if (hit) parts[hit.hotspot].push(mesh);
-    });
-    onParts(parts);
+  const room = useThree((s) => s.scene);
+  const hover = useRef<string | null>(null);
+  const reactions = useRef<ReturnType<typeof prepare> | null>(null);
+  const marker = useRef<Mesh>(null); // the ring on the floor where a click in explore mode would walk to
+  const showMarker = (at: Vector3 | null) => {
+    const ring = marker.current;
+    if (!ring || (!at && !ring.visible)) return;
+    ring.visible = !!at;
+    if (at) ring.position.set(at.x, at.y + 0.005, at.z);
     invalidate();
-  }, [scene, onParts, invalidate]);
-
-  // A spoiled item makes the fridge outline breathe (its pulse): frames at 30 fps while it does (frameloop "demand")
-  const pulse = useRef(0);
-  useFrame((state) => {
-    if (!pulsing || pulse.current) return;
-    pulse.current = window.setTimeout(() => {
-      pulse.current = 0;
-      state.invalidate();
-    }, 33);
-  });
-  useEffect(() => {
-    invalidate();
-    return () => clearTimeout(pulse.current);
-  }, [pulsing, invalidate]);
+  };
 
   useEffect(() => {
     const sharpen = (texture: Texture | null) => {
@@ -343,44 +645,51 @@ function KitchenModel({ onParts, pulsing }: { onParts: (parts: Parts) => void; p
       const mesh = node as Mesh;
       if (!mesh.isMesh) return;
       const material = mesh.material as MeshStandardMaterial;
+      if (!material.isMeshStandardMaterial) return; // the steam and the tap's stream of reactions.ts
       sharpen(material.map);
-      sharpen(material.normalMap);
       material.lightMap = lightMap;
       material.lightMapIntensity = LIGHTMAP_INTENSITY;
-      // Metal shows nothing but reflections. Everything else is lit by the bake already: the environment only adds a
-      // faint plastic sheen there, or it brightens the room a second time (washed out, 2026-11-28)
-      material.envMapIntensity = material.metalness > 0.5 ? 9 : 0.3;
+      // Each material takes the environment as its own map: three ignores a material's envMapIntensity while the map
+      // comes from scene.environment (r163), which left every metal at the scene's 0.2 and nearly black
+      material.envMap = room.environment;
+      material.envMapIntensity = material.metalness > 0.5 ? METAL_ENV : material.roughness < 0.4 ? GLOSS_ENV : MATT_ENV;
+      material.onBeforeCompile = material.name === "Mat_Fridge_Sage" ? enamelSheen : reflectionsOnly;
+      material.needsUpdate = true;
     });
     invalidate(); // plain material edits are invisible to R3F: draw them once
-  }, [scene, lightMap, invalidate]);
+  }, [scene, lightMap, room, invalidate]);
+
+  // After the light map: steam, the tap's stream and the hood lamp are added to the scene and must not get one
+  useEffect(() => {
+    const made = prepare(scene, invalidate);
+    reactions.current = made;
+    return () => {
+      made.dispose();
+      reactions.current = null;
+    };
+  }, [scene, invalidate]);
 
   useGSAP(
     () => {
       // frameloop="demand": the light and the doors ask for a frame per step while they move
-      gsap.to(fridgeLight.current, {
-        intensity: opened.length > 0 ? 0.35 : 0,
-        duration: motionDuration(0.4),
-        overwrite: "auto",
-        onUpdate: invalidate,
-      });
-      for (const [name, motion] of Object.entries(FRIDGE_MOTION)) {
-        const part = scene.getObjectByName(name);
-        if (!part) continue;
-        gsap.to(part[motion.on], {
-          [motion.axis]: opened.includes(name as FridgePart) ? motion.open : motion.closed,
+      gsap.to(fridgeLight.current, { intensity: opened.length > 0 ? 0.4 : 0, duration: motionDuration(0.4), overwrite: "auto", onUpdate: invalidate });
+      for (const [name, open] of Object.entries(FRIDGE_MOTION)) {
+        const door = scene.getObjectByName(name);
+        if (!door) continue;
+        gsap.to(door.rotation, {
+          y: opened.includes(name as FridgePart) ? open : 0,
           duration: motionDuration(0.6),
           ease: "power3.inOut",
           overwrite: "auto",
           onUpdate: invalidate,
         });
       }
-      for (const [name, open] of Object.entries(PANTRY_MOTION)) {
-        const door = scene.getObjectByName(name);
-        if (!door) continue;
-        gsap.to(door.rotation, {
-          y: pantryOpen ? open : 0,
+      const flap = scene.getObjectByName("Pantry_Door");
+      if (flap) {
+        gsap.to(flap.rotation, {
+          x: pantryOpen ? PANTRY_OPEN : 0,
           duration: motionDuration(0.6),
-          delay: pantryOpen ? motionDuration(0.5) : 0, // once the camera is nearly there
+          delay: pantryOpen ? motionDuration(0.6) : 0, // once the camera is nearly there
           ease: "power3.inOut",
           overwrite: "auto",
           onUpdate: invalidate,
@@ -394,231 +703,102 @@ function KitchenModel({ onParts, pulsing }: { onParts: (parts: Parts) => void; p
     <>
       <primitive
         object={scene}
-        // Hover: a pointer cursor over an object a click opens. shortcut: no hover outline yet, the soft white one did
-        // not show on the cream room (tested 2026-12-02); add one once its look is chosen
+        // A pointer cursor over an object a click opens
         onPointerMove={(e: ThreeEvent<PointerEvent>) => {
-          const next = hitOf(e.object)?.hotspot ?? null;
+          e.stopPropagation(); // nearest hit only
+          const walkable = useSceneStore.getState().explore && isFloor(e.object);
+          showMarker(walkable ? e.point : null);
+          const action = actionOf(e.object);
+          const next = action ? (action.kind === "open" ? action.opens : action.kind === "door" ? action.name : action.node.uuid) : walkable ? "floor" : null;
           if (next === hover.current) return;
           hover.current = next;
           document.body.style.cursor = next ? "pointer" : "";
+          // Outlined: the whole thing a click opens, or just the prop it plays with
+          onHover(!action ? [] : action.kind === "open" ? meshesOpening(scene, action.opens) : meshesUnder(action.kind === "door" ? scene.getObjectByName(action.name) : action.node));
+          invalidate();
         }}
         onPointerOut={() => {
           hover.current = null;
           document.body.style.cursor = "";
+          showMarker(null);
+          onHover([]);
         }}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           e.stopPropagation(); // nearest hit only
+          if (e.delta > 6) return; // the end of a drag (looking around), not a click
           const state = useSceneStore.getState();
-          const hit = hitOf(e.object);
-          if (!hit) return; // any other surface: nothing
-          // Facing the fridge (Inventory), each door or the freezer opens on its own click; elsewhere the fridge, the
-          // pantry cabinet and the pin board open their pin's tab
-          if (viewOf(state) === "fridge" && hit.name in FRIDGE_MOTION) state.toggleFridge(hit.name as FridgePart);
-          else state.select(hit.hotspot);
+          if (state.explore && isFloor(e.object)) return walker.to(e.point);
+          const action = actionOf(e.object);
+          // Walls, floor: back to Home from any other tab (user decision 2026-12-05), nothing on Home
+          if (!action) return hitOf(e.object) || state.explore || state.tab === "overview" ? undefined : state.setTab("overview");
+          // At the fridge each door opens on its own click; a prop plays its reaction; elsewhere an object opens its tab
+          if (action.kind === "door") state.toggleFridge(action.name);
+          else if (action.kind === "react") reactions.current?.play(action.node);
+          else if (action.opens === "meals") state.setTab("meals");
+          else state.select(action.opens);
         }}
       />
-      {/* The bake was done with everything shut: once a part opens, this lights what it uncovers */}
-      <pointLight ref={fridgeLight} position={[1.45, 1.1, -1.62]} intensity={0} distance={2.6} color="#f2f6ff" />
+      {/* The bake was done with the doors casting no shadow; this adds the fridge's own lamp once a door opens */}
+      <pointLight ref={fridgeLight} position={[1.94, 1.0, -1.9]} intensity={0} distance={1.6} color="#ffb46b" />
+      <StoveFire scene={scene} />
+      <mesh ref={marker} visible={false} rotation-x={-Math.PI / 2} renderOrder={1}>
+        <ringGeometry args={[0.15, 0.19, 48]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.9} depthWrite={false} toneMapped={false} />
+      </mesh>
     </>
   );
 }
 
-// The pins are plain DOM beside the canvas, not drei <Html>: each <Html> owns a React root of its own, and React 19
-// warned "synchronously unmount a root while rendering" and threw NotFoundError (removeChild) whenever the canvas went
-// away (sign-out) or the pins re-mounted (2026-11-26). PinTracker, inside the canvas, moves them every drawn frame
-const pinSlots: (HTMLDivElement | null)[] = [];
-const projected = new Vector3(); // reused: no allocation inside useFrame
+// BrightnessContrast works in sRGB and takes the darkest pixels below zero; the conversion back to linear for the next
+// effect raises them to a power: not a number, which a real GPU draws white (specks in every deep shadow: inside the
+// plant pots, under leaves, user 2026-12-08) and software rendering (headless screenshots) draws black. So the clamp
+// sits right after it, in sRGB as well, before anything is converted
+class NoNegative extends Effect {
+  constructor() {
+    super("NoNegative", "void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) { outputColor = vec4(max(inputColor.rgb, 0.0), inputColor.a); }");
+    this.inputColorSpace = SRGBColorSpace;
+  }
+}
 
-function PinTracker() {
-  useFrame(({ camera, size }) => {
-    HOTSPOT_IDS.forEach((id, i) => {
-      const slot = pinSlots[i];
-      if (!slot) return;
-      projected.set(...PINS[id].at).project(camera);
-      const x = ((projected.x + 1) / 2) * size.width;
-      const y = ((1 - projected.y) / 2) * size.height;
-      slot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      slot.style.display = projected.z > 1 ? "none" : ""; // behind the camera
-    });
-  });
+/** After tone mapping: contrast and colour back up (AgX flattens the pastels), a slight vignette to hold the eye. */
+function Grade() {
+  const noNegative = useMemo(() => new NoNegative(), []);
+  return (
+    <>
+      <BrightnessContrast brightness={-0.04} contrast={0.08} />
+      <primitive object={noNegative} />
+      <HueSaturation saturation={0.14} />
+      <Vignette offset={0.32} darkness={0.42} />
+    </>
+  );
+}
+
+/** A phone sheet pulled all the way up covers the room: stop drawing it. Inside the canvas, so reaching that snap
+ * renders this alone and not the whole scene (a stall as the sheet was let go). */
+function PauseWhenCovered() {
+  const covered = useSceneStore((s) => s.sheet === "full");
+  const setFrameloop = useThree((s) => s.setFrameloop);
+  useEffect(() => setFrameloop(covered ? "never" : "demand"), [covered, setFrameloop]);
   return null;
 }
 
-function Hotspots() {
-  const L = useLabels();
-  const select = useSceneStore((s) => s.select);
-  const view = useSceneStore(viewOf);
-  // The fridge studio (Inventory) has no pins: they covered the doors; its bar under the fridge has the compartments
-  const studio = useSceneStore((s) => s.tab === "inventory");
-  const layer = useRef<HTMLDivElement>(null);
-  const pins = useRef<(HTMLDivElement | null)[]>([]);
-  const [landed, setLanded] = useState(false);
-  // A portrait studio card (the 32% tabs, phones) has no room for four labels: the badges keep their number
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    const el = layer.current;
-    if (!el) return;
-    const fit = () => setCompact(el.clientWidth < el.clientHeight);
-    fit();
-    const watch = new ResizeObserver(fit);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
-
-  // Entrance: the pins land one by one as the intro flight comes to rest
-  useGSAP(() => {
-    gsap.delayedCall(motionDuration(1.6), () => {
-      setLanded(true);
-      const els = pins.current.filter((el): el is HTMLDivElement => el !== null);
-      if (els.length === 0) return;
-      gsap.fromTo(
-        els,
-        { autoAlpha: 0, y: 10 },
-        {
-          autoAlpha: 1,
-          y: 0,
-          duration: motionDuration(0.5),
-          stagger: 0.07,
-          ease: "power3.out",
-          clearProps: "transform,opacity,visibility", // hand press and dimming back to the CSS classes
-        },
-      );
-    });
-  });
-
-  return (
-    // z 21: above the phone Home card's tap-to-open overlay (z-20, AppShell), so a pin opens its own tab; below the
-    // header, rail and tab bar (z-30). Only the pins take pointer events: elsewhere the drag reaches the canvas
-    <div ref={layer} aria-hidden={studio} className="pointer-events-none absolute inset-0 z-[21] overflow-hidden">
-      {HOTSPOT_IDS.map((id, i) => {
-        const n = HOTSPOTS[id].n;
-        const label = L.hotspot(id);
-        const pin = PINS[id];
-        const active = view === id;
-        // Staging: in a close-up the other pins step back, still reachable
-        const dim = !isAngle(view) && view !== "fridge" && !active;
-        return (
-          // The slot is moved to the projected point; the anchor dot sits on it, badge and leader line hang above
-          <div
-            key={id}
-            ref={(el) => {
-              pinSlots[i] = el;
-            }}
-            className="absolute left-0 top-0"
-          >
-            <div
-              ref={(el) => {
-                pins.current[i] = el;
-              }}
-              className={`flex -translate-x-1/2 -translate-y-full select-none flex-col items-center transition-opacity ${
-                !landed || studio ? "invisible" : dim ? "opacity-60 hover:opacity-100" : ""
-              }`}
-            >
-              <button
-                type="button"
-                aria-label={`${n} ${label}`}
-                aria-pressed={active}
-                onClick={() => select(id)}
-                className={`pointer-events-auto flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-black/10 p-1 text-[13px] font-medium leading-4 shadow-md transition-[transform,background-color,color] active:scale-[0.94] ${
-                  compact ? "" : "pr-3.5"
-                } ${active ? "bg-ink text-white" : "bg-white/95 text-ink hover:bg-white"}`}
-              >
-                <span
-                  className={`flex size-9 items-center justify-center rounded-full text-[12px] tabular-nums ${
-                    active ? "bg-white text-ink" : "bg-ink text-white"
-                  }`}
-                >
-                  {n}
-                </span>
-                {compact ? null : label}
-              </button>
-              <span aria-hidden className={`${pin.lift} w-px bg-ink/35`} />
-              <span aria-hidden className="size-2 rounded-full border-[1.5px] border-white bg-ink" />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-useGLTF.preload(MODEL_URL);
-
-/** The 3D studio: fills its card, transparent so the card's soft glow shows behind the room. */
-/** Outlines (user decision 2026-12-01), one layer each so their selections stay apart: the fridge in its score band
- * (breathing while something is spoiled) and the pin board in Fairly fresh orange while food is due today. Mounted
- * once the room has reported its parts, with its selection; the default screen blend makes each a soft glow */
-function Outlines({ parts, band, dueToday, pulsing }: { parts: Parts; band: string | null; dueToday: boolean; pulsing: boolean }) {
-  if (!SCENE_FX || !parts.fridge.length) return null;
-  const glow = { edgeStrength: 7, kernelSize: KernelSize.MEDIUM, blur: true, xRay: false };
-  return (
-    <>
-      {band ? <Outline selection={parts.fridge} selectionLayer={10} visibleEdgeColor={band} hiddenEdgeColor={band} pulseSpeed={pulsing ? 0.45 : 0} {...glow} /> : null}
-      {dueToday ? <Outline selection={parts.calendar} selectionLayer={11} visibleEdgeColor={SEMI} hiddenEdgeColor={SEMI} {...glow} /> : null}
-    </>
-  );
-}
-
-// Tilt-shift (user decision 2026-12-01): a sharp band a little below the middle, the top and bottom softly out of
-// focus, so the room reads as a miniature. Medium on a desktop, very light on a phone; only at the three overview
-// angles (a close-up of the fridge or the board stays sharp)
-const TILT = { desktop: 0.12, phone: 0.05 };
-
-/** The light grade: a touch more colour and contrast. */
-function Grade() {
-  if (!SCENE_FX) return null;
-  return (
-    <>
-      <HueSaturation saturation={0.08} />
-      <BrightnessContrast contrast={0.05} />
-    </>
-  );
-}
-
-function TiltShift({ blur, samples }: { blur: number; samples: number }) {
-  const effect = useRef<ComponentRef<typeof TiltShift2>>(null);
-  const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => {
-    const apply = (view: View) => {
-      if (!effect.current) return;
-      gsap.to(effect.current, { blur: isAngle(view) ? blur : 0, duration: motionDuration(0.6), overwrite: "auto", onUpdate: invalidate });
-    };
-    apply(viewOf(useSceneStore.getState()));
-    return useSceneStore.subscribe((next, prev) => {
-      if (viewOf(next) !== viewOf(prev)) apply(viewOf(next));
-    });
-  }, [blur, invalidate]);
-  if (!SCENE_FX) return null;
-  return <TiltShift2 ref={effect} blur={blur} taper={0.45} start={[0, 0.45]} end={[1, 0.45]} samples={samples} />;
-}
-
+/** The kitchen behind the whole app: fills the screen under the HUD. */
 export default function KitchenScene() {
   const mobile = useIsMobile();
-  const items = useFoodStore((s) => s.items);
-  const assessed = items.filter((i) => i.freshness !== "Unchecked");
-  const score = freshnessScore(items);
-  const band = assessed.length === 0 ? null : score >= 70 ? FRESH : score >= 40 ? SEMI : SPOILED;
-  const pulsing = SCENE_FX && items.some((i) => i.freshness === "Rotten") && motionDuration(1) > 0; // never under reduced motion
-  const dueToday = items.some((i) => i.freshness === "Semi-Fresh" || (i.freshness === "Fresh" && !!i.bestBefore && daysUntil(i.bestBefore) <= 0));
-  const [parts, setParts] = useState<Parts>(NO_PARTS);
-  // On a phone only Home and Inventory show the card (display: none elsewhere): stop rendering there to save battery
-  const hidden = useSceneStore((s) => mobile && s.tab !== "overview" && s.tab !== "inventory");
+  // Desktop: what a click would open is outlined while the pointer is on it (v6: the numbered pins are gone)
+  const [hovered, setHovered] = useState<Object3D[]>([]);
   // "demand": the lighting is baked and the room stands still, so a frame is drawn only when something changes
-  // (orbit drag, resize, camera flight, doors). Every tween that moves the scene calls invalidate()
+  // (camera flight, lens shift, doors). Every tween that moves the scene calls invalidate()
   return (
-    <>
-    <Canvas
-      dpr={mobile ? 1 : [1, 1.5]}
-      frameloop={hidden ? "never" : "demand"}
-      gl={{ alpha: true }}
-      style={{ position: "absolute", inset: 0 }}
-    >
+    <Canvas dpr={mobile ? 1 : [1, 1.5]} frameloop="demand" gl={{ alpha: true }} style={{ position: "absolute", inset: 0 }}>
+      {mobile ? <PauseWhenCovered /> : null}
       <CameraRig />
+      <ExploreControls />
+      <HomeOrbit />
 
-      {/* Sun, sky and bounce light are baked in Cycles (kitchen_lightmap.jpg), so there are no scene lights.
-          The environment is here for reflections only (the steel), hence the low intensity. Built from a few light
-          panels instead of the "apartment" preset: that one downloaded a 1.5 MB HDR from a CDN and decoded it on
-          the main thread at start-up (2026-11-21) */}
+      {/* Light is baked (the light map), so there are no scene lights. The environment is here for reflections only
+          (chrome and steel), hence the low intensity. Built from a few light panels instead of a preset HDR: that
+          one downloaded 1.5 MB from a CDN and decoded it on the main thread at start-up (2026-11-21) */}
       <Environment resolution={64} environmentIntensity={0.2}>
         <color attach="background" args={["#c9ccd2"]} />
         <Lightformer form="rect" intensity={3} position={[0, 4, 6]} scale={[12, 4, 1]} />
@@ -627,34 +807,25 @@ export default function KitchenScene() {
         <Lightformer form="circle" intensity={4} position={[0, 7, 0]} rotation-x={Math.PI / 2} scale={5} />
       </Environment>
 
-      <KitchenModel onParts={setParts} pulsing={pulsing} />
-      {/* Rendered once: the furniture does not move. Light, because the bake already darkens the contacts */}
-      <ContactShadows position={[0, 0.01, 0]} scale={[4, 4]} far={1.2} blur={2.2} opacity={0.2} frames={1} />
+      <KitchenModel onHover={mobile ? () => {} : setHovered} />
 
-      <PinTracker />
-
-      {/* EffectComposer turns off the renderer's own tone mapping, so it is applied here, after Bloom.
-          Neutral keeps the DESIGN.md pastels; ACES would grey them. Bloom only lifts the glowing bits (burner, hood lamp,
-          the fridge rim; a lower threshold hazed the cream walls, 2026-11-28). Phones skip it: its blur chain is the most
-          expensive pass. A light grade (2026-12-01): a touch more colour and contrast, so the pastels do not look flat */}
+      {/* EffectComposer turns off the renderer's own tone mapping, so it is applied here. AgX like the .blend, then
+          a grade for a deeper, calmer look (user 2026-12-05: "lóa sáng", not premium yet): more contrast and colour,
+          a soft vignette. Desktop adds the hover outline and a faint Bloom on the window only; phones skip it, the costliest pass. No N8AO
+          ambient occlusion: its render target crashes with this three (setupRenderTarget, 2026-12-05) */}
       {mobile ? (
         <EffectComposer autoClear={false}>
-          <TiltShift blur={TILT.phone} samples={6} />
-          <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-          <Outlines parts={parts} band={band} dueToday={dueToday} pulsing={pulsing} />
+          <ToneMapping mode={ToneMappingMode.AGX} />
           <Grade />
         </EffectComposer>
       ) : (
         <EffectComposer autoClear={false}>
-          <Bloom mipmapBlur luminanceThreshold={1.4} intensity={0.35} />
-          <TiltShift blur={TILT.desktop} samples={10} />
-          <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-          <Outlines parts={parts} band={band} dueToday={dueToday} pulsing={pulsing} />
+          <Outline selection={hovered} visibleEdgeColor={0xffffff} hiddenEdgeColor={0xffffff} edgeStrength={6} blur xRay={false} />
+          <Bloom mipmapBlur luminanceThreshold={2.2} intensity={0.18} />
+          <ToneMapping mode={ToneMappingMode.AGX} />
           <Grade />
         </EffectComposer>
       )}
     </Canvas>
-    <Hotspots />
-    </>
   );
 }

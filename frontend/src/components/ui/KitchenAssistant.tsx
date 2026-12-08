@@ -22,6 +22,7 @@ import {
   assistantGetConversationOptions,
   assistantGetConversationQueryKey,
   assistantListConversationsOptions,
+  mealsMealDayOptions,
   assistantListConversationsQueryKey,
   shoppingAddItemMutation,
   usersReadKitchenProfileOptions,
@@ -34,6 +35,8 @@ import { useLabels } from "@/lib/i18n";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { byUrgency, useFoodStore } from "@/store/useFoodStore";
+import { useSceneStore } from "@/store/useSceneStore";
+import { isoDay } from "@/components/ui/MealLog";
 
 // The open conversation of this browser; setToken(null) in lib/auth.ts clears it, the history itself is on the server
 const MIN_QUESTION = 3; // the API refuses shorter messages (MessageCreate)
@@ -135,7 +138,7 @@ function Reply({ message }: { message: MessageRead }) {
           ))}
         </div>
       ) : null}
-      <p className="px-1 text-[11px] leading-4 text-body">{t("disclaimer")}</p>
+      <p className="px-1 text-[12px] leading-4 text-body">{t("disclaimer")}</p>
     </div>
   );
 }
@@ -161,6 +164,8 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const items = useFoodStore((s) => s.items);
+  const tab = useSceneStore((s) => s.tab);
+  const today = useQuery({ ...mealsMealDayOptions({ query: { day: isoDay(new Date()) } }), enabled: open });
 
   const conversations = useQuery({ ...assistantListConversationsOptions(), enabled: open });
   const convo = useQuery({ ...assistantGetConversationOptions({ path: { conversation_id: active ?? "" } }), enabled: open && active !== null, retry: false });
@@ -254,13 +259,22 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
     }
   }
 
-  // Questions from what is at home, most urgent first, then ones for any kitchen
+  // Three one-tap questions from where the user is now (user decision 2026-12-08): food to use soon, spoiled food, the
+  // kcal left today, the open tab; then ones for any kitchen. The question carries the context; the kitchen itself is
+  // already in the assistant's prompt (backend `with_context`)
   const urgent = [...items].sort(byUrgency)[0];
+  const soon = [...new Set(items.filter((i) => i.freshness === "Semi-Fresh").map((i) => i.name))];
+  const spoiled = items.filter((i) => i.freshness === "Rotten").length;
+  const kcalLeft = today.data?.target_kcal ? Math.round(today.data.target_kcal - Number(today.data.totals.energy_kcal?.[0] ?? 0)) : 0;
   const suggestions = [
+    ...(soon.length ? [t("suggest.menu", { names: soon.slice(0, 3).join(", ") })] : []),
+    ...(spoiled ? [t("suggest.spoiled", { count: spoiled })] : []),
+    ...(kcalLeft > 0 ? [t("suggest.kcal", { kcal: kcalLeft })] : []),
+    ...(tab === "recipes" ? [t("suggest.missing")] : tab === "calendar" ? [t("suggest.expiring")] : []),
     ...(items.length ? [t("suggest.kitchen"), t("suggest.cook")] : []),
     t("suggest.protein"),
     ...(urgent ? [t("suggest.keep", { name: urgent.name, zone: L.zone(urgent.location).toLowerCase() })] : []),
-  ];
+  ].slice(0, 3);
 
   return (
     <>
@@ -271,7 +285,7 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
         // Non-modal dialogs get no Esc handling from the browser; the modal (phone) one does
         onKeyDown={(e) => e.key === "Escape" && !mobile && setOpen(false)}
         // :modal + backdrop overscroll: a swipe inside the phone's full-screen chat never scrolls the page behind it
-        className="z-40 m-0 bg-transparent p-0 backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-ink/25 [&:modal]:overscroll-contain max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:max-w-none lg:fixed lg:inset-auto lg:right-6 lg:bottom-6 lg:h-[min(44rem,calc(100dvh-3rem))] lg:w-110"
+        className="z-40 m-0 bg-transparent p-0 backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-ink/25 [&:modal]:overscroll-contain max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:max-w-none lg:fixed lg:inset-auto lg:right-6 lg:top-24 lg:h-[calc(100dvh-7.5rem)] lg:w-110"
       >
         {open ? (
           <div className="chat-body card flex h-full flex-col max-lg:rounded-none max-lg:pt-[env(safe-area-inset-top)] max-lg:pb-[env(safe-area-inset-bottom)]">

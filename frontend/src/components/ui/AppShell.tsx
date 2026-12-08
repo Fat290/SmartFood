@@ -1,47 +1,57 @@
 "use client";
 
 import { API_URL } from "@/lib/api/client-config";
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   advisoryListNotificationsOptions,
   shoppingListItemsOptions,
+  shoppingListSuggestionsOptions,
   usersReadMeOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
-import { Bell, CalendarDays, ChefHat, House, Leaf, type LucideIcon, MessagesSquare, Refrigerator, ScanLine, ShoppingCart, UtensilsCrossed } from "lucide-react";
+import {
+  Bell,
+  CalendarDays,
+  ChefHat,
+  Footprints,
+  House,
+  Leaf,
+  type LucideIcon,
+  MessagesSquare,
+  PanelsTopLeft,
+  Refrigerator,
+  RotateCcw,
+  ScanLine,
+  ShoppingCart,
+  Users,
+  UtensilsCrossed,
+} from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useLabels } from "@/lib/i18n";
 import { KitchenCanvas } from "@/components/canvas/KitchenCanvas";
 import { AIScanner } from "@/components/ui/AIScanner";
-import { MealLog } from "@/components/ui/MealLog";
+import { isoDay, MealLog } from "@/components/ui/MealLog";
+import { MealJourney } from "@/components/ui/MealJourney";
 import { BarcodeAdd } from "@/components/ui/BarcodeAdd";
 import { ShoppingSheet } from "@/components/ui/ShoppingList";
 import { KitchenSync } from "@/components/ui/KitchenSync";
 import { ExpiryCalendar } from "@/components/ui/ExpiryCalendar";
-import { CardHead, LiquidBackdrop, OverviewBento } from "@/components/ui/OverviewBento";
+import { CardHead, ConsumptionChart, LiquidBackdrop } from "@/components/ui/OverviewBento";
+import { HomePanel } from "@/components/ui/HomePanel";
+import { Tour } from "@/components/ui/Tour";
 import { MealPlan } from "@/components/ui/MealPlan";
-import { RecipeWizard } from "@/components/ui/RecipeWizard";
+import { CookIdeas } from "@/components/ui/CookIdeas";
 import { ScanHistory } from "@/components/ui/ScanHistory";
-import { CompartmentBar } from "@/components/fridge/CompartmentBar";
 import { FridgeStudio } from "@/components/fridge/FridgeStudio";
+import { useIsMobile } from "@/lib/useIsMobile";
 import { NotificationsSheet } from "@/components/ui/NotificationsSheet";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
+import { KitchenSheet } from "@/components/ui/KitchenSheet";
+import { initials } from "@/components/ui/Who";
 import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
 import { PillMark } from "@/components/ui/PillMark";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { useFoodStore } from "@/store/useFoodStore";
-import {
-  ANGLES,
-  COMPARTMENTS,
-  HOTSPOTS,
-  TABS,
-  TAB_IDS,
-  useSceneStore,
-  viewOf,
-  type Angle,
-  type Hotspot,
-  type Tab,
-} from "@/store/useSceneStore";
+import { TABS, TAB_IDS, useSceneStore, type Sheet, type Tab } from "@/store/useSceneStore";
 
 // Segmented control and pill nav share the reference look: a grey track, the chosen segment a lifted white pill (one
 // PillMark that slides between the segments)
@@ -50,7 +60,7 @@ import {
 const TRACK = "flex gap-0.5 rounded-full bg-ink/6 p-1";
 const SEGMENT =
   "relative h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-white/60 aria-pressed:hover:bg-transparent";
-const ICON_BTN = "flex size-11 cursor-pointer items-center justify-center rounded-full transition-[transform,background-color] hover:bg-white active:scale-[0.94]";
+const ICON_BTN = "flex size-11 cursor-pointer items-center justify-center rounded-full transition-[transform,background-color] hover:bg-white/70 active:scale-[0.94]";
 
 
 /** Loading and failure of the API, in one place: a list that cannot load, or the last action that failed. */
@@ -60,7 +70,7 @@ function ApiStatus() {
   const error = useFoodStore((s) => s.error);
   if (!error) return null;
   return (
-    <div role="alert" className="card flex items-center gap-3 border-rotten/30 px-4 py-3 text-[13px] font-medium leading-5 text-rotten-ink">
+    <div role="alert" className="card pointer-events-auto flex items-center gap-3 border-rotten/30 px-4 py-3 text-[13px] font-medium leading-5 text-rotten-ink">
       <span className="min-w-0 flex-1">
         {t("unreachable", { url: API_URL })}
       </span>
@@ -75,18 +85,32 @@ function ApiStatus() {
   );
 }
 
-/** The bell: how many foods have an unread reminder (GET /advisory/notifications); opens the notifications sheet. */
-function NotifyButton({ onOpen }: { onOpen: () => void }) {
-  const t = useTranslations("shell");
+/** How many foods have an unread reminder (GET /advisory/notifications). */
+function useUnread() {
   const notes = useQuery({ ...advisoryListNotificationsOptions(), refetchInterval: 5 * 60_000 });
   // One per food and kind, as the sheet shows them: the hourly job raises a new reminder every day
-  const unread = new Set((notes.data ?? []).filter((n) => !n.is_read).map((n) => `${n.inventory_entry_id ?? n.id}:${n.type}`)).size;
+  return new Set((notes.data ?? []).filter((n) => !n.is_read).map((n) => `${n.inventory_entry_id ?? n.id}:${n.type}`)).size;
+}
+
+/** How many things the household still has to buy (GET /shopping/items), plus the food used up or thrown away that the
+ * cart's sheet offers to buy again (user decision 2026-12-08; the sheet shows six). */
+function useToBuy() {
+  const list = useQuery(shoppingListItemsOptions());
+  const ranOut = useQuery(shoppingListSuggestionsOptions());
+  return (list.data ?? []).filter((i) => !i.is_done).length + Math.min(6, ranOut.data?.length ?? 0);
+}
+
+/** The bell with its count; opens the notifications sheet. */
+function NotifyButton({ onOpen }: { onOpen: () => void }) {
+  const t = useTranslations("shell");
+  const unread = useUnread();
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-label={unread ? t("notificationsUnread", { count: unread }) : t("notifications")}
+      data-tip={t("notifications")}
       className={`${ICON_BTN} relative`}
     >
       <Bell size={20} strokeWidth={1.5} aria-hidden />
@@ -99,13 +123,12 @@ function NotifyButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** The cart: how many things the household still has to buy (GET /shopping/items); opens the shopping sheet. */
+/** The cart with its count; opens the shopping sheet. */
 function CartButton({ onOpen }: { onOpen: () => void }) {
   const t = useTranslations("shopping");
-  const list = useQuery(shoppingListItemsOptions());
-  const toBuy = (list.data ?? []).filter((i) => !i.is_done).length;
+  const toBuy = useToBuy();
   return (
-    <button type="button" onClick={onOpen} aria-haspopup="dialog" aria-label={toBuy ? t("openCount", { count: toBuy }) : t("open")} className={`${ICON_BTN} relative`}>
+    <button type="button" onClick={onOpen} aria-haspopup="dialog" aria-label={toBuy ? t("openCount", { count: toBuy }) : t("open")} data-tip={t("title")} className={`${ICON_BTN} relative`}>
       <ShoppingCart size={20} strokeWidth={1.5} aria-hidden />
       {toBuy ? (
         <span aria-hidden className="absolute right-1 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-canvas bg-ink px-1 text-[10px] font-medium leading-none tabular-nums text-white">
@@ -119,97 +142,106 @@ function CartButton({ onOpen }: { onOpen: () => void }) {
 /** Initials of the signed-in user; opens Settings. */
 function ProfileButton({ onOpen }: { onOpen: () => void }) {
   const t = useTranslations("shell");
+  const s = useTranslations("settings");
   const me = useQuery(usersReadMeOptions());
-  const initials = (me.data?.full_name ?? "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-label={me.data ? t("accountOf", { name: me.data.full_name }) : t("account")}
+      data-tip={s("title")}
       className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-lime text-[12px] font-medium transition-transform active:scale-[0.94]"
     >
-      {initials || "·"}
+      {initials(me.data?.full_name ?? "")}
     </button>
   );
 }
 
-/** The 3D studio card: the canvas, its caption and the one control the current view needs. */
-function StudioCard() {
+/** The tools, top right (user decision 2026-12-08): at rest only the avatar shows, with a dot when a reminder or
+ * something to buy waits. The pointer, the keyboard's focus or a tap opens the rest to its left; it closes 0.4 s after
+ * the pointer leaves, on Escape, on a tap elsewhere, or once a button opened its sheet. `pinned` keeps it open (the
+ * assistant is open, the tour points at it). */
+function ToolBar({ mobile, pinned, avatar, children }: { mobile: boolean; pinned: boolean; avatar: ReactNode; children: ReactNode }) {
   const t = useTranslations("shell");
-  const L = useLabels();
-  const view = useSceneStore(viewOf);
-  const tab = useSceneStore((s) => s.tab);
-  const angle = useSceneStore((s) => s.angle);
-  const setAngle = useSceneStore((s) => s.setAngle);
-  const setTab = useSceneStore((s) => s.setTab);
-  // Pinned views are numbered like their pins ("01 Fridge"); the rest have a caption of their own
-  const pin = view in HOTSPOTS ? HOTSPOTS[view as Hotspot] : null;
-  const picked = useSceneStore((st) => st.compartment);
-  const compartment = tab === "inventory" ? picked : null; // the compartment the studio is filtered to
-  const title = compartment
-    ? `${COMPARTMENTS[compartment].n} ${L.compartment(compartment)}`
-    : tab === "inventory"
-      ? t("caption.studio")
-      : pin
-        ? `${pin.n} ${L.hotspot(view as Hotspot)}`
-        : t(`caption.${view}`);
-  const lead = t(
-    compartment === "pantry" ? "captionLead.pantry" : compartment ? "captionLead.compartment" : tab === "inventory" ? "captionLead.studio" : `captionLead.${view}`,
-  );
-  const home = tab === "overview";
+  const bar = useRef<HTMLSpanElement>(null);
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const firstTap = useRef(false); // the tap that opened the bar must not also press the avatar under it
+  const [shown, setShown] = useState(false);
+  // The name of the button under the pointer, placed from the bar's right edge: that edge stays put while the bar opens
+  const [tip, setTip] = useState<{ text: string; right: number } | null>(null);
+  const waiting = useUnread() + useToBuy() > 0;
+  const open = shown || pinned;
+
+  const show = (on: boolean, after = 0) => {
+    clearTimeout(closing.current);
+    if (after) closing.current = setTimeout(() => setShown(on), after);
+    else setShown(on);
+    if (!on) setTip(null);
+  };
+  useEffect(() => () => clearTimeout(closing.current), []);
+  // Touch has no pointer that leaves: a tap anywhere else closes it
+  useEffect(() => {
+    if (!shown) return;
+    const away = (e: globalThis.PointerEvent) => {
+      if (!bar.current?.contains(e.target as Node)) setShown(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [shown]);
 
   return (
-    // Phone: the hero of Home (a tap opens the fridge studio) and the fridge of the Inventory tab; hidden elsewhere
-    <div className="card studio-glow relative h-[52dvh] overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1">
-      <KitchenCanvas />
-      <p className="glass pointer-events-none absolute left-3 top-3 rounded-2xl px-3.5 py-2.5">
-        <span className="block text-[15px] font-medium leading-5">{title}</span>
-        <span className="block text-[12px] font-medium leading-4 text-body">
-          {home ? (
-            <>
-              <span className="lg:hidden">{t("tapToExplore")}</span>
-              <span className="max-lg:hidden">{lead}</span>
-            </>
-          ) : (
-            lead
-          )}
+    <span
+      ref={bar}
+      role="group"
+      aria-label={t("tools")}
+      data-tour="assistant"
+      onPointerEnter={(e) => e.pointerType === "mouse" && show(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && show(false, 400)}
+      onPointerOver={(e) => {
+        const button = e.pointerType === "mouse" ? (e.target as Element).closest<HTMLElement>("[data-tip]") : null;
+        const box = bar.current?.getBoundingClientRect();
+        setTip(button && box ? { text: button.dataset.tip ?? "", right: box.right - button.getBoundingClientRect().left - button.offsetWidth / 2 } : null);
+      }}
+      onPointerDown={(e) => {
+        if (e.pointerType === "mouse" || open) return;
+        firstTap.current = Boolean((e.target as Element).closest("button"));
+        show(true);
+      }}
+      onClickCapture={(e) => {
+        if (!firstTap.current) return;
+        firstTap.current = false;
+        e.stopPropagation();
+      }}
+      onClick={(e) => (e.target as Element).closest("button") && show(false)}
+      onFocus={(e) => e.target.matches(":focus-visible") && show(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(":hover") && show(false)}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !shown) return;
+        show(false);
+        (document.activeElement as HTMLElement | null)?.blur();
+      }}
+      className={`shell-in glass pointer-events-auto relative flex items-center rounded-full ${mobile ? "p-0.5 [&_button]:size-10" : "p-1.5"}`}
+    >
+      <span className={`grid transition-[grid-template-columns,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0"}`}>
+        {/* -ml / pl: room for the first button's focus ring inside the clip */}
+        <span className={`-ml-1 flex min-w-0 items-center overflow-x-clip pl-1 ${mobile ? "" : "gap-0.5 pr-0.5"}`}>{children}</span>
+      </span>
+      <span className={`relative flex items-center justify-center ${mobile ? "" : "size-11"}`}>
+        {avatar}
+        {waiting && !open ? <span aria-hidden className="absolute right-0 top-0 size-2.5 rounded-full bg-rotten ring-2 ring-white" /> : null}
+      </span>
+      {tip && open ? (
+        <span aria-hidden style={{ right: tip.right }} className="pointer-events-none absolute top-full mt-2 translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-[12px] font-medium leading-4 text-white">
+          {tip.text}
         </span>
-      </p>
-      {home ? (
-        // Phone preview: one big target over the canvas, so a swipe here scrolls the page instead of orbiting
-        <button type="button" onClick={() => setTab("inventory")} aria-label={t("open3d")} className="absolute inset-0 z-20 cursor-pointer lg:hidden" />
       ) : null}
-      {tab === "inventory" ? (
-        // Fridge studio: the compartments with their set temperature and contents
-        <CompartmentBar />
-      ) : home ? (
-        // Clear glass like the tab bar; the chosen angle is an ink pill with white text (2026-12-01)
-        <div
-          role="group"
-          aria-label={t("viewAngle")}
-          className="glass absolute bottom-4 left-1/2 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 gap-0.5 overflow-x-auto rounded-full p-1 scrollbar-none max-lg:hidden"
-        >
-          <PillMark active={angle} look="bg-ink shadow-lift" />
-          {(Object.keys(ANGLES) as Angle[]).map((a) => (
-            <button key={a} type="button" aria-pressed={angle === a} onClick={() => setAngle(a)} className={`${SEGMENT} aria-pressed:text-white`}>
-              {L.angle(a)}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
+    </span>
   );
 }
 
-// Phone tab bar (DESIGN.md, Mobile; floating pill since 2026-11-26): five destinations in a white pill floating over the
-// thumb zone, the chosen one under a sliding grey pill; Scan, the main action, is its own liquid circle beside it (six
-// items in one bar left the raised Scan off centre). 3D Kitchen has no slot: it opens from the Home preview
-const BAR: { tab: Tab; Icon: LucideIcon }[] = [
+// The nav (DESIGN.md v5): five destinations, each its own station in the room; Scan, the main action, is the round
+// liquid button beside it and moves no camera
+const NAV: { tab: Tab; Icon: LucideIcon }[] = [
   { tab: "overview", Icon: House },
   { tab: "inventory", Icon: Refrigerator },
   { tab: "calendar", Icon: CalendarDays },
@@ -217,66 +249,115 @@ const BAR: { tab: Tab; Icon: LucideIcon }[] = [
   { tab: "recipes", Icon: ChefHat },
 ];
 
+/** Scan: a green liquid pill with its name beside the desktop nav, an icon-only drop beside the phone tab bar. */
+function ScanButton({ mobile }: { mobile: boolean }) {
+  const t = useTranslations("shell");
+  const tab = useSceneStore((s) => s.tab);
+  const setTab = useSceneStore((s) => s.setTab);
+  return (
+    <button
+      type="button"
+      aria-current={tab === "scanner" ? "page" : undefined}
+      data-tour="scan"
+      onClick={() => setTab("scanner")}
+      className={`pointer-events-auto relative isolate flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-fresh text-white shadow-[0_10px_28px_-10px_rgb(16_16_20/0.35)] transition-transform active:scale-[0.92] aria-[current=page]:ring-2 aria-[current=page]:ring-ink aria-[current=page]:ring-offset-2 ${
+        mobile ? "size-16" : "h-12 gap-2 px-5"
+      }`}
+    >
+      <span aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        {/* Green liquid, the colour of a fresh fridge (user decision 2026-12-05; was pink) */}
+        <LiquidBackdrop score={100} />
+      </span>
+      {/* Glass over the liquid: a light catch at the top left and a clear rim, so it reads as a drop, not a disc */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-[radial-gradient(90%_60%_at_35%_8%,rgb(255_255_255/0.55),transparent_60%)] shadow-[inset_0_1px_1px_rgb(255_255_255/0.85),inset_0_0_0_1px_rgb(255_255_255/0.3)]" />
+      <ScanLine size={mobile ? 22 : 18} strokeWidth={1.5} aria-hidden />
+      <span className={mobile ? "sr-only" : "text-[14px] font-semibold"}>{t("bar.scanner")}</span>
+    </button>
+  );
+}
+
+/** Desktop nav: icon and name per tab on clear glass, the open one an ink pill (user decision 2026-12-01). */
+function TopNav() {
+  const t = useTranslations("shell");
+  const tab = useSceneStore((s) => s.tab);
+  const setTab = useSceneStore((s) => s.setTab);
+  return (
+    <nav aria-label={t("sections")} className="glass flex items-center gap-1 rounded-full p-1">
+      <ul data-tour="tabs" className="relative flex w-max gap-0.5">
+        <li aria-hidden className="contents">
+          <PillMark active={tab} look="bg-ink shadow-lift" />
+        </li>
+        {NAV.map(({ tab: id, Icon }) => (
+          <li key={id}>
+            <button
+              type="button"
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => setTab(id)}
+              className="relative flex h-12 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 text-[14px] font-medium transition-[transform,background-color,color] hover:bg-white/60 active:scale-[0.97] aria-[current=page]:text-white aria-[current=page]:hover:bg-transparent"
+            >
+              <Icon size={18} strokeWidth={1.5} aria-hidden className="max-lg:hidden" />
+              {t(`bar.${id}`)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ScanButton mobile={false} />
+    </nav>
+  );
+}
+
+// Phone tab bar (DESIGN.md, Mobile; floating pill since 2026-11-26): the five destinations under a sliding white pill,
+// floating over the sheet, with the Scan drop beside it. Icons only (user decision 2026-12-05); the names stay for screen readers
 function BottomBar() {
   const t = useTranslations("shell");
   const tab = useSceneStore((s) => s.tab);
   const setTab = useSceneStore((s) => s.setTab);
   return (
-    // Liquid glass (2026-11-27): the content scrolls on under the clear bar; LiquidGlass makes it refract (2026-12-01)
-    <nav aria-label={t("sections")} className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-      <ul className="glass pointer-events-auto relative flex h-14 min-w-0 flex-1 rounded-full p-1">
+    <nav aria-label={t("sections")} className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <ul data-tour="tabs" className="glass pointer-events-auto relative flex h-16 min-w-0 flex-1 rounded-full p-1">
         <li aria-hidden className="contents">
           <PillMark active={tab} look="bg-white/90 shadow-[inset_0_1px_0_rgb(255_255_255),0_2px_8px_rgb(16_16_20/0.14)]" />
         </li>
-        {BAR.map(({ tab: id, Icon }) => (
+        {NAV.map(({ tab: id, Icon }) => (
           <li key={id} className="flex min-w-0 flex-1">
             <button
               type="button"
               aria-current={tab === id ? "page" : undefined}
-              aria-label={t(`bar.${id}`)}
               onClick={() => setTab(id)}
               className="relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full text-ink/75 transition-[color,transform] active:scale-[0.94] aria-[current=page]:text-ink"
             >
-              {/* Icons only (user decision 2026-11-27); the name is the aria-label. The pill wraps the icon in a 56 x 40
-                  capsule: around a whole 57 px tab it was nearly round */}
-              <span data-pill className="flex h-10 w-14 items-center justify-center">
-                <Icon size={24} strokeWidth={tab === id ? 2 : 1.5} aria-hidden />
+              <span data-pill className="flex h-14 w-full max-w-16 items-center justify-center rounded-full">
+                <Icon size={22} strokeWidth={tab === id ? 2 : 1.5} aria-hidden />
+                <span className="sr-only">{t(`bar.${id}`)}</span>
               </span>
             </button>
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        aria-current={tab === "scanner" ? "page" : undefined}
-        aria-label={t("bar.scanner")}
-        onClick={() => setTab("scanner")}
-        className="pointer-events-auto relative isolate flex size-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-rotten text-white shadow-[0_10px_28px_-10px_rgb(16_16_20/0.35)] transition-transform active:scale-[0.92]"
-      >
-        <span aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-          <LiquidBackdrop score={0} />
-        </span>
-        {/* Glass over the liquid: a light catch at the top left and a clear rim, so it reads as a drop, not a disc */}
-        <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-[radial-gradient(90%_60%_at_35%_8%,rgb(255_255_255/0.55),transparent_60%)] shadow-[inset_0_1px_1px_rgb(255_255_255/0.85),inset_0_0_0_1px_rgb(255_255_255/0.3)]" />
-        <ScanLine size={24} strokeWidth={1.75} aria-hidden />
-      </button>
+      <ScanButton mobile />
     </nav>
   );
 }
 
+/** The panel's content for a tab: a head, then the part that scrolls under masked edges. `fill`: the child scrolls
+ * its own parts instead (the scanner keeps its photo and save button in view). */
 function Panel({ title, lead, fill, children }: { title: string; lead: string; fill?: boolean; children: ReactNode }) {
   return (
-    <section aria-label={title} className="bento-card card flex flex-col gap-4 p-5 lg:h-full">
-      <CardHead title={title} lead={lead} />
-      {/* Desktop only: the card scrolls inside the fixed-height row. On a phone the page scrolls; a scroll box here
-          (with overscroll-contain) would swallow the swipe and the page would never move. `fill`: the child scrolls
-          its own parts instead (the scanner keeps its photo and save button in view) */}
-      <div className={fill ? "flex flex-col lg:min-h-0 lg:flex-1" : "lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:masked-edges"}>
+    <section aria-label={title} className="flex min-h-0 flex-1 flex-col">
+      <div className="px-5 pt-5">
+        <CardHead title={title} lead={lead} />
+      </div>
+      <div className={fill ? "flex min-h-0 flex-1 flex-col px-5 pb-5 pt-4" : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 masked-edges"}>
         {children}
       </div>
     </section>
   );
 }
+
+/** Content with no head of its own (Home, the fridge studio): cards in a scrolling column. */
+const Scroll = ({ children }: { children: ReactNode }) => (
+  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 masked-edges">{children}</div>
+);
 
 /** A two-way switch in the panel head: the chosen side is a lifted white pill. */
 function Switch<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -292,47 +373,72 @@ function Switch<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
-// Fridge Preservation Studio (2026-11-21); the shopping list moved to its own cart sheet (2026-11-27)
-const InventoryPanel = () => <FridgeStudio />;
-
 function RecipesPanel() {
   const t = useTranslations("shell");
   const [view, setView] = useState<"today" | "week">("today");
   return (
     <Panel title={view === "today" ? t("recipesTitle") : t("weekTitle")} lead={view === "today" ? t("recipesLead") : t("weekLead")}>
       <Switch label={t("recipesView")} value={view} onChange={setView} options={[["today", t("recipesToday")], ["week", t("weekTitle")]]} />
-      {view === "today" ? <RecipeWizard /> : <MealPlan />}
+      {view === "today" ? <CookIdeas /> : <MealPlan />}
     </Panel>
   );
 }
 
-function ScannerPanel() {
+/** Meals: one day of the log, or the month journey of dish photos (a tile opens its day) */
+function MealsPanel() {
   const t = useTranslations("shell");
-  const [mode, setMode] = useState<"photo" | "barcode">("photo");
+  const [view, setView] = useState<"day" | "journey">("day");
+  const [day, setDay] = useState(() => isoDay(new Date()));
   return (
-    <Panel
-      title={mode === "photo" ? t("scannerTitle") : t("barcodeTitle")}
-      lead={mode === "photo" ? t("scannerLead") : t("barcodeLead")}
-      fill={mode === "photo"}
-    >
-      <Switch label={t("scanMode")} value={mode} onChange={setMode} options={[["photo", t("photo")], ["barcode", t("barcodeTitle")]]} />
-      {mode === "photo" ? (
-        <AIScanner aside={<ScanHistory />} />
+    <Panel title={t("mealsTitle")} lead={t("mealsLead")}>
+      <Switch label={t("mealsView")} value={view} onChange={setView} options={[["day", t("mealsDay")], ["journey", t("mealsJourney")]]} />
+      {view === "day" ? (
+        <MealLog day={day} onDay={setDay} />
       ) : (
-        <BarcodeAdd />
+        <MealJourney
+          onPick={(d) => {
+            setDay(d);
+            setView("day");
+          }}
+        />
       )}
     </Panel>
   );
 }
 
-function TabContent() {
+function ScannerPanel({ mobile }: { mobile: boolean }) {
+  const t = useTranslations("shell");
+  const [mode, setMode] = useState<"photo" | "barcode">("photo");
+  return (
+    // A phone sheet scrolls as one column: the scanner's own scroll parts are for the desktop panel
+    <Panel title={mode === "photo" ? t("scannerTitle") : t("barcodeTitle")} lead={mode === "photo" ? t("scannerLead") : t("barcodeLead")} fill={mode === "photo" && !mobile}>
+      <Switch label={t("scanMode")} value={mode} onChange={setMode} options={[["photo", t("photo")], ["barcode", t("barcodeTitle")]]} />
+      {mode === "photo" ? <AIScanner aside={<ScanHistory />} /> : <BarcodeAdd />}
+    </Panel>
+  );
+}
+
+function TabContent({ mobile }: { mobile: boolean }) {
   const t = useTranslations("shell");
   const tab = useSceneStore((s) => s.tab);
   switch (tab) {
     case "overview":
-      return <OverviewBento />;
+      return (
+        <Scroll>
+          <div className={`px-2 ${mobile ? "pb-4 pt-1" : "py-4"}`}>
+            <HomePanel />
+          </div>
+        </Scroll>
+      );
     case "inventory":
-      return <InventoryPanel />;
+      // Fridge Preservation Studio (2026-11-21); its zone tiles filter the list (v6)
+      return (
+        <Scroll>
+          <div className={mobile ? "pb-3" : "py-3"}>
+            <FridgeStudio />
+          </div>
+        </Scroll>
+      );
     case "calendar":
       return (
         <Panel title={t("calendarTitle")} lead={t("calendarLead")}>
@@ -340,41 +446,192 @@ function TabContent() {
         </Panel>
       );
     case "scanner":
-      return <ScannerPanel />;
+      return <ScannerPanel mobile={mobile} />;
     case "meals":
-      return (
-        <Panel title={t("mealsTitle")} lead={t("mealsLead")}>
-          <MealLog />
-        </Panel>
-      );
+      return <MealsPanel />;
     case "recipes":
       return <RecipesPanel />;
   }
 }
 
-/** "/", the only route: left rail, pill nav, the 3D studio card and the active tab (DESIGN.md, Layout). */
-export function AppShell() {
+/** Home: steps into explore mode, the HUD out of the way (2026-12-05). */
+function ExploreButton({ className = "", long = false }: { className?: string; long?: boolean }) {
   const t = useTranslations("shell");
-  const L = useLabels();
+  const h = useTranslations("home");
+  const setExplore = useSceneStore((s) => s.setExplore);
+  return (
+    <button
+      type="button"
+      aria-label={t("exploreLabel")}
+      onClick={() => setExplore(true)}
+      className={`glass flex h-11 cursor-pointer items-center gap-2 rounded-full pl-3.5 pr-4 text-[13px] font-medium transition-transform active:scale-[0.97] ${className}`}
+    >
+      <Footprints size={16} strokeWidth={1.5} aria-hidden />
+      {long ? h("explore") : t("explore")}
+    </button>
+  );
+}
+
+/** Explore mode's own controls: how to move, back to the Home angle, the panels back (Esc too). */
+function ExploreBar({ mobile }: { mobile: boolean }) {
+  const t = useTranslations("shell");
+  const setExplore = useSceneStore((s) => s.setExplore);
+  const recenter = useSceneStore((s) => s.recenter);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setExplore(false);
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [setExplore]);
+  return (
+    <div
+      className={`fixed left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2 ${
+        mobile ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]" : "bottom-6"
+      }`}
+    >
+      <p className="glass whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-medium leading-4">{t(mobile ? "exploreHintTouch" : "exploreHint")}</p>
+      <div className="glass flex items-center gap-1 rounded-full p-1">
+        <button type="button" onClick={recenter} aria-label={t("exploreReset")} title={t("exploreReset")} className={ICON_BTN}>
+          <RotateCcw size={18} strokeWidth={1.5} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => setExplore(false)}
+          className="flex h-11 cursor-pointer items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white transition-[transform,background-color] hover:bg-ink/85 active:scale-[0.97]"
+        >
+          <PanelsTopLeft size={16} strokeWidth={1.5} aria-hidden />
+          {t("exploreExit")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Phone, Home: the Explore button floats over the room while the sheet peeks. A component of its own, so a new snap
+ * renders this alone: read in the shell, it rendered the whole app at the moment the sheet was let go (a stall
+ * before the sheet moved, user 2026-12-08). */
+function PeekExplore() {
+  const peek = useSceneStore((s) => s.sheet === "peek");
+  return peek ? <ExploreButton className="fixed bottom-[calc(14.75rem+env(safe-area-inset-bottom))] right-3 z-10" /> : null;
+}
+
+// Phone sheet snaps (DESIGN.md v5, Mobile): how far the sheet, always as tall as at full, is pushed down. Moved by
+// transform, not height (2026-12-05: animating the height reflowed the whole tab on every frame of a drag)
+const SNAP: Record<Sheet, string> = {
+  peek: "calc(100dvh - 21rem - env(safe-area-inset-bottom))", // a 132 px strip over the tab bar
+  half: "calc(48dvh - 7rem)", // 52 % of the screen
+  full: "0px", // top at 112 px
+};
+const SNAPS = Object.keys(SNAP) as Sheet[];
+// The same in px for a sheet of height h on a screen vh tall, to pick the snap a drag ends nearest to
+const snapPx = (snap: Sheet, h: number, vh: number) => (snap === "peek" ? h - 216 : snap === "half" ? h - vh * 0.52 : 0);
+
+/** Phone: the tab's content in a frosted sheet over the room, between three snaps. Below full, a vertical swipe
+ * anywhere on it moves the sheet (its content scrolls only at full, like a maps app); at full the handle brings it
+ * down. A tap on the handle steps it up; a flick goes one snap in its direction. */
+function BottomSheet({ children }: { children: ReactNode }) {
+  const t = useTranslations("shell");
+  const sheet = useSceneStore((s) => s.sheet);
+  const setSheet = useSceneStore((s) => s.setSheet);
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; from: number; at: number; time: number; v: number; on: boolean } | null>(null);
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    if (!el || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const onHandle = (e.target as HTMLElement).closest("[data-handle]");
+    if (sheet === "full" && !onHandle) return; // at full the content scrolls
+    const from = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+    drag.current = { y: e.clientY, from, at: from, time: e.timeStamp, v: 0, on: false };
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const el = ref.current;
+    if (!d || !el) return;
+    if (!d.on) {
+      if (Math.abs(e.clientY - d.y) < 6) return; // a tap stays a tap: buttons inside still get their click
+      d.on = true;
+      d.y = e.clientY; // the drag starts here: counting those 6 px made the sheet jump
+      el.setPointerCapture(e.pointerId);
+      el.style.transition = "none";
+    }
+    const at = Math.min(Math.max(d.from + e.clientY - d.y, 0), el.offsetHeight - 120);
+    d.v = (at - d.at) / Math.max(e.timeStamp - d.time, 1); // px per ms, + is down
+    d.at = at;
+    d.time = e.timeStamp;
+    el.style.transform = `translateY(${at}px)`;
+  };
+  const up = () => {
+    const d = drag.current;
+    const el = ref.current;
+    drag.current = null;
+    if (!d?.on || !el) return;
+    const offsets = SNAPS.map((snap) => snapPx(snap, el.offsetHeight, window.innerHeight));
+    let best = 0;
+    offsets.forEach((o, i) => (Math.abs(o - d.at) < Math.abs(offsets[best] - d.at) ? (best = i) : null));
+    // A flick (faster than 0.5 px/ms) goes one snap on in its direction from where it started
+    if (Math.abs(d.v) > 0.5) {
+      const start = SNAPS.indexOf(sheet);
+      best = Math.min(Math.max(start + (d.v < 0 ? 1 : -1), 0), SNAPS.length - 1);
+    }
+    el.style.transition = "";
+    el.style.transform = `translateY(${SNAP[SNAPS[best]]})`;
+    setSheet(SNAPS[best]);
+  };
+
+  return (
+    <div
+      ref={ref}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      style={{ transform: `translateY(${SNAP[sheet]})` }}
+      // Below full the browser may only pan sideways inside (pill tracks), so a vertical swipe is ours
+      className={`panel hud fixed inset-x-0 bottom-0 z-10 flex h-[calc(100dvh-7rem)] flex-col rounded-b-none pb-[calc(5.5rem+env(safe-area-inset-bottom))] transition-transform duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        sheet === "full" ? "" : "touch-pan-x [&_*]:touch-pan-x"
+      }`}
+    >
+      <button
+        type="button"
+        data-handle
+        aria-label={t("sheet")}
+        onClick={() => setSheet(sheet === "peek" ? "half" : sheet === "half" ? "full" : "half")}
+        // The band above the edge takes the swipe that lands a little high: it turned the room instead (user 2026-12-08)
+        className="relative flex h-9 w-full shrink-0 cursor-grab touch-none items-center justify-center before:absolute before:inset-x-0 before:-top-6 before:h-6"
+      >
+        <span aria-hidden className="h-1.5 w-12 rounded-full bg-ink/30" />
+      </button>
+      {children}
+    </div>
+  );
+}
+
+/** "/", the only route: the 3D kitchen fills the screen and the HUD floats over it in frosted glass (DESIGN.md v5). */
+export function AppShell() {
   const format = useFormatter();
+  const mobile = useIsMobile();
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const tab = useSceneStore((s) => s.tab);
-  const setTab = useSceneStore((s) => s.setTab);
+  const explore = useSceneStore((s) => s.explore);
+  const stocked = useFoodStore((s) => s.items.length > 0); // an empty kitchen shows how to begin, not a chart
   const prevTab = useRef(tab);
   const [settings, setSettings] = useState(false);
   const [notes, setNotes] = useState(false);
   const [chat, setChat] = useState(false);
   const [cart, setCart] = useState(false);
+  const [kitchen, setKitchen] = useState(false);
+  const touring = useSceneStore((s) => s.tour !== null);
   const c = useTranslations("chat");
+  const k = useTranslations("kitchen");
   const today = format.dateTime(new Date(), { weekday: "long", day: "numeric", month: "long" });
 
-  // Opening: the top bar, then the cards pop up 18 px with a small overshoot, 60 ms apart; the camera flies in on its
-  // own once the model loads
+  // Opening: the bars drop in, then the panes pop up 18 px with a small overshoot, 60 ms apart; the camera flies in on
+  // its own once the model loads
   useGSAP(
     () => {
       gsap.from(".shell-in", { autoAlpha: 0, y: -12, duration: motionDuration(0.5), stagger: 0.06, ease: "power3.out" });
-      gsap.from(".bento-card", { autoAlpha: 0, y: 18, scale: 0.97, duration: motionDuration(0.6), stagger: 0.06, delay: motionDuration(0.1), ease: POP });
+      gsap.from(".bento-card, .hud-in", { autoAlpha: 0, y: 18, scale: 0.97, duration: motionDuration(0.6), stagger: 0.06, delay: motionDuration(0.3), ease: POP });
     },
     { scope: root },
   );
@@ -385,102 +642,105 @@ export function AppShell() {
       const dir = Math.sign(TAB_IDS.indexOf(tab) - TAB_IDS.indexOf(prevTab.current));
       prevTab.current = tab;
       if (!dir) return;
-      const duration = motionDuration(0.32);
-      gsap.fromTo(panel.current, { x: 32 * dir, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration, ease: "power3.out", clearProps: "transform" });
-      gsap.fromTo(".bento-card", { autoAlpha: 0, x: 24 * dir, scale: 0.97 }, { autoAlpha: 1, x: 0, scale: 1, duration: motionDuration(0.5), stagger: 0.05, ease: POP });
+      gsap.fromTo(panel.current, { x: 32 * dir, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: motionDuration(0.32), ease: "power3.out", clearProps: "transform" });
     },
     { dependencies: [tab], scope: panel },
   );
 
+  const tools = (
+    <>
+      <NotifyButton onOpen={() => setNotes(true)} />
+      <CartButton onOpen={() => setCart(true)} />
+      {/* The assistant lives with the tools (2026-11-22): a floating button covered the end of every list */}
+      <button type="button" onClick={() => setChat(true)} aria-label={c("open")} aria-pressed={chat} data-tip={c("title")} className={`${ICON_BTN} aria-pressed:bg-ink aria-pressed:text-white`}>
+        <MessagesSquare size={20} strokeWidth={1.5} aria-hidden />
+      </button>
+      {/* The shared kitchen is a screen of its own (2026-12-08; was a group of Settings) */}
+      <button type="button" onClick={() => setKitchen(true)} aria-haspopup="dialog" aria-label={k("title")} data-tip={k("title")} className={ICON_BTN}>
+        <Users size={20} strokeWidth={1.5} aria-hidden />
+      </button>
+    </>
+  );
+  const content = (
+    <div ref={panel} className="flex min-h-0 flex-1 flex-col">
+      <TabContent mobile={mobile} />
+    </div>
+  );
+
   return (
-    // overflow-x clip: a tab sliding in from the right (x +32 px) widened the page past the screen for a moment, and the
-    // phone browser re-fit its viewport, so the fixed tab bar jumped (Meals, Cook). clip, not hidden: no scroll box
-    <div ref={root} className="flex min-h-dvh overflow-x-clip lg:h-dvh lg:overflow-hidden">
-      <aside aria-label={t("tools")} className="shell-in relative z-30 hidden w-14 shrink-0 flex-col items-center gap-2 py-4 lg:flex">
-        <span aria-hidden className="mb-4 flex size-10 items-center justify-center rounded-full bg-ink text-white">
-          <Leaf size={20} strokeWidth={1.5} />
-        </span>
-        <NotifyButton onOpen={() => setNotes(true)} />
-        <CartButton onOpen={() => setCart(true)} />
-        {/* No gear: the avatar at the foot opens the same Settings (2026-11-27) */}
-        {/* The assistant lives in the rail (2026-11-22): a floating button covered the end of every list */}
-        <span className="group relative">
-          <button type="button" onClick={() => setChat(true)} aria-label={c("open")} aria-pressed={chat} className={`${ICON_BTN} aria-pressed:bg-ink aria-pressed:text-white`}>
-            <MessagesSquare size={20} strokeWidth={1.5} aria-hidden />
-          </button>
-          <span aria-hidden className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-[12px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100">
-            {c("title")}
-          </span>
-        </span>
-        <span className="mt-auto">
-          <ProfileButton onOpen={() => setSettings(true)} />
-        </span>
-      </aside>
-
-      {/* Phone: room at the bottom for the tab bar and the home indicator, at the top for the notch */}
-      <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] lg:p-4 lg:pl-0">
-        {/* z-30 with the rail: GSAP leaves a transform on both (a stacking context), the bell panel must sit above the cards */}
-        <header className="shell-in relative z-30 flex items-center gap-3 lg:h-14 lg:justify-between">
-          <div className="mr-auto min-w-0 lg:mr-0 lg:w-56">
-            <h1 className="truncate text-[15px] font-medium leading-5">Smart Food Guardian</h1>
-            <p className="text-[12px] font-medium leading-4 text-body">{today}</p>
-          </div>
-          <span className="flex items-center gap-1 lg:hidden">
-            <button type="button" onClick={() => setChat(true)} aria-label={c("open")} className={ICON_BTN}>
-              <MessagesSquare size={20} strokeWidth={1.5} aria-hidden />
-            </button>
-            <CartButton onOpen={() => setCart(true)} />
-            <NotifyButton onOpen={() => setNotes(true)} />
-            <ProfileButton onOpen={() => setSettings(true)} />
-          </span>
-          {/* Clear refracting glass; the open tab is an ink pill with white text (user decision 2026-12-01) */}
-          <nav aria-label={t("sections")} className="hidden lg:block">
-            <ul className="glass relative flex w-max gap-0.5 rounded-full p-1">
-              <li aria-hidden className="contents">
-                <PillMark active={tab} look="bg-ink shadow-lift" />
-              </li>
-              {TAB_IDS.map((id) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    aria-current={tab === id ? "page" : undefined}
-                    onClick={() => setTab(id)}
-                    className="relative h-10 cursor-pointer whitespace-nowrap rounded-full px-4 text-[14px] font-medium transition-[transform,background-color,color] hover:bg-white/60 active:scale-[0.97] aria-[current=page]:text-white aria-[current=page]:hover:bg-transparent"
-                  >
-                    {L.tab(id)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <span aria-hidden className="hidden w-56 lg:block" />
-        </header>
-        <ApiStatus />
-
-        <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
-          <div
-            // The split moves per tab in one step (the canvas only resizes, never remounts). No flex-basis transition:
-            // it resized the WebGL canvas and its post-processing buffers on every frame of the tween (the tab-switch jank)
-            style={{ "--split": TABS[tab].split } as CSSProperties}
-            className={`flex flex-col gap-4 lg:min-h-0 lg:shrink-0 lg:basis-(--split) ${
-              tab === "overview" || tab === "inventory" ? "" : "max-lg:hidden" // phone: Home and the fridge studio keep the 3D card
-            }`}
-          >
-            <StudioCard />
-          </div>
-          {/* -my-4 cancels masked-edges' py-4, so the cards still line up with the studio card while the fades sit
-              in the gutter above and the page padding below */}
-          <div ref={panel} className="min-w-0 lg:-my-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:masked-edges">
-            <TabContent />
-          </div>
-        </div>
+    // --panel: the right panel's width for this tab; the nav, the bento and the room's framing (KitchenScene) follow it
+    <div ref={root} style={{ "--panel": `${TABS[tab].panel}px` } as CSSProperties} className="fixed inset-0 overflow-hidden">
+      {/* A small blurred still of the room lies under the canvas: the glass has something to frost while the 3D
+          room loads (on a flat canvas every pane read as plain white), and the drawn room then covers it */}
+      <div className="absolute inset-0 bg-[url(/models/kitchen_poster.webp)] bg-cover bg-center">
+        <KitchenCanvas />
       </div>
-      <BottomBar />
+
+      {/* Brand chip, top left; on a phone the tools sit beside it */}
+      <header className="pointer-events-none fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex items-center gap-2 lg:inset-x-6 lg:top-6">
+        <div className="shell-in glass pointer-events-auto flex h-14 min-w-0 items-center gap-3 rounded-full pl-2 pr-5 max-lg:mr-auto max-lg:h-12 max-lg:pr-4 max-sm:size-12 max-sm:justify-center max-sm:p-0">
+          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-white max-lg:size-8">
+            <Leaf size={18} strokeWidth={1.5} />
+          </span>
+          {/* Phone: the logo alone (user decision 2026-12-05); the name stays for screen readers */}
+          <span className="min-w-0 max-sm:sr-only">
+            <h1 className="truncate text-[15px] font-medium leading-5">Smart Food Guardian</h1>
+            <p className="truncate text-[12px] font-medium leading-4 text-body">{today}</p>
+          </span>
+        </div>
+        {/* Tools top right (v6: the left rail is gone), the assistant among them */}
+        <span inert={explore} className={`ml-auto transition-opacity duration-300 ${explore ? "opacity-0" : ""}`}>
+          {/* No gear: the avatar opens Settings (2026-11-27) */}
+          <ToolBar mobile={mobile} pinned={chat || touring} avatar={<ProfileButton onOpen={() => setSettings(true)} />}>
+            {tools}
+          </ToolBar>
+        </span>
+      </header>
+
+      {mobile ? (
+        <>
+          {/* Explore mode fades the HUD out (inert: no focus, no clicks); the room and the tab bar stay */}
+          <div inert={explore} className={`transition-opacity duration-300 ${explore ? "opacity-0" : ""}`}>
+            <BottomSheet>{content}</BottomSheet>
+            {tab === "overview" ? <PeekExplore /> : null}
+          </div>
+          <BottomBar />
+        </>
+      ) : (
+        <>
+          {/* The nav centred at the top, between the brand chip and the tools (v6) */}
+          <div className="shell-in fixed left-1/2 top-6 z-20 -translate-x-1/2">
+            <TopNav />
+          </div>
+          {/* Explore mode fades the HUD out (inert: no focus, no clicks); the brand chip and the nav stay */}
+          <div inert={explore} className={`transition-opacity duration-300 ${explore ? "opacity-0" : ""}`}>
+            <aside className="hud-in panel hud fixed right-6 top-24 z-10 flex max-h-[calc(100dvh-7.5rem)] w-[min(var(--panel),calc(100vw-3rem))] flex-col overflow-hidden">
+              {content}
+            </aside>
+            {tab === "overview" ? <ExploreButton long className="fixed bottom-6 left-6 z-10" /> : null}
+            {/* Home: used vs thrown away in a glass panel of its own, over the room (user decision 2026-12-08) */}
+            {tab === "overview" && stocked ? (
+              <aside className="hud-in fixed bottom-20 left-6 z-10 w-104 max-w-[calc(100vw-3rem)]">
+                <ConsumptionChart />
+              </aside>
+            ) : null}
+          </div>
+        </>
+      )}
+
+      {explore ? <ExploreBar mobile={mobile} /> : null}
+
+      {/* Over the room, clear of the panel's head */}
+      <div className="pointer-events-none fixed left-1/2 top-20 z-30 w-[min(32rem,calc(100vw-1.5rem))] -translate-x-1/2 lg:left-6 lg:top-24 lg:w-[min(28rem,calc(100vw-var(--panel)-10rem))] lg:translate-x-0">
+        <ApiStatus />
+      </div>
       <KitchenAssistant open={chat} onOpenChange={setChat} />
       <SettingsSheet open={settings} onClose={() => setSettings(false)} />
+      <KitchenSheet open={kitchen} onClose={() => setKitchen(false)} />
       <NotificationsSheet open={notes} onClose={() => setNotes(false)} />
       <ShoppingSheet open={cart} onClose={() => setCart(false)} />
       <KitchenSync />
+      <Tour />
     </div>
   );
 }
