@@ -7,6 +7,7 @@ kept and every item waits for the user, instead of the whole scan failing."""
 import asyncio
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -35,6 +36,8 @@ MEAT_FISH = "meat_fish_classifier"  # branch names of tier_routing.json (noteboo
 PRODUCE = "produce_classifier"  # the only branch that judges freshness (2026-12-02): the 7 classes it was trained on
 DETECT_CONF_ALONE, DETECT_CONF_CHECKED = 0.25, 0.15  # YOLO box threshold without / with the Gemini cross-check
 SEAFOOD = {"fish", "shrimp", "seafood"}  # run 2 has fish / shrimp; round 5 (2026-11-29) one class, seafood
+# Gemini's names for the classifier's foods that differ from the YOLO class names of tier_routing.json
+ALIASES = {"bitter melon": "bitter gourd", "aubergine": "eggplant", "brinjal": "eggplant"}
 
 
 @dataclass(frozen=True)
@@ -50,7 +53,11 @@ def _p(value: float) -> float:
     return min(1.0, max(0.0, value))
 
 
-def merge(found: list[OnnxItem], check: CrossCheck | None) -> list[DetectedFood]:
+State = tuple[Freshness, float, bool]
+Judge = Callable[[str, Box], State | None]  # the classifier's state for a food name and box, None if it is not one of its
+
+
+def merge(found: list[OnnxItem], check: CrossCheck | None, judge: Judge | None = None) -> list[DetectedFood]:
     """Rule 4.1: the classifier's state for the foods it was trained on; no state for the rest (user decision
     2026-12-02: they stay unchecked, Gemini's guess is not used). Gemini's name wins (it is more specific than the YOLO
     class). Both opinions are kept for the review screen."""
@@ -58,8 +65,14 @@ def merge(found: list[OnnxItem], check: CrossCheck | None) -> list[DetectedFood]
     out = []
     for i, o in enumerate(found):
         c = answers.get(i)
+        if c is not None and not c.keep and o.confidence < DETECT_CONF_ALONE:
+            continue  # no food / a duplicate, on a box only the lowered threshold let in (user decision 2026-12-04)
         state, state_conf, under_threshold = o.state if o.state else (None, None, False)
         detector = Opinion(o.label.capitalize(), state)
+        if c is not None and not c.same_food:
+            # Gemini sees another food: the YOLO class's state does not hold. A rotten banana boxed as "seafood" or
+            # "eggplant" (2026-12-04 check) is judged again as what Gemini names, if it is one of the classifier's foods
+            state, state_conf, under_threshold = (judge(c.name, o.box) if judge else None) or (None, None, False)
         llm_state: Freshness | None = None
         llm, disagree = None, False
         if c is not None:
@@ -85,12 +98,20 @@ def merge(found: list[OnnxItem], check: CrossCheck | None) -> list[DetectedFood]
                 detector=detector,
                 llm=llm,
                 disagree=disagree,
-                needs_review=c is None or disagree or meat_fish or under_threshold or freshness is None,
+                needs_review=c is None or not c.keep or disagree or meat_fish or under_threshold or freshness is None,
             )
         )
-    if check:  # foods only Gemini saw: no classifier judged them, so unchecked too
-        missed = to_detections(GeminiScan(items=check.missed))
-        out += [replace(d, freshness=None, freshness_confidence=None, llm=Opinion(d.name, None), needs_review=True) for d in missed]
+    if check:  # foods only Gemini saw: the classifier judges those it was trained on, the rest stays unchecked
+        for d in to_detections(GeminiScan(items=check.missed)):
+            judged = judge(d.name, d.box) if judge else None
+            if judged is None:
+                out.append(replace(d, freshness=None, freshness_confidence=None, llm=Opinion(d.name, None), needs_review=True))
+                continue
+            llm_state = None if d.freshness is None else d.freshness  # Gemini's state, as a second opinion only
+            out.append(replace(
+                d, freshness=judged[0], freshness_confidence=judged[1], state_source="classifier", llm=Opinion(d.name, llm_state),
+                disagree=llm_state is not None and llm_state != judged[0], needs_review=True,
+            ))
     return out
 
 
@@ -125,12 +146,29 @@ class TieredVisionInference:
         check = None
         if self._checker is not None:
             try:
-                check = await asyncio.wait_for(
-                    self._checker.cross_check(image, mime_type, [(o.label, o.box) for o in found]), self._check_timeout
-                )
+                check = await self._cross_check(self._checker, image, mime_type, found)
             except Exception:  # quota, overload, timeout, bad JSON: keep the ONNX result, the user confirms it all
                 log.warning("Gemini cross-check failed; ONNX result only", exc_info=True)
-        return merge(found, check)
+                # the low box threshold counted on Gemini to drop the wrong boxes: without it, keep only the surer ones
+                found = [o for o in found if o.confidence >= DETECT_CONF_ALONE]
+        return await asyncio.to_thread(merge, found, check, lambda name, box: self._judge(image, name, box))
+
+    async def _cross_check(self, checker: GeminiVisionInference, image: bytes, mime_type: str, found: list[OnnxItem]) -> CrossCheck:
+        # Free-tier Gemini sometimes leaves a request hanging for the whole client timeout (2026-12-04: 1 call in 4 hung
+        # 90 s, the others answered in 3-15 s): give up on a slow try at half the budget and ask once more
+        boxes = [(o.label, o.box) for o in found]
+        try:
+            return await asyncio.wait_for(checker.cross_check(image, mime_type, boxes), self._check_timeout / 2)
+        except TimeoutError:
+            log.warning("Gemini cross-check slow, asking again")
+            return await asyncio.wait_for(checker.cross_check(image, mime_type, boxes), self._check_timeout / 2)
+
+    def _judge(self, image: bytes, name: str, box: Box) -> State | None:
+        food = name.strip().lower()
+        clf = self._classifiers.get(PRODUCE)
+        if clf is None or self._routing.get(ALIASES.get(food, food)) != PRODUCE:
+            return None
+        return clf.classify(crop(image, box))
 
 
 def load_tiered(models_dir: Path, checker: GeminiVisionInference | None, check_timeout: float) -> TieredVisionInference | None:

@@ -39,3 +39,7 @@ class ImageStorage(Protocol):
     """Keeps a photo and returns the URL the browser loads it from. Only URLs go into PostgreSQL."""
 
     async def save(self, data: bytes, filename: str, content_type: str, folder: str = "scans") -> str: ...
+
+    async def delete(self, url: str) -> None:
+        """Removes a photo it saved; a URL it does not know is left alone."""
+        ...

@@ -2,13 +2,27 @@
 the user confirmed; the vision model only names the dish and guesses ingredients and grams, it never gives a figure
 (root CLAUDE.md rule 4.1: figures cite a tool source)."""
 
-from typing import Any
+from datetime import date, timedelta
+from typing import Any, Literal
 
 # What the meal log shows, in this order. FoodData Central keeps more; these are the ones a meal summary needs
 SHOWN = ("energy_kcal", "protein", "fat", "carbohydrate", "fiber", "sugars", "sodium")
 MAX_GRAMS = 3000.0  # one ingredient of one meal; anything above is a typo
 
 Nutrients = dict[str, list[Any]]  # {"protein": [12.3, "g"], ...}
+
+# Which meal of the day (user decision 2026-12-05). The client guesses it from the local hour; the user can change it
+MealType = Literal["breakfast", "lunch", "dinner", "snack"]
+
+
+def streak(logged: set[date], today: date) -> int:
+    """Days in a row with at least one meal logged, ending today; a day not logged yet today does not break it."""
+    day = today if today in logged else today - timedelta(days=1)
+    count = 0
+    while day in logged:
+        count += 1
+        day -= timedelta(days=1)
+    return count
 
 
 def portion(per_100g: Nutrients, grams: float) -> Nutrients:

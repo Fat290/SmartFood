@@ -148,6 +148,13 @@ def probabilities(logits: np.ndarray, output_type: str, temperature: float) -> n
     return e / e.sum()
 
 
+def choose(p: np.ndarray, classes: list[Freshness], fresh_threshold: float) -> int:
+    """The state the app shows: the most likely one, but Fresh only at p(Fresh) >= fresh_threshold, else the next most
+    likely (round 2, 2026-12-02: at 0.5 FoodClass2 rotten -> not fresh 92% as round 1, fresh -> fresh 60% vs 51%)."""
+    first, second = (int(i) for i in p.argsort()[::-1][:2])
+    return second if classes[first] == "Fresh" and p[first] < fresh_threshold else first
+
+
 class OnnxClassifier:
     """Tier 2, one branch. Reads classifier_<branch>.json, the manifest notebook 02 writes next to the ONNX file."""
 
@@ -163,11 +170,12 @@ class OnnxClassifier:
         self.temperature = float(m["temperature"])
         self.threshold = float(m["hitl_threshold"])
         self.always_confirm = bool(m.get("always_confirm", False))
+        self.fresh_threshold = float(m.get("fresh_threshold", 0.0))
 
     def classify(self, crop: bytes) -> tuple[Freshness, float, bool]:
         with Image.open(io.BytesIO(crop)) as raw:
             img = raw.convert("RGB").resize((self.size, self.size), Image.Resampling.BILINEAR)
         x = ((np.asarray(img, np.float32) / 255 - self.mean) / self.std).transpose(2, 0, 1)[None]
         p = probabilities(self._sess.run(None, {"input": x})[0][0], self.output_type, self.temperature)
-        i = int(p.argmax())
+        i = choose(p, self.classes, self.fresh_threshold)
         return self.classes[i], float(p[i]), self.always_confirm or p[i] < self.threshold

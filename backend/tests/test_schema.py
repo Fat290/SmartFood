@@ -27,6 +27,7 @@ TABLES = {
     "freshness_assessments",
     "assessment_corrections",
     "meal_logs",
+    "cook_ideas",
     "shelf_life_predictions",
     "recipes",
     "recipe_ingredients",

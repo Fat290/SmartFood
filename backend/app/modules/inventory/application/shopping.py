@@ -1,6 +1,7 @@
 """Shopping list, waste report and barcode lookup (inventory context)."""
 
 import uuid
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -9,8 +10,10 @@ from typing import Any
 from app.core.exceptions import InvalidInput, NotFound
 from app.modules.inventory.domain import reports
 from app.modules.inventory.domain.entities import (
+    Activity,
     BarcodeLookup,
     Finished,
+    MemberActivity,
     OutcomeRow,
     ShoppingItem,
     ShoppingSource,
@@ -125,6 +128,22 @@ async def waste_report(records: RecordRepository, household_id: uuid.UUID, month
     start, end = reports.month_range(month)
     rows = await records.outcome_rows(household_id, start, end)
     return reports.waste_report(rows, start, end), rows
+
+
+FEED_DAYS, FEED_MAX, MEMBER_DAYS = 7, 200, 30
+
+
+async def activity(records: RecordRepository, household_id: uuid.UUID, now: datetime) -> tuple[list[Activity], list[MemberActivity]]:
+    """The shared kitchen's feed (7 days, newest first) and what each person did in 30 days. The shopping list is in the
+    feed only: the counts are about food."""
+    rows = await records.activity(household_id, now - timedelta(days=MEMBER_DAYS))
+    counts: dict[uuid.UUID, Counter[str]] = {}
+    for a in rows:
+        if a.user_id and a.kind != "cart":
+            counts.setdefault(a.user_id, Counter())[a.kind] += 1
+    week = now - timedelta(days=FEED_DAYS)
+    feed = [a for a in rows if a.at >= week][:FEED_MAX]
+    return feed, [MemberActivity(u, c["added"], c["used"], c["discarded"]) for u, c in counts.items()]
 
 
 async def barcode(cache: BarcodeCache, lookup: ProductLookup, code: str, now: datetime) -> BarcodeLookup:

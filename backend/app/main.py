@@ -22,6 +22,7 @@ from app.core.exceptions import (
 from app.core.rate_limit import RateLimitMiddleware
 from app.modules.advisory.infrastructure import scheduler
 from app.modules.advisory.interfaces.assistant_router import router as assistant_router
+from app.modules.advisory.interfaces.cook_router import router as cook_router
 from app.modules.advisory.interfaces.ideas_router import router as ideas_router
 from app.modules.advisory.interfaces.meals_router import router as meals_router
 from app.modules.advisory.interfaces.router import recipes_router
@@ -114,6 +115,7 @@ for router in (
     recipes_router,
     assistant_router,
     meals_router,
+    cook_router,
     notifications_router,
 ):
     api.include_router(router)

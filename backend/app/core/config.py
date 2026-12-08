@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     rate_limit_default_per_minute: int = 300
     # Photo analyses at once (the model server or, later, the ONNX models on this machine) and how long one may take
     inference_concurrency: int = 2
-    inference_timeout_seconds: float = 30
+    inference_timeout_seconds: float = 60  # 30 cut off a slow free-tier Gemini cross-check (2026-12-04 log: TimeoutError)
     # Folder with the ONNX models + manifest.json (ml/models_onnx); empty or missing = Gemini alone does the scan
     onnx_models_dir: str | None = None
     # false: a scan runs ONNX only (no Gemini cross-check), to see the models on their own; the rest of the app keeps Gemini

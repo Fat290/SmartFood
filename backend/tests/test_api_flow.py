@@ -66,6 +66,13 @@ async def test_register_stock_consume_discard_summary(client: httpx.AsyncClient)
         summary = (await client.get("/inventory/summary", headers=auth)).json()
         assert summary["total_items"] == 0 and summary["freshness_score"] is None
         assert summary["last_7_days"][-1]["used"] == 1 and summary["last_7_days"][-1]["discarded"] == 1
+        assert len(summary["last_30_days"]) == 30 and summary["last_30_days"][-7:] == summary["last_7_days"]
+
+        # The shared kitchen's feed: newest first, with who did it, and each person's counts
+        feed = (await client.get("/inventory/activity", headers=auth)).json()
+        assert [(e["kind"], e["name"], e["by"]) for e in feed["events"]] == [(k, "Soup", "Test") for k in ("discarded", "used", "added")]
+        assert feed["events"][0]["quantity"] == 2 and feed["events"][2]["quantity"] is None
+        assert [(m["added"], m["used"], m["discarded"]) for m in feed["members"]] == [(1, 1, 1)]
 
         r = await client.patch("/users/me/kitchen-profile", headers=auth, json={"equipment": ["pan", "hob"]})
         assert r.json()["equipment"] == ["pan", "hob"] and r.json()["household_size"] == 2

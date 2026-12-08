@@ -1,5 +1,7 @@
 """Meals tab (meal-3.7): a dish photo read by Gemini into ingredients and grams, corrected by the user, then counted
-with USDA FoodData Central into a per-user daily log. The photo is cleaned of EXIF, sent to the model and dropped."""
+with USDA FoodData Central into a per-user daily log. The photo is cleaned of EXIF and sent to the model; since
+2026-12-05 (user decision: a month "journey" of dish photos) the app uploads it again once the meal is saved, so a
+cancelled draft never leaves a photo behind, and it is deleted with the meal."""
 
 import asyncio
 import logging
@@ -35,8 +37,11 @@ from app.modules.advisory.interfaces.meal_schemas import (
     MealDayRead,
     MealIngredientRead,
     MealRead,
+    MealSummaryDayRead,
+    MealSummaryRead,
 )
 from app.modules.identity.infrastructure.models import User
+from app.modules.recognition.infrastructure import storage
 from app.modules.recognition.infrastructure.images import clean_image
 
 log = logging.getLogger(__name__)
@@ -58,6 +63,7 @@ MIN_MATCH = 0.55
 def _read(m: MealLog) -> MealRead:
     return MealRead(
         id=m.id, dish_name=m.dish_name, eaten_on=m.eaten_on, created_at=m.created_at, totals=m.totals,
+        meal_type=m.meal_type, photo_url=m.photo_url,  # type: ignore[arg-type]  # the column holds MealType values only
         ingredients=[MealIngredientRead.model_validate(i) for i in m.ingredients],
     )  # fmt: skip
 
@@ -131,9 +137,70 @@ async def create_meal(body: MealCreate, session: SessionDep, user_id: CurrentUse
             "label": i.label.strip(), "grams": i.grams, "fdc_id": food.fdc_id if food else None,
             "description": food.description if food else None, "nutrients": part,
         })  # fmt: skip
-    meal = await repo.add(user_id, eaten_on, body.dish_name.strip(), rows, meals.total(parts))
+    meal = await repo.add(user_id, eaten_on, body.dish_name.strip(), rows, meals.total(parts), body.meal_type)
     await repo.commit()
     return _read(meal)
+
+
+MAX_SUMMARY_DAYS = 62  # a month view with its spill-over weeks
+
+
+@router.post("/{meal_id}/photo", response_model=MealRead)
+async def upload_meal_photo(
+    meal_id: uuid.UUID,
+    file: Annotated[UploadFile, File(description="Photo of the dish, JPEG, PNG or WebP, at most 10 MB")],
+    session: SessionDep,
+    user_id: CurrentUserId,
+) -> MealRead:
+    """Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had."""
+    repo = SqlMealRepository(session)
+    meal = await repo.get(user_id, meal_id)
+    if meal is None:
+        raise NotFound("Meal not found")
+    data = await file.read(settings.scan_max_bytes + 1)
+    if len(data) > settings.scan_max_bytes:
+        raise PayloadTooLarge("The photo is larger than 10 MB")
+    image, mime_type = await asyncio.to_thread(clean_image, data)
+    store = storage.get_storage()
+    ext = {"image/png": "png", "image/webp": "webp"}.get(mime_type, "jpg")
+    old, meal.photo_url = meal.photo_url, await store.save(image, f"{meal_id}-{uuid.uuid4().hex[:8]}.{ext}", mime_type, folder="meals")
+    await repo.commit()
+    if old:
+        await _drop_photo(old)
+    return _read(meal)
+
+
+async def _drop_photo(url: str) -> None:
+    # Best effort: the meal is already gone or re-photographed; a photo left in storage is not worth a failed request
+    try:
+        await storage.get_storage().delete(url)
+    except Exception:
+        log.exception("Could not delete meal photo %s", url)
+
+
+@router.get("/summary", response_model=MealSummaryRead)
+async def meal_summary(
+    session: SessionDep,
+    user_id: CurrentUserId,
+    start: Annotated[date, Query(description="First day, YYYY-MM-DD")],
+    end: Annotated[date, Query(description="Last day, YYYY-MM-DD; at most 62 days after start")],
+) -> MealSummaryRead:
+    """Per logged day: meals, kcal and the first dish photo (the week strip and the month journey), plus the streak."""
+    if end < start or (end - start).days >= MAX_SUMMARY_DAYS:
+        raise InvalidInput(f"Pick a range of 1 to {MAX_SUMMARY_DAYS} days")
+    repo = SqlMealRepository(session)
+    by_day: dict[date, list[MealLog]] = {}
+    for m in await repo.between(user_id, start, end):
+        by_day.setdefault(m.eaten_on, []).append(m)
+    today = date.today()
+    days = [
+        MealSummaryDayRead(
+            day=d, meals=len(ms), kcal=meals.total([m.totals for m in ms]).get("energy_kcal", [0.0])[0],
+            photo_url=next((m.photo_url for m in ms if m.photo_url), None),
+        )
+        for d, ms in sorted(by_day.items())
+    ]  # fmt: skip
+    return MealSummaryRead(days=days, streak=meals.streak(await repo.logged_days(user_id, today - timedelta(days=400)), today))
 
 
 @router.get("", response_model=MealDayRead)
@@ -156,6 +223,10 @@ async def meal_day(
 @router.delete("/{meal_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_meal(meal_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> None:
     repo = SqlMealRepository(session)
+    meal = await repo.get(user_id, meal_id)
+    photo = meal.photo_url if meal else None
     if not await repo.delete(user_id, meal_id):
         raise NotFound("Meal not found")
     await repo.commit()
+    if photo:
+        await _drop_photo(photo)

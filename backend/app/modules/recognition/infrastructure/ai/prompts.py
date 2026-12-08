@@ -55,6 +55,9 @@ class CheckedItem(BaseModel):
     confidence: float = Field(description="0-1: how sure you are of the name")
     freshness: Literal["Fresh", "Semi-Fresh", "Rotten", "Not assessable"] = Field(description="Visible state of the item")
     freshness_confidence: float = Field(description="0-1: how sure you are of the freshness; 0 when not assessable")
+    keep: bool = Field(
+        default=True, description="false when the box holds no food, or the same item as a box with a lower id"
+    )
 
 
 class CrossCheck(BaseModel):
@@ -73,6 +76,7 @@ For every detector box, answer once in "checked":
   - "Rotten": mould, slime, leaking, large dark or mushy areas, or clear decay.
   - "Not assessable": packaged, sealed, canned, dry, frozen solid, not food, or too small or blurry to judge.
 - confidence and freshness_confidence: honest probabilities from 0 to 1.
+- keep: false when the box holds no food (background, cloth, a hand, a tool, a shelf) or covers the same item as a box with a lower id; true otherwise.
 
 Then list in "missed" every other food item the boxes do not cover, with the same rules (box_2d as [ymin, xmin, ymax, xmax] on 0-1000). Ignore dishes, tools, appliances and furniture.
 

@@ -197,9 +197,12 @@ async def record_outcome(
 async def summary(entries: EntryRepository, household_id: uuid.UUID, today: date) -> Summary:
     active = await entries.list(household_id, None, "active", None)
     states = Counter(e.freshness_state for e in active)
-    since = today - timedelta(days=6)
+    since = today - timedelta(days=29)
     counts = await entries.outcome_counts(household_id, since)
-    days = [since + timedelta(days=i) for i in range(7)]
+    month = [
+        DayOutcome(day=d, used=counts.get(d, (0, 0))[0], discarded=counts.get(d, (0, 0))[1])
+        for d in (since + timedelta(days=i) for i in range(30))
+    ]
     return Summary(
         total_items=len(active),
         fresh_count=states["Fresh"],
@@ -208,5 +211,6 @@ async def summary(entries: EntryRepository, household_id: uuid.UUID, today: date
         unassessed_count=states[None],
         expiring_soon_count=sum(rules.is_expiring_soon(e, today) for e in active),
         freshness_score=rules.freshness_score(e.freshness_state for e in active),
-        last_7_days=[DayOutcome(day=d, used=counts.get(d, (0, 0))[0], discarded=counts.get(d, (0, 0))[1]) for d in days],
+        last_7_days=month[-7:],
+        last_30_days=month,
     )

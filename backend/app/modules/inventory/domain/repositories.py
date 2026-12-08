@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Any, Protocol
 
 from app.modules.inventory.domain.entities import (
+    Activity,
     BarcodeLookup,
     CatalogItem,
     Category,
@@ -109,6 +110,10 @@ class RecordRepository(Protocol):
 
     async def finished_since(self, household_id: uuid.UUID, since: date) -> list[Finished]:
         """Entries used up or thrown away (no longer active) with a record since `since`."""
+        ...
+
+    async def activity(self, household_id: uuid.UUID, since: datetime) -> list[Activity]:
+        """Foods put in, used, thrown away and put on the shopping list since `since`, newest first."""
         ...
 
 

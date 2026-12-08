@@ -16,7 +16,7 @@ from app.core.db import SessionLocal
 from app.core.exceptions import InvalidInput
 from app.main import app
 from app.modules.recognition.domain import rules
-from app.modules.recognition.domain.entities import Box, DetectedFood
+from app.modules.recognition.domain.entities import Box, DetectedFood, Freshness
 from app.modules.recognition.infrastructure import ai, storage
 from app.modules.recognition.infrastructure.ai.gemini import (
     GeminiVisionInference,
@@ -24,6 +24,7 @@ from app.modules.recognition.infrastructure.ai.gemini import (
 )
 from app.modules.recognition.infrastructure.ai.mock import MockVisionInference
 from app.modules.recognition.infrastructure.ai.onnx import (
+    choose,
     decode,
     merge_views,
     probabilities,
@@ -116,6 +117,11 @@ def test_yolo_decode_and_classifier_probabilities() -> None:
     assert soft.sum() == pytest.approx(1) and soft[0] == pytest.approx(np.exp(1) / (np.exp(1) + 2))
     coral = probabilities(np.array([10.0, -10.0]), "coral", 1.0)  # P(y>0) ~ 1, P(y>1) ~ 0 -> Semi-Fresh
     assert coral.argmax() == 1 and coral.sum() == pytest.approx(1)
+    states: list[Freshness] = ["Fresh", "Semi-Fresh", "Rotten"]
+    assert choose(np.array([0.45, 0.20, 0.35]), states, 0.5) == 2  # an unsure Fresh falls to the next most likely
+    assert choose(np.array([0.55, 0.40, 0.05]), states, 0.5) == 0
+    assert choose(np.array([0.10, 0.45, 0.45]), states, 0.5) in (1, 2)
+    assert choose(np.array([0.45, 0.20, 0.35]), states, 0.0) == 0  # no threshold: plain argmax
 
 
 def test_tiles_cover_the_photo_and_merge_cut_boxes() -> None:
@@ -162,16 +168,48 @@ def test_tiered_merge() -> None:
     assert rules.needs_confirmation(tomato) and tomato.freshness == "Fresh"  # rule 4.1: the classifier's state stays
     assert tomato.llm is not None and tomato.llm.freshness == "Rotten"  # ...and Gemini's is shown next to it
     assert rules.needs_confirmation(cucumber) and cucumber.name == "Pointed gourd" and cucumber.detector is not None
-    assert cucumber.detector.name == "Cucumber"
+    assert cucumber.detector.name == "Cucumber" and cucumber.detector.freshness == "Fresh"
+    assert cucumber.freshness is None  # another food than the classifier's: its state is not used
     # Only the fruit classifier judges freshness (2026-12-02): the rest stays unchecked, Gemini's guess is not shown
     assert apple.freshness is None and apple.llm is not None and apple.llm.freshness is None and rules.needs_confirmation(apple)
     assert fish.name == "Tilapia" and fish.freshness is None and rules.needs_confirmation(fish)
     assert lime.detector is None and lime.llm is not None and lime.freshness is None and rules.needs_confirmation(lime)
 
+    # 2026-12-04: a box YOLO named wrongly (a rotten banana as "seafood") or one only Gemini saw is judged as what
+    # Gemini names, when that is a classifier food; Gemini's own state stays a second opinion
+    def judge(name: str, _: Box) -> tuple[Freshness, float, bool] | None:
+        return ("Rotten", 0.8, True) if name.lower() in ("banana", "lime") else None
+
+    *_, gourd, _, banana2, lime2 = merge(found, _check(
+        _answer(0, True, "Banana", "Fresh"), _answer(1, True, "Tomato", "Rotten"),
+        _answer(2, False, "Pointed gourd", "Fresh", "Vegetables"), _answer(3, True, "Apple", "Fresh"),
+        _answer(4, False, "Banana", "Semi-Fresh", "Fruit"),  # the "fish" box holds a banana
+        missed=[m.model_dump() for m in check.missed],
+    ), judge)
+    assert banana2.name == "Banana" and banana2.freshness == "Rotten" and banana2.state_source == "classifier" and banana2.disagree
+    assert gourd.freshness is None  # not a classifier food: unchecked
+    assert lime2.freshness == "Rotten" and lime2.state_source == "classifier" and lime2.llm is not None
+    assert lime2.llm.freshness == "Fresh" and lime2.disagree and rules.needs_confirmation(lime2)
+
     # Gemini failed: the ONNX result stays, every item waits for the user, meat / fish keeps its category
     alone = merge(found, None)
     assert len(alone) == 5 and all(rules.needs_confirmation(d) and d.llm is None for d in alone)
     assert alone[0].name == "Banana" and alone[4].category == "Seafood" and alone[3].freshness is None
+
+
+def test_gemini_drops_only_weak_boxes() -> None:
+    """2026-12-04: keep=false (no food / a duplicate) hides a box under DETECT_CONF_ALONE; a surer box stays, for review."""
+    box = Box(0.1, 0.1, 0.2, 0.2)
+    found = [
+        OnnxItem(box, "banana", 0.9, "produce_classifier", ("Fresh", 0.95, False)),
+        OnnxItem(box, "banana", 0.18, "produce_classifier", ("Fresh", 0.9, False)),  # weak duplicate
+        OnnxItem(box, "orange", 0.6, "produce_classifier", ("Fresh", 0.9, False)),  # sure, but Gemini sees no food
+    ]
+    check = _check(_answer(0, True, "Banana", "Fresh"), {**_answer(1, True, "Banana", "Fresh"), "keep": False},
+                   {**_answer(2, False, "Cloth", "Not assessable", "Other"), "keep": False})
+    out = merge(found, check)
+    assert [d.detection_confidence for d in out] == [0.9, 0.6]
+    assert not out[0].needs_review and out[1].needs_review
 
 
 def test_only_the_fruit_classifier_runs() -> None:
@@ -203,6 +241,21 @@ def test_only_the_fruit_classifier_runs() -> None:
     Image.new("RGB", (64, 64), "white").save(buf, "JPEG")
     banana, beef = tiered._onnx(buf.getvalue())
     assert calls == ["produce"] and banana.state is not None and beef.state is None
+
+
+async def test_a_failed_cross_check_keeps_only_the_surer_boxes() -> None:
+    box = Box(0.1, 0.1, 0.5, 0.5)
+
+    class Detector:
+        def detect(self, image: bytes) -> list[tuple[Box, str, float]]:
+            return [(box, "beef", 0.9), (box, "pork", 0.2)]  # 0.2: kept only for Gemini to check
+
+    class Failing:
+        async def cross_check(self, *_: object) -> None:
+            raise TimeoutError
+
+    tiered = TieredVisionInference(Detector(), "test", {}, {}, Failing(), 1)  # type: ignore[arg-type]
+    assert [d.name for d in await tiered.analyse(b"", "image/jpeg")] == ["Beef"]
 
 
 async def test_tiered_on_the_real_models() -> None:
@@ -352,3 +405,22 @@ async def test_merged_detections_become_one_entry(client: httpx.AsyncClient) -> 
         assert again.status_code == 409  # merged detections are confirmed too
     finally:
         await delete_accounts(email)
+
+
+async def test_a_hanging_cross_check_is_asked_again() -> None:
+    calls: list[int] = []
+
+    class Detector:
+        def detect(self, image: bytes) -> list[tuple[Box, str, float]]:
+            return [(Box(0.1, 0.1, 0.5, 0.5), "beef", 0.9)]
+
+    class HangsOnce:
+        async def cross_check(self, *_: object) -> CrossCheck:
+            calls.append(1)
+            if len(calls) == 1:
+                await asyncio.sleep(5)  # longer than half the 0.2 s budget
+            return _check(_answer(0, True, "Beef", "Fresh", "Meat"))
+
+    tiered = TieredVisionInference(Detector(), "test", {}, {}, HangsOnce(), 0.2)  # type: ignore[arg-type]
+    found = await tiered.analyse(b"", "image/jpeg")
+    assert len(calls) == 2 and found[0].llm is not None and found[0].llm.name == "Beef"

@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.modules.inventory.domain.entities import (
+    ActivityKind,
     EntryStatus,
     EventSource,
     Freshness,
@@ -135,6 +136,7 @@ class SummaryRead(BaseModel):
         ..., description="0-100: mean of Fresh 100, Semi-Fresh 50, Rotten 0 over assessed entries; null if none"
     )
     last_7_days: list[DayOutcomeRead] = Field(..., description="Used vs discarded per day, oldest first, today last")
+    last_30_days: list[DayOutcomeRead] = Field(..., description="The same over 30 days (the chart's longer range)")
 
 
 class ShoppingItemRead(BaseModel):
@@ -212,6 +214,28 @@ class WasteReportRead(BaseModel):
     top_discarded: list[WastedFoodRead] = Field(..., description="Foods thrown away most often, at most 5")
     weeks: list[WeekOutcomeRead] = Field(..., description="Per week touching the month, oldest first")
     by_member: list[MemberOutcomeRead] = Field(..., description="Uses and throw-aways per person (counts, no rank)")
+
+
+class ActivityRead(BaseModel):
+    at: datetime = Field(..., description="When")
+    kind: ActivityKind = Field(..., description="added (put in the kitchen), used, discarded, or cart (put on the shopping list)")
+    user_id: uuid.UUID | None = Field(..., description="Who did it")
+    by: str | None = Field(..., description="Their full name")
+    name: str = Field(..., description="The food")
+    quantity: float | None = Field(..., description="How much was used, thrown away or is to buy; null for an added food")
+    unit: Unit | None = Field(..., description="Unit of quantity")
+
+
+class MemberActivityRead(BaseModel):
+    user_id: uuid.UUID = Field(..., description="Who")
+    added: int = Field(..., description="Foods they put in the kitchen")
+    used: int = Field(..., description="Usage records they made")
+    discarded: int = Field(..., description="Waste records they made")
+
+
+class KitchenActivityRead(BaseModel):
+    events: list[ActivityRead] = Field(..., description="The last 7 days, newest first, at most 200")
+    members: list[MemberActivityRead] = Field(..., description="Per person over the last 30 days (counts, no rank); nobody with nothing")
 
 
 class BarcodeRead(BaseModel):

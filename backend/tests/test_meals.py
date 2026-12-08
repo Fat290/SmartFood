@@ -1,6 +1,7 @@
 import uuid
 from collections.abc import AsyncIterator
 from datetime import date, timedelta
+from pathlib import Path
 
 import httpx
 import pytest
@@ -13,6 +14,7 @@ from app.modules.advisory.domain import meals
 from app.modules.advisory.infrastructure import meal_ai
 from app.modules.advisory.infrastructure.meal_ai import DishGuess
 from app.modules.advisory.infrastructure.models import NutritionFood
+from app.modules.recognition.infrastructure import storage
 from tests.accounts import delete_accounts
 from tests.test_vision import jpeg_with_gps
 
@@ -34,6 +36,15 @@ def test_a_match_must_name_the_same_food() -> None:
     # Long shared prefix, other organ: the user picks instead (found with a real "Bún bò Huế" photo)
     assert not meals.same_food("Pork, fresh, variety meats and by-products, blood, cooked", "Pork, fresh, variety meats and by-products, brain, cooked, braised")
     assert not meals.same_food("Swamp cabbage, cooked, boiled", "Cabbage, red, cooked, boiled, drained, with salt")
+
+
+def test_streak_counts_days_in_a_row_up_to_today() -> None:
+    today = date(2026, 12, 5)
+    d = lambda n: today - timedelta(days=n)
+    assert meals.streak({d(0), d(1), d(2), d(4)}, today) == 3
+    assert meals.streak({d(1), d(2)}, today) == 2  # today not logged yet: the streak still stands
+    assert meals.streak({d(2), d(3)}, today) == 0  # yesterday missed: broken
+    assert meals.streak(set(), today) == 0
 
 
 class FakeReader:
@@ -108,5 +119,37 @@ async def test_meal_photo_to_daily_log(client: httpx.AsyncClient) -> None:
         assert (await client.delete(f"/meals/{meal['id']}", headers=auth)).status_code == 204
         assert (await client.get("/meals", headers=auth)).json()["meals"] == []
         assert (await client.delete(f"/meals/{meal['id']}", headers=auth)).status_code == 404
+    finally:
+        await delete_accounts(email)
+
+
+async def test_meal_type_photo_and_summary(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(storage, "get_storage", lambda: storage.LocalImageStorage(str(tmp_path), "http://test"))
+    email = f"meal-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await client.post("/auth/register", json={"full_name": "Meal", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        body = {"dish_name": "Phở", "meal_type": "breakfast", "ingredients": [{"label": "Bánh phở", "grams": 200, "fdc_id": None}]}
+        meal = (await client.post("/meals", headers=auth, json=body)).json()
+        assert meal["meal_type"] == "breakfast" and meal["photo_url"] is None
+        assert (await client.post("/meals", headers=auth, json={**body, "meal_type": "brunch"})).status_code == 422
+
+        r = await client.post(f"/meals/{meal['id']}/photo", headers=auth, files={"file": ("dish.jpg", jpeg_with_gps(), "image/jpeg")})
+        assert r.status_code == 200, r.text
+        url = r.json()["photo_url"]
+        assert url.startswith("http://test/media/meals/")
+        saved = tmp_path / url.removeprefix("http://test/media/")
+        assert saved.exists()
+
+        today = date.today()
+        week = (await client.get("/meals/summary", headers=auth, params={"start": (today - timedelta(days=6)).isoformat(), "end": today.isoformat()})).json()
+        assert week["streak"] == 1
+        assert [(d["day"], d["meals"], d["photo_url"]) for d in week["days"]] == [(today.isoformat(), 1, url)]
+        too_long = {"start": (today - timedelta(days=70)).isoformat(), "end": today.isoformat()}
+        assert (await client.get("/meals/summary", headers=auth, params=too_long)).status_code == 422
+
+        assert (await client.delete(f"/meals/{meal['id']}", headers=auth)).status_code == 204
+        assert not saved.exists()  # the photo goes with the meal
+        assert (await client.post(f"/meals/{meal['id']}/photo", headers=auth, files={"file": ("d.jpg", jpeg_with_gps(), "image/jpeg")})).status_code == 404
     finally:
         await delete_accounts(email)

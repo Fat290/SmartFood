@@ -11,6 +11,8 @@ from sqlalchemy.orm import aliased
 from app.modules.identity.infrastructure.models import User
 from app.modules.inventory.domain import rules
 from app.modules.inventory.domain.entities import (
+    Activity,
+    ActivityKind,
     BarcodeLookup,
     CatalogItem,
     Category,
@@ -402,6 +404,33 @@ class SqlRecordRepository:
                 e = _entry(row)
                 out.append(Finished(e.name, e.food_item_id, e.unit, e.zone, kind, row.recorded_at))
         return out
+
+    async def activity(self, household_id: uuid.UUID, since: datetime) -> list[Activity]:
+        """A removed entry takes its lines with it (its records cascade), and so does a bought item a scan stocked."""
+        added = await self.session.execute(
+            select(InventoryEntry.created_at, InventoryEntry.user_id, User.full_name, _name.label("name"))
+            .outerjoin(User, InventoryEntry.user_id == User.id)
+            .outerjoin(FoodItem, InventoryEntry.food_item_id == FoodItem.id)
+            .where(InventoryEntry.household_id == household_id, InventoryEntry.created_at >= since)
+        )
+        out = [Activity(r.created_at, "added", r.user_id, r.full_name, r.name) for r in added]
+        kinds: tuple[tuple[ActivityKind, type[UsageRecord | WasteRecord]], ...] = (("used", UsageRecord), ("discarded", WasteRecord))
+        for kind, record in kinds:
+            done = await self.session.execute(
+                select(record.recorded_at, record.user_id, User.full_name, _name.label("name"), record.quantity, record.unit)
+                .join(InventoryEntry, InventoryEntry.id == record.inventory_entry_id)
+                .outerjoin(FoodItem, InventoryEntry.food_item_id == FoodItem.id)
+                .outerjoin(User, record.user_id == User.id)
+                .where(InventoryEntry.household_id == household_id, record.recorded_at >= since)
+            )
+            out += [Activity(r.recorded_at, kind, r.user_id, r.full_name, r.name, r.quantity, r.unit) for r in done]
+        cart = await self.session.execute(
+            select(ShoppingRow.created_at, ShoppingRow.user_id, User.full_name, ShoppingRow.name, ShoppingRow.quantity, ShoppingRow.unit)
+            .outerjoin(User, ShoppingRow.user_id == User.id)
+            .where(ShoppingRow.household_id == household_id, ShoppingRow.created_at >= since)
+        )
+        out += [Activity(r.created_at, "cart", r.user_id, r.full_name, r.name, r.quantity, r.unit) for r in cart]
+        return sorted(out, key=lambda a: a.at, reverse=True)
 
 
 class SqlBarcodeCache:

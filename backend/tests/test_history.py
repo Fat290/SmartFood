@@ -67,6 +67,8 @@ async def test_store_crops_saves_each_corrected_item() -> None:
             saved.append((folder, filename))
             return f"https://img/{folder}/{filename}"
 
+        async def delete(self, url: str) -> None: ...
+
     class Scans:
         committed_at: datetime | None = None
 

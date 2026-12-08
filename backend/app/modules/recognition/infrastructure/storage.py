@@ -26,6 +26,14 @@ class CloudinaryImageStorage:
         )
         return str(result["secure_url"])
 
+    async def delete(self, url: str) -> None:
+        # .../image/upload/v123/sfg/meals/<id>.jpg -> public id "sfg/meals/<id>"
+        path = urlparse(url).path
+        if "/sfg/" not in path:
+            return
+        public_id = "sfg/" + path.split("/sfg/", 1)[1].rsplit(".", 1)[0]
+        await asyncio.to_thread(cloudinary.uploader.destroy, public_id, resource_type="image")
+
 
 class LocalImageStorage:
     """Dev fallback without CLOUDINARY_URL: files in backend/media, served by the API at /media."""
@@ -39,6 +47,14 @@ class LocalImageStorage:
         target.parent.mkdir(parents=True, exist_ok=True)
         await asyncio.to_thread(target.write_bytes, data)
         return f"{self.base_url}/media/{folder}/{filename}"
+
+    async def delete(self, url: str) -> None:
+        prefix = f"{self.base_url}/media/"
+        if not url.startswith(prefix):
+            return
+        target = (self.directory / url.removeprefix(prefix)).resolve()
+        if target.is_relative_to(self.directory.resolve()):  # never outside the media folder
+            await asyncio.to_thread(target.unlink, True)
 
 
 def get_storage() -> ImageStorage:

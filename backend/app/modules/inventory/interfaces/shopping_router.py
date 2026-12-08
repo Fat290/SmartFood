@@ -30,6 +30,7 @@ from app.modules.inventory.infrastructure.repository import (
 )
 from app.modules.inventory.interfaces.schemas import (
     BarcodeRead,
+    KitchenActivityRead,
     ShoppingItemCreate,
     ShoppingItemRead,
     ShoppingItemUpdate,
@@ -130,6 +131,14 @@ async def waste_report(month: Month, session: SessionDep, household_id: CurrentH
     Counts records, not amounts, since units differ between foods."""
     report, _ = await shopping.waste_report(SqlRecordRepository(session), household_id, month)
     return WasteReportRead(month=month, **asdict(report))
+
+
+@reports_router.get("/activity", response_model=KitchenActivityRead)
+async def kitchen_activity(session: SessionDep, household_id: CurrentHouseholdId) -> KitchenActivityRead:
+    """The shared kitchen's feed: who put food in, used it, threw it away or put it on the shopping list in the last
+    7 days, and how many of each every person did in 30 days."""
+    feed, members = await shopping.activity(SqlRecordRepository(session), household_id, _now())
+    return KitchenActivityRead.model_validate({"events": [asdict(a) for a in feed], "members": [asdict(m) for m in members]})
 
 
 def _cell(value: str) -> str:

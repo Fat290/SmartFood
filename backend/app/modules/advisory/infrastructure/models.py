@@ -150,7 +150,8 @@ class ChatSummary(Base):
 
 class MealLog(UUIDPk, Base):
     """One meal the user logged (meal-3.7): dish, the ingredients they confirmed and the figures computed from USDA
-    FoodData Central at save time. The photo is never stored: only what the user confirmed."""
+    FoodData Central at save time. Since 2026-12-05 (user decision) also which meal of the day it was and the dish
+    photo, kept for the month "journey" (uploaded after the meal is saved, deleted with it)."""
 
     __tablename__ = "meal_logs"
     __table_args__ = (Index("ix_meal_logs_user_day", "user_id", "eaten_on"),)
@@ -161,6 +162,9 @@ class MealLog(UUIDPk, Base):
     # [{"label": "Bánh phở", "grams": 200, "fdc_id": 168931, "description": "Rice noodles, cooked", "nutrients": {...}}]
     ingredients: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     totals: Mapped[dict[str, Any]] = mapped_column(JSONB)  # {"energy_kcal": [512.3, "kcal"], ...}
+    # breakfast, lunch, dinner or snack (domain/meals.py MEAL_TYPES); null on meals logged before 2026-12-05
+    meal_type: Mapped[str | None] = mapped_column(String(10))
+    photo_url: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = created_at()
 
 
@@ -187,4 +191,28 @@ class ShoppingIdea(UUIDPk, Base):
     category: Mapped[str] = mapped_column(String(40))
     reason: Mapped[str] = mapped_column(Text)  # one short line, never a figure (CLAUDE.md rule 1)
     status: Mapped[str] = mapped_column(String(10), server_default=text("'open'"))
+    created_at: Mapped[datetime] = created_at()
+
+
+class CookIdea(UUIDPk, Base):
+    """A dish the AI proposed one user cook from their kitchen (Cook tab, 2026-12-05; domain/cook.py checks it).
+    A new batch replaces the dishes not saved with the heart; `stock_key` is the kitchen it was made for, so the app
+    knows when to ask again."""
+
+    __tablename__ = "cook_ideas"
+    __table_args__ = (Index("ix_cook_ideas_user", "user_id", "created_at"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    style: Mapped[str] = mapped_column(String(20))  # domain/cook.py STYLES: picks the card's icon and colour
+    minutes: Mapped[int]
+    servings: Mapped[int]  # the quantities are for this many people
+    summary: Mapped[str] = mapped_column(Text, server_default=text("''"))
+    # [{"label", "quantity", "unit", "entry_id", "staple", "usda_name", "grams", "fdc_id"}]
+    ingredients: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    steps: Mapped[list[str]] = mapped_column(JSONB)
+    saved: Mapped[bool] = mapped_column(server_default=text("false"))
+    photo_url: Mapped[str | None] = mapped_column(String(500))  # the user's own photo once cooked
+    stock_key: Mapped[str] = mapped_column(String(32))
+    position: Mapped[int] = mapped_column(server_default=text("0"))  # the model's order within its batch
     created_at: Mapped[datetime] = created_at()

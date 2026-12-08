@@ -104,6 +104,7 @@ class Summary:
     expiring_soon_count: int
     freshness_score: int | None
     last_7_days: list[DayOutcome]
+    last_30_days: list[DayOutcome]
 
 
 ShoppingSource = Literal["manual", "used_up", "discarded", "recipe"]
@@ -187,6 +188,32 @@ class MemberOutcome:
     """Uses and throw-aways one person recorded in the month: counts only, no score or rank."""
 
     name: str
+    used: int
+    discarded: int
+
+
+ActivityKind = Literal["added", "used", "discarded", "cart"]
+
+
+@dataclass(frozen=True)
+class Activity:
+    """One line of the shared kitchen's feed: who put a food in, used it, threw it away or put it on the shopping list."""
+
+    at: datetime
+    kind: ActivityKind
+    user_id: uuid.UUID | None
+    by: str | None
+    name: str
+    quantity: Decimal | None = None  # used, thrown away or to buy; an added food has none (stock keeps only what is left)
+    unit: str | None = None
+
+
+@dataclass(frozen=True)
+class MemberActivity:
+    """What one person did in the kitchen lately: counts only, no score or rank."""
+
+    user_id: uuid.UUID
+    added: int
     used: int
     discarded: int
 
