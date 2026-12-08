@@ -876,9 +876,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/canvas/KitchenScene.tsx": {
-    "mtime": 1796722993.2315228,
-    "seen": 1796723172.771326,
-    "ast_hash": "92418019ef1216980034bc98ff66ae09",
+    "mtime": 1796724275.583701,
+    "seen": 1796724437.836523,
+    "ast_hash": "46c2aebb194dfd294c2cdf4984946dd7",
     "semantic_hash": ""
   },
   "frontend/src/components/fridge/CompartmentBar.tsx": {
@@ -930,9 +930,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/ui/AppShell.tsx": {
-    "mtime": 1796722993.232605,
-    "seen": 1796723172.7713695,
-    "ast_hash": "d15c6106407bf37a46bf7b311678d5c2",
+    "mtime": 1796724624.2530525,
+    "seen": 1796724698.004754,
+    "ast_hash": "24d38a8f5d97f92c45688518ae288d9e",
     "semantic_hash": ""
   },
   "frontend/src/components/ui/BarcodeAdd.tsx": {
@@ -1680,15 +1680,15 @@
     "semantic_hash": "c98dbebb744eadc1acc4b9f58bfe0f42"
   },
   "frontend/CLAUDE.md": {
-    "mtime": 1796706958.465156,
-    "seen": 1796706968.7354717,
-    "ast_hash": "4c296c20d9a22a55d7ea53bc8aab4481",
+    "mtime": 1796724689.8156242,
+    "seen": 1796724698.0051246,
+    "ast_hash": "cb7a44ab86ed345cccc7d8f54d0ea4e7",
     "semantic_hash": ""
   },
   "frontend/DESIGN.md": {
-    "mtime": 1796723003.5289333,
-    "seen": 1796723172.7719872,
-    "ast_hash": "b6fcb510456b8b090b379f3af66c23ea",
+    "mtime": 1796725063.7662518,
+    "seen": 1796725135.6757672,
+    "ast_hash": "4692d3f4c1682ea984f341f5815df25c",
     "semantic_hash": ""
   },
   "frontend/README.md": {
@@ -2034,9 +2034,9 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/LiquidGlass.tsx": {
-    "mtime": 1796439413.3055546,
-    "seen": 1796440284.4737415,
-    "ast_hash": "3a50f3c805b74351a17e0477c0463924",
+    "mtime": 1796724624.2530525,
+    "seen": 1796724698.0048366,
+    "ast_hash": "453c4cb05e771be5c4c3875ba21ce8d4",
     "semantic_hash": ""
   },
   "frontend/public/models/kitchen_lightmap_v4.jpg": {
