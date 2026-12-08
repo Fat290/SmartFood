@@ -15,8 +15,8 @@ colors:
 
   # Ink
   ink: "#1C1C1E"               # Headings, values, primary button fill
-  body: "#616166"              # Labels, secondary text. 6.1:1 on white, >= 4.9:1 on the tinted glass (measured 2026-11-27)
-  muted: "#8E8E93"             # Placeholders, disabled
+  body: "#333338"              # Labels, secondary text. Darker since 2026-12-08 (was #616166, 3.5:1 on the clear glass over the room): 7.1:1 at the glass's median, 4.6:1 over its darker parts
+  muted: "#4E4E53"             # Placeholders, disabled, third-level notes (was #8E8E93: 1.8:1 on the glass, now 4.7:1 at its median)
 
   lime: "#E4F35C"              # Chips only: item count, "Best". Text on lime is ink
 
