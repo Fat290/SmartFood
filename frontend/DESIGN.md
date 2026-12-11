@@ -7,6 +7,11 @@ colors:
   # Surfaces
   canvas: "#F3F3F1"            # Page background, html fallback, theme-color. Warm light grey under the drifting colour fields (2026-11-27)
   surface-card: "rgba(255, 255, 255, 0.58)"   # v5 HUD pane (`card`): white 58 % over a real 32 px backdrop blur (saturate 160 %), white/75 rim, top catch-light, drop shadow. A `card` inside a HUD pane (`.hud .card`) is a flat white/50 tile without its own blur; in a <dialog> it is solid
+  # Clearer glass (user decisions 2026-12-09): less fill, the same blur. `card`, `panel` and `glass` are white 30 % in light mode
+  # (tiles inside a pane 36 % / 26 %), smoked charcoal 60 % in dark mode; instead of a thicker fill the room seen through the
+  # glass is lit (brightness 1.25) or dimmed (0.7, `--glass-lift`) so text keeps 4.5:1. Dialogs keep their thicker glass.
+  # Toggle tracks are pressed in (`well`: an inner shadow under the top edge, a light catch under the bottom; in dark mode the
+  # chosen segment is #4a4641 so it does not vanish into the track). Light muted #3d3d42, dark muted #c9c3b9
   tile: "rgba(16, 16, 20, 0.04)"   # Rows and tiles inside a card (translucent, reads on any glass)
   pill: "rgba(16, 16, 20, 0.07)"   # Badges, hover step, input fill
   backdrop: "none: the canvas is flat (2026-11-22, the user removed the pink and purple blobs)"
@@ -58,7 +63,14 @@ colors:
   scene-steel: "#9a9ea3"
 
 typography:
-  sans: "Plus Jakarta Sans (next/font, --font-jakarta, latin + vietnamese, variable 200-800)"
+  sans: "Be Vietnam Pro (next/font, --font-sans-face, latin + vietnamese, weights 300-700; user decision 2026-12-09: drawn for Vietnamese diacritics, replaces Plus Jakarta Sans)"
+  # Dark mode (user decisions 2026-12-09): follows the device, Settings › Appearance (Device / Light / Dark) and a quick
+  # sun / moon button on the HUD override it per browser (localStorage sfg.theme; lib/theme.ts, the head script in
+  # lib/themeScript.ts sets .dark before first paint). Warm charcoal: canvas #171615, `white` (the surface token) #2a2826,
+  # ink #f2efea, body #d8d2c9, muted #bab4aa, -ink steps lighter (fresh #86d28f, semi #f7b27a, rotten #f6a6c3, soon #ecb575).
+  # `paper` (#fff) and `coal` (#1c1c1e) never flip: text on coloured fills, the tour bubble. Mesh / tint / lime fills keep
+  # light-mode text. White text on a rotten fill uses `rotten-strong` #c8386b (4.96:1). The 3D room crossfades to a
+  # baked night light map over ~1 s (warm spots over the island, LED strips over the counters, a blue moon window)
   numerals: "same family, font-variant-numeric: tabular-nums on every figure"
   dot: "Doto (next/font, --font-doto): the hero score only. Below ~60 px its dots blur, so smaller figures stay in the sans"
   hero-figure:  { family: dot, size: "clamp(80px, 8vw, 120px)", weight: 600, lineHeight: 1 }   # Freshness Score, centred on the mesh
