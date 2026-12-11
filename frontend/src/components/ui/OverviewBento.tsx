@@ -135,7 +135,7 @@ export function ConsumptionChart() {
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-medium leading-5">{t("consumption")}</h2>
         <div className="flex items-center gap-1.5">
-          <div role="group" aria-label={t("range")} className="flex gap-0.5 rounded-full bg-ink/6 p-0.5">
+          <div role="group" aria-label={t("range")} className="flex gap-0.5 rounded-full bg-ink/6 well p-0.5">
             {RANGES.map((r) => (
               <button
                 key={r}
@@ -145,7 +145,7 @@ export function ConsumptionChart() {
                   setRange(r);
                   setAt(null);
                 }}
-                className={`relative h-7 cursor-pointer rounded-full px-2.5 text-[12px] font-medium transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] ${range === r ? "bg-white shadow-lift" : "text-body hover:text-ink"}`}
+                className={`relative h-7 cursor-pointer rounded-full px-2.5 text-[12px] font-medium transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] ${range === r ? "bg-white shadow-lift" : "text-ink"}`}
               >
                 {t("days", { count: r })}
               </button>
@@ -164,9 +164,9 @@ export function ConsumptionChart() {
       <div className="flex items-end justify-between gap-3">
         <p className="flex items-baseline gap-2">
           <Count value={total} className="text-[34px] font-light leading-9 tabular-nums" />
-          <span className="text-[12px] font-medium leading-4 text-body">{t("wasted", { count: total, pct: total ? Math.round((discarded / total) * 100) : 0 })}</span>
+          <span className="text-[12px] font-medium leading-4 text-ink">{t("wasted", { count: total, pct: total ? Math.round((discarded / total) * 100) : 0 })}</span>
         </p>
-        <p className="flex gap-3 pb-1 text-[12px] font-medium leading-4 text-body">
+        <p className="flex gap-3 pb-1 text-[12px] font-medium leading-4 text-ink">
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="size-2 rounded-full bg-fresh" />
             {t("used", { count: used })}

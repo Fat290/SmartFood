@@ -1,0 +1,35 @@
+{
+ "id": "b76c9730-60c6-494f-8d72-c2adf10e96d6",
+ "name": "Bếp nhà Demo",
+ "invite_code": "DEMO42",
+ "members": [
+  {
+   "id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "full_name": "Demo User",
+   "email": "demo@example.com",
+   "role": "owner",
+   "joined_at": "2026-11-19T02:56:03.273266Z"
+  },
+  {
+   "id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "full_name": "Minh Anh",
+   "email": "minhanh@example.com",
+   "role": "member",
+   "joined_at": "2026-12-08T04:16:22.428967Z"
+  },
+  {
+   "id": "f33a7815-19e8-4d5a-844c-662b109706b2",
+   "full_name": "Hoàng",
+   "email": "hoang@example.com",
+   "role": "member",
+   "joined_at": "2026-12-08T04:16:22.428967Z"
+  },
+  {
+   "id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "full_name": "Lan",
+   "email": "lan@example.com",
+   "role": "member",
+   "joined_at": "2026-12-08T04:16:22.428967Z"
+  }
+ ]
+}

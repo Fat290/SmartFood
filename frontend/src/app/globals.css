@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Dark mode (user decision 2026-12-09): `.dark` on <html> (lib/theme.ts) swaps the tokens below; `dark:` is for the
+   few places a token cannot say it */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Tokens from DESIGN.md v4.2 (Bento & 3D Studio, mesh palette, frosted glass) */
 @theme {
   --color-canvas: #f3f3f1; /* flat warm-grey page, no colour blobs (2026-11-22) */
@@ -8,23 +12,28 @@
   --color-tile: rgb(16 16 20 / 0.04); /* rows and tiles inside a card */
   --color-ink: #1c1c1e;
   --color-body: #333338; /* labels, secondary text. Darker since 2026-12-08 (was #616166): on the clear glass over the 3D room that grey was 3.5:1 at the median and 2.3:1 over the darker parts (measured); now 7.1:1 and 4.6:1 */
-  --color-muted: #4e4e53; /* placeholders, disabled, third-level notes (was #8e8e93: 1.8:1 on the glass, now 4.7:1 at the median) */
+  --color-muted: #3d3d42; /* placeholders, disabled, third-level notes (was #8e8e93: 1.8:1 on the glass, now 4.7:1 at the median) */
   --color-lime: #e4f35c; /* chips only (counts, "Best"); text on lime is ink */
   /* Status, taken from the three meshes: dots, ticks, bars. The -ink step is for status text on white (>= 4.5:1) */
   --color-fresh: #3fa047;
   --color-semi: #f07a1a;
   --color-rotten: #e0457a;
   --color-fresh-ink: #237a33;
-  --color-semi-ink: #a8530a;
-  --color-rotten-ink: #b02d5f;
+  --color-semi-ink: #9b4c09; /* was #a8530a: 4.3:1 on the glass (measured 2026-12-09) */
+  --color-rotten-ink: #9e2655;
+  --color-rotten-strong: #c8386b; /* a rotten fill under white text: 4.96:1 (the plain one gives 3.96) */
   /* Days left within 3 days: the amber dot is #d98a2b, its text a darker step of the same hue (>= 4.5:1 on white) */
   --color-soon: #d98a2b;
-  --color-soon-ink: #8f5514;
+  --color-soon-ink: #7c4810;
   /* Secondary action (e.g. Suggest a recipe), beside the black primary. #6e8465 with white text is only 4.1:1, so the
      button uses this darker step of the same sage (5.1:1) */
   --color-sage: #5f7457;
+  /* White that stays white in dark mode: text and marks on a coloured fill (status badges, the scan button, photos).
+     Plain `white` is a surface token and turns charcoal in dark mode */
+  --color-paper: #ffffff;
+  --color-coal: #1c1c1e; /* and ink that stays ink: text on pale fixed fills (the members' initials discs) */
 
-  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", sans-serif;
+  --font-sans: var(--font-sans-face), "Be Vietnam Pro", sans-serif;
   --font-dot: var(--font-doto), ui-monospace, monospace; /* dot-matrix numerals only */
 
   --shadow-pin: 0 1px 2px rgb(16 16 20 / 0.08);
@@ -35,6 +44,40 @@
   --default-transition-duration: 160ms;
 }
 
+/* Warm charcoal (user decision 2026-12-09), matched to the oak and the lamp light of the night room. `white` is the
+   surface colour, so bg-white cards and pills turn charcoal and the black primary pill turns ivory with charcoal text
+   (bg-ink text-white) without touching each component. Status -ink steps are lighter steps of the same hues, >= 4.5:1
+   on the dark glass */
+/* The clearer glass (2026-12-09) keeps text readable by lighting (light mode) or dimming (dark mode) the room seen
+   through it instead of a thicker fill: the room's colours stay, only its brightness moves away from the text's */
+:root {
+  --glass-lift: 1.25;
+}
+:root.dark {
+  --glass-lift: 0.7;
+  --color-canvas: #171615;
+  --color-white: #2a2826;
+  --color-ink: #f2efea;
+  --color-body: #d8d2c9;
+  --color-muted: #c9c3b9;
+  --color-pill: rgb(255 246 232 / 0.1);
+  --color-tile: rgb(255 246 232 / 0.06);
+  --color-fresh-ink: #86d28f;
+  --color-semi-ink: #f7b27a;
+  --color-rotten-ink: #f6a6c3;
+  --color-soon-ink: #ecb575;
+  --shadow-pin: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 12px rgb(0 0 0 / 0.3);
+}
+/* Light fills keep light-mode text in dark mode: the meshes' pale tops, the tints, the lime chips */
+.dark :where([class*="mesh-"], [class*="tint-"], .bg-lime) {
+  --color-ink: #1c1c1e;
+  --color-body: #333338;
+  --color-muted: #4e4e53;
+  --color-white: #ffffff;
+  color: var(--color-ink); /* inherited colour was resolved on <body> already: set it again here */
+}
+
 /* DESIGN.md v5 HUD glass (2026-12-05): every floating pane over the full-screen 3D kitchen (the right panel, the Home
    bento, the phone sheet) is real frosted glass: white 58 % over a 32 px blur of the room, a white rim, a light catch
    on the top edge and a soft drop shadow. The room is drawn only when something changes (frameloop "demand"), so the
@@ -42,9 +85,9 @@
 @utility card {
   border: 1px solid rgb(255 255 255 / 0.75);
   border-radius: 24px;
-  background: rgb(255 255 255 / 0.45); /* the nav bar's glass (2026-12-05; was 58 %, blur 32) */
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+  background: rgb(255 255 255 / 0.3); /* clearer glass (user decision 2026-12-09: less fill, same blur; was 45 %) */
+  -webkit-backdrop-filter: blur(20px) saturate(180%) brightness(var(--glass-lift));
+  backdrop-filter: blur(20px) saturate(180%) brightness(var(--glass-lift));
   box-shadow:
     inset 0 1px 1px rgb(255 255 255 / 0.95),
     0 1px 2px rgb(16 16 20 / 0.06),
@@ -55,7 +98,7 @@
    backdrop blur over the first costs a pass and only greys it. Mesh cards keep their colour */
 @layer utilities {
   .hud .card:not([class*="mesh-"]) {
-    background: rgb(255 255 255 / 0.5);
+    background: rgb(255 255 255 / 0.36);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.9);
@@ -68,9 +111,9 @@
 @utility panel {
   border: 1px solid rgb(255 255 255 / 0.65);
   border-radius: 28px;
-  background: rgb(255 255 255 / 0.45);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+  background: rgb(255 255 255 / 0.3);
+  -webkit-backdrop-filter: blur(20px) saturate(180%) brightness(var(--glass-lift));
+  backdrop-filter: blur(20px) saturate(180%) brightness(var(--glass-lift));
   box-shadow:
     inset 0 1px 1px rgb(255 255 255 / 0.9),
     inset 0 -1px 1px rgb(255 255 255 / 0.35),
@@ -79,12 +122,51 @@
 @layer utilities {
   .panel .card:not([class*="mesh-"]) {
     border-color: rgb(255 255 255 / 0.7);
-    background: rgb(255 255 255 / 0.38);
+    background: rgb(255 255 255 / 0.26);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow:
       inset 0 1px 1px rgb(255 255 255 / 0.9),
       0 8px 24px -14px rgb(16 16 20 / 0.2);
+  }
+}
+
+/* Dark glass: smoked charcoal with a faint rim. More fill than the light glass: ivory text needs the room behind
+   pushed further back than ink text does (60 % since 2026-12-09, user: clearer; was 80 %) */
+@layer utilities {
+  .dark :is(.card, .panel, .glass):not([class*="mesh-"], [class*="tint-"]) {
+    border-color: rgb(255 246 232 / 0.12);
+    background: rgb(30 28 26 / 0.6);
+    box-shadow:
+      inset 0 1px 1px rgb(255 246 232 / 0.1),
+      0 1px 2px rgb(0 0 0 / 0.3),
+      0 20px 48px -16px rgb(0 0 0 / 0.55);
+  }
+  .dark .hud .card:not([class*="mesh-"]),
+  .dark .panel .card:not([class*="mesh-"]) {
+    border-color: rgb(255 246 232 / 0.08);
+    background: rgb(255 246 232 / 0.05);
+    box-shadow: inset 0 1px 1px rgb(255 246 232 / 0.06);
+  }
+}
+
+/* A toggle's track is pressed into the glass (user decision 2026-12-09): a soft shadow inside its top edge and a
+   thin light catch under its bottom edge; the chosen segment's lifted pill sits in it */
+@utility well {
+  box-shadow:
+    inset 0 1px 3px rgb(16 16 20 / 0.18),
+    inset 0 0 0 1px rgb(16 16 20 / 0.05),
+    0 1px 0 rgb(255 255 255 / 0.55);
+  .dark & {
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.55),
+      inset 0 0 0 1px rgb(0 0 0 / 0.25),
+      0 1px 0 rgb(255 246 232 / 0.08);
+    /* the chosen segment one step lighter than the surface colour, or it vanishes into the dark track */
+    & > .pill-mark.bg-white,
+    & > [aria-pressed="true"].bg-white {
+      background-color: #4a4641;
+    }
   }
 }
 
@@ -111,6 +193,19 @@ dialog .card .card {
   background: rgb(255 255 255 / 0.55);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+/* Dark sheets: unlayered like the two rules above, which would otherwise win over the layered dark glass */
+.dark dialog .card:not([class*="mesh-"], [class*="tint-"]) {
+  border-color: rgb(255 246 232 / 0.12);
+  background: rgb(30 28 26 / 0.86);
+  box-shadow:
+    inset 0 1px 1px rgb(255 246 232 / 0.1),
+    0 20px 48px -16px rgb(0 0 0 / 0.55);
+}
+.dark dialog .card .card:not([class*="mesh-"], [class*="tint-"]) {
+  border-color: rgb(255 246 232 / 0.08);
+  background: rgb(255 246 232 / 0.05);
+  box-shadow: inset 0 1px 1px rgb(255 246 232 / 0.06);
 }
 
 /* Frosted sheen for gradient surfaces: a white wash over the top of the element, under its content */
@@ -240,6 +335,11 @@ dialog .card .card {
   select.field:open::picker-icon {
     rotate: 180deg;
   }
+  .dark ::picker(select) {
+    border-color: rgb(255 246 232 / 0.12);
+    background: rgb(36 34 32 / 0.98);
+    box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.6);
+  }
   ::picker(select) {
     min-width: anchor-size(width);
     margin-block: 6px;
@@ -289,7 +389,7 @@ dialog .card .card {
   }
   /* The chosen one: semibold on a tint with a tick at the end, not colour alone */
   option:checked {
-    background: rgb(16 16 20 / 0.06);
+    background: var(--color-pill);
     font-weight: 600;
   }
   option::checkmark {
@@ -342,9 +442,9 @@ body {
    on top and a faint one below like the edge of real glass. Only this small bar blurs (the cards dropped their blur
    for performance, 2026-11-21) */
 @utility glass {
-  background: rgb(255 255 255 / 0.45);
-  -webkit-backdrop-filter: blur(14px) saturate(180%);
-  backdrop-filter: blur(14px) saturate(180%);
+  background: rgb(255 255 255 / 0.3);
+  -webkit-backdrop-filter: blur(14px) saturate(180%) brightness(var(--glass-lift));
+  backdrop-filter: blur(14px) saturate(180%) brightness(var(--glass-lift));
   border: 1px solid rgb(255 255 255 / 0.65);
   box-shadow:
     inset 0 1px 1px rgb(255 255 255 / 0.9),
@@ -358,7 +458,7 @@ body {
 @utility skeleton {
   position: relative;
   overflow: hidden;
-  background: rgb(16 16 20 / 0.06);
+  background: var(--color-pill);
   border-radius: 8px;
   &::after {
     content: "";
@@ -366,6 +466,9 @@ body {
     inset: 0;
     translate: -100% 0;
     background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.75) 50%, transparent 80%);
+    .dark & {
+      background: linear-gradient(100deg, transparent 20%, rgb(255 246 232 / 0.12) 50%, transparent 80%);
+    }
     @media (prefers-reduced-motion: no-preference) {
       animation: skeleton-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) calc(var(--i, 0) * 90ms) infinite;
     }

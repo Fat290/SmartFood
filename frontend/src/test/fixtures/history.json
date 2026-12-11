@@ -1,0 +1,29 @@
+[
+ {
+  "kind": "state",
+  "freshness_state": "Fresh",
+  "source": "scan",
+  "recorded_at": "2026-11-30T02:15:00Z",
+  "by": "Hoàng",
+  "quantity": null,
+  "unit": null
+ },
+ {
+  "kind": "state",
+  "freshness_state": "Semi-Fresh",
+  "source": "recheck",
+  "recorded_at": "2026-12-04T11:45:00Z",
+  "by": "Hoàng",
+  "quantity": null,
+  "unit": null
+ },
+ {
+  "kind": "state",
+  "freshness_state": "Rotten",
+  "source": "recheck",
+  "recorded_at": "2026-12-08T01:10:00Z",
+  "by": "Demo User",
+  "quantity": null,
+  "unit": null
+ }
+]

@@ -1,0 +1,83 @@
+{
+ "days": [
+  {
+   "day": "2026-11-26",
+   "meals": 3,
+   "kcal": 1626.1,
+   "photo_url": null
+  },
+  {
+   "day": "2026-11-27",
+   "meals": 4,
+   "kcal": 1878.7,
+   "photo_url": null
+  },
+  {
+   "day": "2026-11-28",
+   "meals": 4,
+   "kcal": 1748.0,
+   "photo_url": null
+  },
+  {
+   "day": "2026-11-29",
+   "meals": 3,
+   "kcal": 1583.6,
+   "photo_url": null
+  },
+  {
+   "day": "2026-11-30",
+   "meals": 4,
+   "kcal": 1946.1,
+   "photo_url": null
+  },
+  {
+   "day": "2026-12-01",
+   "meals": 4,
+   "kcal": 1794.6,
+   "photo_url": null
+  },
+  {
+   "day": "2026-12-02",
+   "meals": 3,
+   "kcal": 1707.5,
+   "photo_url": null
+  },
+  {
+   "day": "2026-12-03",
+   "meals": 4,
+   "kcal": 1874.1,
+   "photo_url": null
+  },
+  {
+   "day": "2026-12-04",
+   "meals": 4,
+   "kcal": 1740.3,
+   "photo_url": null
+  },
+  {
+   "day": "2026-12-05",
+   "meals": 3,
+   "kcal": 1804.1,
+   "photo_url": null
+  },
+  {
+   "day": "2026-12-06",
+   "meals": 4,
+   "kcal": 1738.4,
+   "photo_url": null
+  },
+  {
+   "day": "2026-12-07",
+   "meals": 4,
+   "kcal": 1948.6,
+   "photo_url": null
+  },
+  {
+   "day": "2026-12-08",
+   "meals": 2,
+   "kcal": 1040.1,
+   "photo_url": null
+  }
+ ],
+ "streak": 14
+}

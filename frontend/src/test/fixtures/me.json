@@ -1,0 +1,13 @@
+{
+ "id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+ "full_name": "Demo User",
+ "email": "demo@example.com",
+ "consent_store_crops": false,
+ "household_id": "b76c9730-60c6-494f-8d72-c2adf10e96d6",
+ "household_role": "owner",
+ "has_password": true,
+ "google_linked": false,
+ "created_at": "2026-11-19T02:56:03.273266Z",
+ "reminder_days_before": 2,
+ "reminder_hour": 8
+}

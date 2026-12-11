@@ -7,8 +7,8 @@ import { useEffect, useState } from "react";
 const BEND = 36; // feDisplacementMap scale: the backdrop at the very rim is read from BEND / 2 px further out
 const SPLIT = 4; // green and blue bend this much further: the colour fringe
 const EDGE = 0.3; // the bending band, as a share of the shorter side
-const FINISH = "blur(4px) saturate(170%)"; // the small glass bars only
-const FINISH_BIG = "blur(10px) saturate(180%)"; // the one big pane (`panel`): more blur, its text sits over the room
+const FINISH = "blur(4px) saturate(170%) brightness(var(--glass-lift))"; // the small glass bars only
+const FINISH_BIG = "blur(10px) saturate(180%) brightness(var(--glass-lift))"; // the one big pane (`panel`): more blur, its text sits over the room
 const RIM = 40; // the widest bending band in px: a big pane bends at its rim, not over a third of itself
 // Lag fix (2026-12-02): anything moving (the drifting page colour, the liquid score card, the 3D kitchen) makes Chrome
 // redo every pane's filter each frame, and the colour split's three displacements on the big cards took the page to

@@ -334,7 +334,7 @@ function WeekStrip({ day, onDay, target }: { day: string; onDay: (day: string) =
                 aria-pressed={d === day}
                 aria-label={`${format.dateTime(new Date(`${d}T00:00`), { weekday: "long", day: "numeric", month: "long" })}: ${t("kcal", { value: Math.round(k) })}`}
                 onClick={() => onDay(d)}
-                className="flex h-24 w-full cursor-pointer flex-col items-center gap-1 rounded-xl py-1.5 transition-colors hover:bg-pill disabled:cursor-not-allowed disabled:opacity-35 aria-pressed:bg-ink aria-pressed:text-white"
+                className="flex h-24 w-full cursor-pointer flex-col items-center gap-1 rounded-xl py-1.5 transition-colors hover:bg-pill disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:bg-ink aria-pressed:text-white"
               >
                 <span className="flex w-2 flex-1 items-end overflow-hidden rounded-full bg-ink/8">
                   <span className={`w-full rounded-full ${target && k > target ? "bg-semi" : "bg-fresh"}`} style={{ height: `${(k / top) * 100}%` }} />

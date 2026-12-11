@@ -18,11 +18,13 @@ import {
   Leaf,
   type LucideIcon,
   MessagesSquare,
+  Moon,
   PanelsTopLeft,
   Refrigerator,
   RotateCcw,
   ScanLine,
   ShoppingCart,
+  Sun,
   Users,
   UtensilsCrossed,
 } from "lucide-react";
@@ -44,6 +46,7 @@ import { ScanHistory } from "@/components/ui/ScanHistory";
 import { FridgeStudio } from "@/components/fridge/FridgeStudio";
 import { glassMoving } from "@/lib/LiquidGlass";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { setTheme, useDark } from "@/lib/theme";
 import { NotificationsSheet } from "@/components/ui/NotificationsSheet";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
 import { KitchenSheet } from "@/components/ui/KitchenSheet";
@@ -58,7 +61,7 @@ import { TABS, TAB_IDS, useSceneStore, type Sheet, type Tab } from "@/store/useS
 // PillMark that slides between the segments)
 // No position in TRACK: a track that is `absolute` is already the PillMark's containing block, and a `relative` here
 // would override it
-const TRACK = "flex gap-0.5 rounded-full bg-ink/6 p-1";
+const TRACK = "well flex gap-0.5 rounded-full bg-ink/6 p-1";
 const SEGMENT =
   "relative h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[transform,background-color,color] active:scale-[0.97] hover:bg-white/60 aria-pressed:hover:bg-transparent";
 const ICON_BTN = "flex size-11 cursor-pointer items-center justify-center rounded-full transition-[transform,background-color] hover:bg-white/70 active:scale-[0.94]";
@@ -116,7 +119,7 @@ function NotifyButton({ onOpen }: { onOpen: () => void }) {
     >
       <Bell size={20} strokeWidth={1.5} aria-hidden />
       {unread ? (
-        <span aria-hidden className="absolute right-1 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-canvas bg-rotten px-1 text-[10px] font-medium leading-none tabular-nums text-white">
+        <span aria-hidden className="absolute right-1 top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-canvas bg-rotten-strong px-1 text-[10px] font-medium leading-none tabular-nums text-paper">
           {unread > 9 ? "9+" : unread}
         </span>
       ) : null}
@@ -261,7 +264,7 @@ function ScanButton({ mobile }: { mobile: boolean }) {
       aria-current={tab === "scanner" ? "page" : undefined}
       data-tour="scan"
       onClick={() => setTab("scanner")}
-      className={`pointer-events-auto relative isolate flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-fresh text-white shadow-[0_10px_28px_-10px_rgb(16_16_20/0.35)] transition-transform active:scale-[0.92] aria-[current=page]:ring-2 aria-[current=page]:ring-ink aria-[current=page]:ring-offset-2 ${
+      className={`pointer-events-auto relative isolate flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-fresh text-paper shadow-[0_10px_28px_-10px_rgb(16_16_20/0.35)] transition-transform active:scale-[0.92] aria-[current=page]:ring-2 aria-[current=page]:ring-ink aria-[current=page]:ring-offset-2 ${
         mobile ? "size-16" : "h-12 gap-2 px-5"
       }`}
     >
@@ -269,8 +272,10 @@ function ScanButton({ mobile }: { mobile: boolean }) {
         {/* Green liquid, the colour of a fresh fridge (user decision 2026-12-05; was pink) */}
         <LiquidBackdrop score={100} />
       </span>
+      {/* The liquid's light greens left the white label at 2.7:1 (measured 2026-12-09): a green shade over it */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[#123d18]/40" />
       {/* Glass over the liquid: a light catch at the top left and a clear rim, so it reads as a drop, not a disc */}
-      <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-[radial-gradient(90%_60%_at_35%_8%,rgb(255_255_255/0.55),transparent_60%)] shadow-[inset_0_1px_1px_rgb(255_255_255/0.85),inset_0_0_0_1px_rgb(255_255_255/0.3)]" />
+      <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-[radial-gradient(90%_60%_at_35%_8%,rgb(255_255_255/0.35),transparent_60%)] shadow-[inset_0_1px_1px_rgb(255_255_255/0.85),inset_0_0_0_1px_rgb(255_255_255/0.3)]" />
       <ScanLine size={mobile ? 22 : 18} strokeWidth={1.5} aria-hidden />
       <span className={mobile ? "sr-only" : "text-[14px] font-semibold"}>{t("bar.scanner")}</span>
     </button>
@@ -691,9 +696,10 @@ export function AppShell() {
           {/* Phone: the logo alone (user decision 2026-12-05); the name stays for screen readers */}
           <span className="min-w-0 max-sm:sr-only">
             <h1 className="truncate text-[15px] font-medium leading-5">Smart Food Guardian</h1>
-            <p className="truncate text-[12px] font-medium leading-4 text-body">{today}</p>
+            <p className="truncate text-[12px] font-medium leading-4 text-ink">{today}</p>
           </span>
         </div>
+        <ThemeButton />
         {/* Tools top right (v6: the left rail is gone), the assistant among them */}
         <span inert={explore} className={`ml-auto transition-opacity duration-300 ${explore ? "opacity-0" : ""}`}>
           {/* No gear: the avatar opens Settings (2026-11-27) */}
@@ -748,5 +754,22 @@ export function AppShell() {
       <KitchenSync />
       <Tour />
     </div>
+  );
+}
+
+/** One tap between light and dark beside the brand chip (user decision 2026-12-09); Settings also offers "Device" */
+function ThemeButton() {
+  const t = useTranslations("settings");
+  const dark = useDark();
+  const Icon = dark ? Sun : Moon;
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(dark ? "light" : "dark")}
+      aria-label={t(dark ? "toLight" : "toDark")}
+      className="shell-in glass pointer-events-auto flex size-14 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-[0.94] max-lg:size-12"
+    >
+      <Icon size={20} strokeWidth={1.5} aria-hidden />
+    </button>
   );
 }

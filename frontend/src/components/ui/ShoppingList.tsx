@@ -360,7 +360,7 @@ export function ShoppingSheet({ open, onClose }: { open: boolean; onClose: () =>
       aria-labelledby="cart-title"
       onClose={close}
       onClick={(e) => e.target === e.currentTarget && close()}
-      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-ink/25 backdrop:backdrop-blur-sm [&:modal]:overscroll-contain sm:p-3"
+      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-coal/25 dark:backdrop:bg-coal/50 backdrop:backdrop-blur-sm [&:modal]:overscroll-contain sm:p-3"
     >
       {open ? (
         <div className="cart-body card flex h-full flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] max-sm:rounded-none">

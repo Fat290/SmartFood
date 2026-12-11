@@ -82,7 +82,7 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
       aria-label={t("title")}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="m-auto w-[min(36rem,calc(100%-2rem))] bg-transparent p-0 backdrop:bg-ink/25 backdrop:backdrop-blur-sm"
+      className="m-auto w-[min(36rem,calc(100%-2rem))] bg-transparent p-0 backdrop:bg-coal/25 dark:backdrop:bg-coal/50 backdrop:backdrop-blur-sm"
     >
       {open ? (
         <div className="report-card card flex max-h-[85dvh] flex-col gap-4 p-5">

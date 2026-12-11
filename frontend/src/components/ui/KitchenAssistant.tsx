@@ -285,7 +285,7 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
         // Non-modal dialogs get no Esc handling from the browser; the modal (phone) one does
         onKeyDown={(e) => e.key === "Escape" && !mobile && setOpen(false)}
         // :modal + backdrop overscroll: a swipe inside the phone's full-screen chat never scrolls the page behind it
-        className="z-40 m-0 bg-transparent p-0 backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-ink/25 [&:modal]:overscroll-contain max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:max-w-none lg:fixed lg:inset-auto lg:right-6 lg:top-24 lg:h-[calc(100dvh-7.5rem)] lg:w-110"
+        className="z-40 m-0 bg-transparent p-0 backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-coal/25 dark:backdrop:bg-coal/50 [&:modal]:overscroll-contain max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:max-w-none lg:fixed lg:inset-auto lg:right-6 lg:top-24 lg:h-[calc(100dvh-7.5rem)] lg:w-110"
       >
         {open ? (
           <div className="chat-body card flex h-full flex-col max-lg:rounded-none max-lg:pt-[env(safe-area-inset-top)] max-lg:pb-[env(safe-area-inset-bottom)]">

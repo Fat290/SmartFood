@@ -317,7 +317,7 @@ export function KitchenSheet({ open, onClose }: { open: boolean; onClose: () => 
       onClose={onClose}
       // A click on the backdrop lands on the dialog element itself, not on the sheet inside it
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-ink/25 backdrop:backdrop-blur-sm [&:modal]:overscroll-contain sm:p-3 md:max-w-3xl"
+      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-coal/25 dark:backdrop:bg-coal/50 backdrop:backdrop-blur-sm [&:modal]:overscroll-contain sm:p-3 md:max-w-3xl"
     >
       {open ? (
         <div className="kitchen-body card flex h-full flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] max-sm:rounded-none">

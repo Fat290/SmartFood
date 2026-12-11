@@ -1,0 +1,891 @@
+{
+ "id": "4741651a-4edc-4e22-a29c-eda2e87317de",
+ "image_url": "https://res.cloudinary.com/dld386fnd/image/upload/v1796824338/sfg/scans/ced234050dc441e79e80990ba984df5f.jpg",
+ "status": "done",
+ "error_message": null,
+ "model": "yolo11s_fresh 2026-12-01-r6",
+ "created_at": "2026-12-09T13:52:15.569576Z",
+ "items": [
+  {
+   "detection_id": "02e471fd-ef30-46ab-b010-8cab05fedfd5",
+   "assessment_id": "91f65cfc-03eb-4070-aa69-2040a643e1f6",
+   "box": {
+    "x": 0.0011702048778533937,
+    "y": 0.24968416213989256,
+    "width": 0.0555316436290741,
+    "height": 0.10950393676757812
+   },
+   "detection_confidence": 0.341763973236084,
+   "name": "Bitter gourd",
+   "category": null,
+   "food_confidence": 0.341763973236084,
+   "freshness": "Fresh",
+   "freshness_confidence": 0.6194685697555542,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Bitter gourd",
+    "freshness": "Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Fresh",
+   "food_item_id": null,
+   "freshness_supported": false,
+   "default_unit": null,
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": null,
+     "tip": null,
+     "use_by": null,
+     "remaining_days": null
+    }
+   ]
+  },
+  {
+   "detection_id": "8ba3b0e8-0c62-48b4-81c4-a4e735907bb4",
+   "assessment_id": "74005d80-c92e-4334-b7ec-e885a7fb4cff",
+   "box": {
+    "x": 0.001470193862915039,
+    "y": 0.2500161552429199,
+    "width": 0.10510621547698974,
+    "height": 0.10998510360717777
+   },
+   "detection_confidence": 0.5208683013916016,
+   "name": "Bitter gourd",
+   "category": null,
+   "food_confidence": 0.5208683013916016,
+   "freshness": "Fresh",
+   "freshness_confidence": 0.8667320609092712,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Bitter gourd",
+    "freshness": "Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Fresh",
+   "food_item_id": null,
+   "freshness_supported": false,
+   "default_unit": null,
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": null,
+     "tip": null,
+     "use_by": null,
+     "remaining_days": null
+    }
+   ]
+  },
+  {
+   "detection_id": "2e4fedb9-9052-44a9-8fdb-dc2a165bc423",
+   "assessment_id": "18a48bf9-ecef-415d-a201-e39365793d7e",
+   "box": {
+    "x": 0.04298791766166687,
+    "y": 0.4997541046142578,
+    "width": 0.11524097084999085,
+    "height": 0.08072982788085933
+   },
+   "detection_confidence": 0.5274731516838074,
+   "name": "Beef",
+   "category": "Meat",
+   "food_confidence": 0.5274731516838074,
+   "freshness": null,
+   "freshness_confidence": null,
+   "state_source": "vision_llm",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Beef",
+    "freshness": null
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": null,
+   "food_item_id": "2cfa9dda-996a-4681-bf51-027ae4b5f651",
+   "freshness_supported": false,
+   "default_unit": "g",
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "3-5 Days",
+     "tip": null,
+     "use_by": "2026-12-12",
+     "remaining_days": 3
+    },
+    {
+     "zone": "Freezer",
+     "window": "4-12 Months",
+     "tip": null,
+     "use_by": "2027-04-08",
+     "remaining_days": 120
+    }
+   ]
+  },
+  {
+   "detection_id": "4b5144fd-2cec-41d0-aec3-f53f4caeff91",
+   "assessment_id": "4f87cd75-8328-4699-baf2-e67abfa94d72",
+   "box": {
+    "x": 0.05828365802764892,
+    "y": 0.24905176162719728,
+    "width": 0.048335638046264645,
+    "height": 0.10255920410156248
+   },
+   "detection_confidence": 0.35133129358291626,
+   "name": "Bitter gourd",
+   "category": null,
+   "food_confidence": 0.35133129358291626,
+   "freshness": "Fresh",
+   "freshness_confidence": 0.8706985116004944,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Bitter gourd",
+    "freshness": "Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Fresh",
+   "food_item_id": null,
+   "freshness_supported": false,
+   "default_unit": null,
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": null,
+     "tip": null,
+     "use_by": null,
+     "remaining_days": null
+    }
+   ]
+  },
+  {
+   "detection_id": "c24de65d-a12e-4b7d-ac57-44ba3e32a154",
+   "assessment_id": "867723cb-3987-44e3-ac0e-3eb1b5507553",
+   "box": {
+    "x": 0.14476578712463378,
+    "y": 0.250872917175293,
+    "width": 0.10059874534606934,
+    "height": 0.10472373962402344
+   },
+   "detection_confidence": 0.37093621492385864,
+   "name": "Bitter gourd",
+   "category": null,
+   "food_confidence": 0.37093621492385864,
+   "freshness": "Fresh",
+   "freshness_confidence": 0.7619996666908264,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Bitter gourd",
+    "freshness": "Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Fresh",
+   "food_item_id": null,
+   "freshness_supported": false,
+   "default_unit": null,
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": null,
+     "tip": null,
+     "use_by": null,
+     "remaining_days": null
+    }
+   ]
+  },
+  {
+   "detection_id": "2cf25dc0-1076-487f-9558-7ce93ec637c6",
+   "assessment_id": "6a559b24-cd85-45ba-921c-8d1c0861c2cb",
+   "box": {
+    "x": 0.15073147773742676,
+    "y": 0.252520751953125,
+    "width": 0.06384246826171873,
+    "height": 0.10215866088867186
+   },
+   "detection_confidence": 0.3378782570362091,
+   "name": "Bitter gourd",
+   "category": null,
+   "food_confidence": 0.3378782570362091,
+   "freshness": "Fresh",
+   "freshness_confidence": 0.6930902600288391,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Bitter gourd",
+    "freshness": "Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Fresh",
+   "food_item_id": null,
+   "freshness_supported": false,
+   "default_unit": null,
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": null,
+     "tip": null,
+     "use_by": null,
+     "remaining_days": null
+    }
+   ]
+  },
+  {
+   "detection_id": "e19ae4d6-0d89-4413-b18b-11ef265858ec",
+   "assessment_id": "03f22b95-90ca-4b61-b5dd-298a91027663",
+   "box": {
+    "x": 0.24645641326904294,
+    "y": 0.01612372040748596,
+    "width": 0.13475046157836917,
+    "height": 0.11112219214439391
+   },
+   "detection_confidence": 0.31659185886383057,
+   "name": "Watermelon",
+   "category": null,
+   "food_confidence": 0.31659185886383057,
+   "freshness": null,
+   "freshness_confidence": null,
+   "state_source": "vision_llm",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Watermelon",
+    "freshness": null
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": null,
+   "food_item_id": null,
+   "freshness_supported": false,
+   "default_unit": null,
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "3-4 Days",
+     "tip": null,
+     "use_by": "2026-12-12",
+     "remaining_days": 3
+    },
+    {
+     "zone": "Pantry",
+     "window": "1-2 Days",
+     "tip": null,
+     "use_by": "2026-12-10",
+     "remaining_days": 1
+    },
+    {
+     "zone": "Freezer",
+     "window": "12 Months",
+     "tip": null,
+     "use_by": "2027-12-04",
+     "remaining_days": 360
+    }
+   ]
+  },
+  {
+   "detection_id": "65265c88-ef5d-4548-a2c7-76feacb9c729",
+   "assessment_id": "af529dbe-5245-47b0-b503-a55223ea48f2",
+   "box": {
+    "x": 0.37002759933471674,
+    "y": 0.9068191146850585,
+    "width": 0.13041915893554687,
+    "height": 0.0931808853149415
+   },
+   "detection_confidence": 0.2808261513710022,
+   "name": "Pork",
+   "category": "Meat",
+   "food_confidence": 0.2808261513710022,
+   "freshness": null,
+   "freshness_confidence": null,
+   "state_source": "vision_llm",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Pork",
+    "freshness": null
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": null,
+   "food_item_id": null,
+   "freshness_supported": false,
+   "default_unit": null,
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "3-5 Days",
+     "tip": null,
+     "use_by": "2026-12-12",
+     "remaining_days": 3
+    },
+    {
+     "zone": "Freezer",
+     "window": "4-12 Months",
+     "tip": null,
+     "use_by": "2027-04-08",
+     "remaining_days": 120
+    }
+   ]
+  },
+  {
+   "detection_id": "29a82e25-9588-4fef-bf1c-befbf5e2823a",
+   "assessment_id": "2da9e550-5167-44eb-99f5-0c59b7e194fe",
+   "box": {
+    "x": 0.3717609214782715,
+    "y": 0.35628416061401363,
+    "width": 0.06989547729492186,
+    "height": 0.14232158660888672
+   },
+   "detection_confidence": 0.6595208048820496,
+   "name": "Bitter gourd",
+   "category": null,
+   "food_confidence": 0.6595208048820496,
+   "freshness": "Fresh",
+   "freshness_confidence": 0.8613443970680237,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Bitter gourd",
+    "freshness": "Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Fresh",
+   "food_item_id": null,
+   "freshness_supported": false,
+   "default_unit": null,
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": null,
+     "tip": null,
+     "use_by": null,
+     "remaining_days": null
+    }
+   ]
+  },
+  {
+   "detection_id": "d355c53e-29d0-45e1-8aaa-35f3e52be1ac",
+   "assessment_id": "abd233da-3c50-45bd-9729-d40665247690",
+   "box": {
+    "x": 0.4394245886802673,
+    "y": 0.16345139980316162,
+    "width": 0.03146666049957278,
+    "height": 0.04027215957641601
+   },
+   "detection_confidence": 0.38935017585754395,
+   "name": "Eggplant",
+   "category": null,
+   "food_confidence": 0.38935017585754395,
+   "freshness": "Semi-Fresh",
+   "freshness_confidence": 0.38172778487205505,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Eggplant",
+    "freshness": "Semi-Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Use soon",
+   "food_item_id": "edf9aef7-dd5e-4394-9f95-dad47f3dddb4",
+   "freshness_supported": true,
+   "default_unit": "pcs",
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "4-7 Days",
+     "tip": null,
+     "use_by": "2026-12-13",
+     "remaining_days": 4
+    },
+    {
+     "zone": "Pantry",
+     "window": "1 Days",
+     "tip": null,
+     "use_by": "2026-12-10",
+     "remaining_days": 1
+    },
+    {
+     "zone": "Freezer",
+     "window": "6-8 Months",
+     "tip": null,
+     "use_by": "2027-06-07",
+     "remaining_days": 180
+    }
+   ]
+  },
+  {
+   "detection_id": "2ede074d-7633-4584-927e-ac491a914d54",
+   "assessment_id": "808eb583-5083-4f4c-a0a8-32d48cf78438",
+   "box": {
+    "x": 0.584440279006958,
+    "y": 0.8987833023071289,
+    "width": 0.16165386199951162,
+    "height": 0.10056678771972649
+   },
+   "detection_confidence": 0.5314652323722839,
+   "name": "Cabbage",
+   "category": null,
+   "food_confidence": 0.5314652323722839,
+   "freshness": null,
+   "freshness_confidence": null,
+   "state_source": "vision_llm",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Cabbage",
+    "freshness": null
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": null,
+   "food_item_id": null,
+   "freshness_supported": false,
+   "default_unit": null,
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "1-2 Weeks",
+     "tip": null,
+     "use_by": "2026-12-16",
+     "remaining_days": 7
+    },
+    {
+     "zone": "Freezer",
+     "window": "10-12 Months",
+     "tip": null,
+     "use_by": "2027-10-05",
+     "remaining_days": 300
+    }
+   ]
+  },
+  {
+   "detection_id": "5ba74d4a-b5c9-4f69-85ce-faa0462d5758",
+   "assessment_id": "20301755-45a7-44c7-b338-9d63ce1cefcf",
+   "box": {
+    "x": 0.5929621076583863,
+    "y": 0.001194148063659668,
+    "width": 0.045601844787597656,
+    "height": 0.08274757146835326
+   },
+   "detection_confidence": 0.3469748795032501,
+   "name": "Beef",
+   "category": "Meat",
+   "food_confidence": 0.3469748795032501,
+   "freshness": null,
+   "freshness_confidence": null,
+   "state_source": "vision_llm",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Beef",
+    "freshness": null
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": null,
+   "food_item_id": "2cfa9dda-996a-4681-bf51-027ae4b5f651",
+   "freshness_supported": false,
+   "default_unit": "g",
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "3-5 Days",
+     "tip": null,
+     "use_by": "2026-12-12",
+     "remaining_days": 3
+    },
+    {
+     "zone": "Freezer",
+     "window": "4-12 Months",
+     "tip": null,
+     "use_by": "2027-04-08",
+     "remaining_days": 120
+    }
+   ]
+  },
+  {
+   "detection_id": "60f46190-a264-413b-b61b-7771c9c7ef18",
+   "assessment_id": "c139cb92-da83-45ae-b968-84b29c9b968f",
+   "box": {
+    "x": 0.6776932334899901,
+    "y": 0.039734655618667604,
+    "width": 0.056336460113525534,
+    "height": 0.06955839514732359
+   },
+   "detection_confidence": 0.3114892542362213,
+   "name": "Beef",
+   "category": "Meat",
+   "food_confidence": 0.3114892542362213,
+   "freshness": null,
+   "freshness_confidence": null,
+   "state_source": "vision_llm",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Beef",
+    "freshness": null
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": null,
+   "food_item_id": "2cfa9dda-996a-4681-bf51-027ae4b5f651",
+   "freshness_supported": false,
+   "default_unit": "g",
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "3-5 Days",
+     "tip": null,
+     "use_by": "2026-12-12",
+     "remaining_days": 3
+    },
+    {
+     "zone": "Freezer",
+     "window": "4-12 Months",
+     "tip": null,
+     "use_by": "2027-04-08",
+     "remaining_days": 120
+    }
+   ]
+  },
+  {
+   "detection_id": "8747f8fd-cd21-469b-8bcb-84d66e58d2ee",
+   "assessment_id": "5e9057d1-f451-44da-9c5e-4b149c1b901b",
+   "box": {
+    "x": 0.678463363647461,
+    "y": 0.00013360977172851562,
+    "width": 0.06974613189697271,
+    "height": 0.04040428161621094
+   },
+   "detection_confidence": 0.2727248966693878,
+   "name": "Beef",
+   "category": "Meat",
+   "food_confidence": 0.2727248966693878,
+   "freshness": null,
+   "freshness_confidence": null,
+   "state_source": "vision_llm",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Beef",
+    "freshness": null
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": null,
+   "food_item_id": "2cfa9dda-996a-4681-bf51-027ae4b5f651",
+   "freshness_supported": false,
+   "default_unit": "g",
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "3-5 Days",
+     "tip": null,
+     "use_by": "2026-12-12",
+     "remaining_days": 3
+    },
+    {
+     "zone": "Freezer",
+     "window": "4-12 Months",
+     "tip": null,
+     "use_by": "2027-04-08",
+     "remaining_days": 120
+    }
+   ]
+  },
+  {
+   "detection_id": "0843a615-85e8-4e89-a1ee-40bbe3f68536",
+   "assessment_id": "d8867217-4557-4de5-a418-1b3a33d37b07",
+   "box": {
+    "x": 0.8794326782226562,
+    "y": 0.034197491407394406,
+    "width": 0.1187408447265625,
+    "height": 0.19531407952308655
+   },
+   "detection_confidence": 0.5082463622093201,
+   "name": "Eggplant",
+   "category": null,
+   "food_confidence": 0.5082463622093201,
+   "freshness": "Fresh",
+   "freshness_confidence": 0.6447824835777283,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Eggplant",
+    "freshness": "Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Fresh",
+   "food_item_id": "edf9aef7-dd5e-4394-9f95-dad47f3dddb4",
+   "freshness_supported": true,
+   "default_unit": "pcs",
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "4-7 Days",
+     "tip": null,
+     "use_by": "2026-12-13",
+     "remaining_days": 4
+    },
+    {
+     "zone": "Pantry",
+     "window": "1 Days",
+     "tip": null,
+     "use_by": "2026-12-10",
+     "remaining_days": 1
+    },
+    {
+     "zone": "Freezer",
+     "window": "6-8 Months",
+     "tip": null,
+     "use_by": "2027-06-07",
+     "remaining_days": 180
+    }
+   ]
+  },
+  {
+   "detection_id": "14f8a7b1-760d-49dd-8a09-a8043ed027b2",
+   "assessment_id": "de83e355-01fc-4e47-98ed-898380a0592d",
+   "box": {
+    "x": 0.8808253479003907,
+    "y": 0.0451192045211792,
+    "width": 0.11773864746093743,
+    "height": 0.10570913314819336
+   },
+   "detection_confidence": 0.6678328514099121,
+   "name": "Eggplant",
+   "category": null,
+   "food_confidence": 0.6678328514099121,
+   "freshness": "Fresh",
+   "freshness_confidence": 0.7388929724693298,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Eggplant",
+    "freshness": "Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Fresh",
+   "food_item_id": "edf9aef7-dd5e-4394-9f95-dad47f3dddb4",
+   "freshness_supported": true,
+   "default_unit": "pcs",
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "4-7 Days",
+     "tip": null,
+     "use_by": "2026-12-13",
+     "remaining_days": 4
+    },
+    {
+     "zone": "Pantry",
+     "window": "1 Days",
+     "tip": null,
+     "use_by": "2026-12-10",
+     "remaining_days": 1
+    },
+    {
+     "zone": "Freezer",
+     "window": "6-8 Months",
+     "tip": null,
+     "use_by": "2027-06-07",
+     "remaining_days": 180
+    }
+   ]
+  },
+  {
+   "detection_id": "58c992c6-660a-4a54-8741-b0357a413d17",
+   "assessment_id": "eb190574-ad76-4b13-882e-c7d161102043",
+   "box": {
+    "x": 0.8868854522705079,
+    "y": 0.9445392990112305,
+    "width": 0.10019554138183591,
+    "height": 0.053962783813476516
+   },
+   "detection_confidence": 0.5826967358589172,
+   "name": "Mango",
+   "category": null,
+   "food_confidence": 0.5826967358589172,
+   "freshness": null,
+   "freshness_confidence": null,
+   "state_source": "vision_llm",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Mango",
+    "freshness": null
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": null,
+   "food_item_id": "80e893ff-c4cf-401f-bcc1-cdae5c0beea2",
+   "freshness_supported": false,
+   "default_unit": "pcs",
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "1 Weeks",
+     "tip": null,
+     "use_by": "2026-12-16",
+     "remaining_days": 7
+    },
+    {
+     "zone": "Pantry",
+     "window": "3-5 Days",
+     "tip": null,
+     "use_by": "2026-12-12",
+     "remaining_days": 3
+    },
+    {
+     "zone": "Freezer",
+     "window": "6-8 Months",
+     "tip": null,
+     "use_by": "2027-06-07",
+     "remaining_days": 180
+    }
+   ]
+  },
+  {
+   "detection_id": "4ea2bef7-828b-4984-94a1-350b0d5505c7",
+   "assessment_id": "437fc0db-d50b-41be-a43a-af156dc4668f",
+   "box": {
+    "x": 0.901562614440918,
+    "y": 0.1510286808013916,
+    "width": 0.09717315673828122,
+    "height": 0.07747627258300781
+   },
+   "detection_confidence": 0.8606653809547424,
+   "name": "Eggplant",
+   "category": null,
+   "food_confidence": 0.8606653809547424,
+   "freshness": "Fresh",
+   "freshness_confidence": 0.6423250436782837,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Eggplant",
+    "freshness": "Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Fresh",
+   "food_item_id": "edf9aef7-dd5e-4394-9f95-dad47f3dddb4",
+   "freshness_supported": true,
+   "default_unit": "pcs",
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "4-7 Days",
+     "tip": null,
+     "use_by": "2026-12-13",
+     "remaining_days": 4
+    },
+    {
+     "zone": "Pantry",
+     "window": "1 Days",
+     "tip": null,
+     "use_by": "2026-12-10",
+     "remaining_days": 1
+    },
+    {
+     "zone": "Freezer",
+     "window": "6-8 Months",
+     "tip": null,
+     "use_by": "2027-06-07",
+     "remaining_days": 180
+    }
+   ]
+  },
+  {
+   "detection_id": "6d4da705-6c42-4b82-8b4a-ce8f42d3caab",
+   "assessment_id": "7170c2fa-9090-46dc-9a51-5686141f049b",
+   "box": {
+    "x": 0.9016489028930664,
+    "y": 0.11693456172943115,
+    "width": 0.09664115905761719,
+    "height": 0.11170783042907714
+   },
+   "detection_confidence": 0.5957920551300049,
+   "name": "Eggplant",
+   "category": null,
+   "food_confidence": 0.5957920551300049,
+   "freshness": "Fresh",
+   "freshness_confidence": 0.725028395652771,
+   "state_source": "classifier",
+   "needs_confirmation": true,
+   "is_confirmed": false,
+   "detector": {
+    "name": "Eggplant",
+    "freshness": "Fresh"
+   },
+   "llm": null,
+   "disagree": false,
+   "advice": "Fresh",
+   "food_item_id": "edf9aef7-dd5e-4394-9f95-dad47f3dddb4",
+   "freshness_supported": true,
+   "default_unit": "pcs",
+   "suggested_zone": "Fridge",
+   "storage": [
+    {
+     "zone": "Fridge",
+     "window": "4-7 Days",
+     "tip": null,
+     "use_by": "2026-12-13",
+     "remaining_days": 4
+    },
+    {
+     "zone": "Pantry",
+     "window": "1 Days",
+     "tip": null,
+     "use_by": "2026-12-10",
+     "remaining_days": 1
+    },
+    {
+     "zone": "Freezer",
+     "window": "6-8 Months",
+     "tip": null,
+     "use_by": "2027-06-07",
+     "remaining_days": 180
+    }
+   ]
+  }
+ ]
+}

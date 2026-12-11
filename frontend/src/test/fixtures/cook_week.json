@@ -1,0 +1,74 @@
+{
+ "days": [
+  {
+   "day": "2026-12-09",
+   "dish": null
+  },
+  {
+   "day": "2026-12-10",
+   "dish": null
+  },
+  {
+   "day": "2026-12-11",
+   "dish": null
+  },
+  {
+   "day": "2026-12-12",
+   "dish": null
+  },
+  {
+   "day": "2026-12-13",
+   "dish": null
+  },
+  {
+   "day": "2026-12-14",
+   "dish": null
+  },
+  {
+   "day": "2026-12-15",
+   "dish": null
+  }
+ ],
+ "leftovers": [
+  {
+   "entry_id": "fa2266eb-e47a-44bb-9f12-4e8e48a4d21f",
+   "name": "Cà tím",
+   "freshness": "Semi-Fresh"
+  },
+  {
+   "entry_id": "aa6d2bdd-00d3-4f96-8b67-06f6b4adbf16",
+   "name": "Cải thìa",
+   "freshness": null
+  },
+  {
+   "entry_id": "e14cb4c5-c379-48d5-ad3f-4ca1d440b81c",
+   "name": "Rau muống",
+   "freshness": null
+  },
+  {
+   "entry_id": "d7773c06-5c53-4005-8bf6-e86569776736",
+   "name": "Thịt gà",
+   "freshness": null
+  },
+  {
+   "entry_id": "f1ae46f0-f807-4bec-876b-d149b56addae",
+   "name": "Cá hồi",
+   "freshness": null
+  },
+  {
+   "entry_id": "88670689-5804-4f59-aa0c-440936b3c6e5",
+   "name": "Đu đủ",
+   "freshness": "Semi-Fresh"
+  },
+  {
+   "entry_id": "1afdbf4c-f2c0-497f-b64e-00f57d804bcc",
+   "name": "Sữa tươi",
+   "freshness": null
+  },
+  {
+   "entry_id": "63e9d229-be7a-4ca1-b474-39e15c6685f9",
+   "name": "Chuối",
+   "freshness": "Fresh"
+  }
+ ]
+}

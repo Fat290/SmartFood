@@ -1,0 +1,53 @@
+[
+ {
+  "id": "2ccea121-701c-4191-8e55-be5ebd5ee2c5",
+  "name": "Pantry",
+  "storage_type": "pantry",
+  "description": null,
+  "sections": [
+   {
+    "id": "240eb44a-d461-4527-a966-1270c7242f0f",
+    "name": "Dry Rack",
+    "temperature": 25.0,
+    "zone": "Pantry",
+    "item_count": 8
+   }
+  ]
+ },
+ {
+  "id": "ece544f4-3fb6-4ab7-b251-0076c0def4cb",
+  "name": "Refrigerator",
+  "storage_type": "refrigerator",
+  "description": null,
+  "sections": [
+   {
+    "id": "7163ccc0-4e22-480f-8a7c-32eb355d23f7",
+    "name": "Crisper Drawer",
+    "temperature": 6.0,
+    "zone": "Fridge",
+    "item_count": 10
+   },
+   {
+    "id": "113b9960-cfdf-4903-9c11-d5c9bc7684ce",
+    "name": "Door Shelf",
+    "temperature": 7.0,
+    "zone": "Fridge",
+    "item_count": 2
+   },
+   {
+    "id": "afd69fa6-6d40-4e13-bc89-fe52cb2973e7",
+    "name": "Freezer",
+    "temperature": -18.0,
+    "zone": "Freezer",
+    "item_count": 3
+   },
+   {
+    "id": "f7115d29-08e5-4708-bb81-8ee95c5cf290",
+    "name": "Upper Shelf",
+    "temperature": 4.0,
+    "zone": "Fridge",
+    "item_count": 6
+   }
+  ]
+ }
+]

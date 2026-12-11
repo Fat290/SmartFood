@@ -86,24 +86,25 @@ export function Tour() {
           boxShadow: "0 0 0 9999px rgb(14 14 18 / 0.55)",
         }}
       />
+      {/* The bubble stays charcoal in both modes: the lime step label needs a dark ground */}
       <div
-        className="absolute flex flex-col gap-2 rounded-3xl bg-ink p-4 text-white shadow-[0_20px_48px_-16px_rgb(0_0_0/0.5)]"
+        className="absolute flex flex-col gap-2 rounded-3xl bg-coal p-4 text-paper shadow-[0_20px_48px_-16px_rgb(0_0_0/0.5)]"
         style={{ left, width: `min(${BUBBLE}px, calc(100vw - 24px))`, ...(below ? { top: rect.bottom + 18 } : { bottom: vh - rect.top + 18 }) }}
       >
         <p className="text-[12px] font-semibold leading-4 text-lime">{t("step", { n: step + 1 })}</p>
         <h2 id={title} className="text-[16px] font-semibold leading-6">
           {t(`${id}.title`)}
         </h2>
-        <p className="text-[14px] leading-5 text-white/80">{t(`${id}.body`)}</p>
+        <p className="text-[14px] leading-5 text-paper/80">{t(`${id}.body`)}</p>
         <div className="mt-1 flex items-center justify-between gap-3">
-          <button type="button" onClick={finish} className="h-10 cursor-pointer rounded-full px-1 text-[13px] font-medium text-white/75 hover:text-white">
+          <button type="button" onClick={finish} className="h-10 cursor-pointer rounded-full px-1 text-[13px] font-medium text-paper/75 hover:text-paper">
             {t("skip")}
           </button>
           <button
             ref={next}
             type="button"
             onClick={() => (last ? finish() : setTour(step + 1))}
-            className="h-10 cursor-pointer rounded-full bg-white px-5 text-[14px] font-semibold text-ink transition-transform active:scale-[0.97]"
+            className="h-10 cursor-pointer rounded-full bg-paper px-5 text-[14px] font-semibold text-coal transition-transform active:scale-[0.97]"
           >
             {last ? t("done") : t("next")}
           </button>

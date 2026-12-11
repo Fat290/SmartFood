@@ -1,0 +1,22 @@
+{
+ "equipment": [
+  "pan",
+  "hob",
+  "microwave",
+  "ricecooker",
+  "airfryer"
+ ],
+ "diet": [],
+ "tastes": [
+  "quick",
+  "soup"
+ ],
+ "household_size": 4,
+ "allergies": [
+  "đậu phộng"
+ ],
+ "goals": [
+  "Ăn nhiều rau hơn"
+ ],
+ "daily_kcal_target": 1800
+}

@@ -1,0 +1,42 @@
+[
+ {
+  "name": "Dâu tây",
+  "food_item_id": null,
+  "unit": "pack",
+  "zone": "Fridge",
+  "outcome": "discarded",
+  "at": "2026-12-06T11:38:00Z"
+ },
+ {
+  "name": "Bông cải xanh",
+  "food_item_id": null,
+  "unit": "pcs",
+  "zone": "Fridge",
+  "outcome": "consumed",
+  "at": "2026-12-04T11:20:00Z"
+ },
+ {
+  "name": "Nấm rơm",
+  "food_item_id": null,
+  "unit": "g",
+  "zone": "Fridge",
+  "outcome": "discarded",
+  "at": "2026-12-04T04:58:00Z"
+ },
+ {
+  "name": "Cá basa",
+  "food_item_id": null,
+  "unit": "g",
+  "zone": "Freezer",
+  "outcome": "consumed",
+  "at": "2026-12-03T13:23:00Z"
+ },
+ {
+  "name": "Giá đỗ",
+  "food_item_id": null,
+  "unit": "g",
+  "zone": "Fridge",
+  "outcome": "discarded",
+  "at": "2026-11-30T10:15:00Z"
+ }
+]

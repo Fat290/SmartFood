@@ -27,7 +27,7 @@ export function Who({ name, size = 20 }: { name: string; size?: number }) {
   return (
     <span
       title={name}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-ink ring-2 ring-white ${fill(name)}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-coal ring-2 ring-white ${fill(name)}`}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
     >
       <span aria-hidden>{initials(name)}</span>

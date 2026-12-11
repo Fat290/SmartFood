@@ -1,0 +1,266 @@
+[
+ {
+  "fdc_id": 173161,
+  "description": "Rice crackers",
+  "per_100g": {
+   "energy_kcal": [
+    416.0,
+    "kcal"
+   ],
+   "protein": [
+    10.0,
+    "g"
+   ],
+   "fat": [
+    5.0,
+    "g"
+   ],
+   "carbohydrate": [
+    82.6,
+    "g"
+   ],
+   "fiber": [
+    0.0,
+    "g"
+   ],
+   "sugars": [
+    0.0,
+    "g"
+   ],
+   "sodium": [
+    233.0,
+    "mg"
+   ]
+  }
+ },
+ {
+  "fdc_id": 169713,
+  "description": "Rice bran, crude",
+  "per_100g": {
+   "energy_kcal": [
+    316.0,
+    "kcal"
+   ],
+   "protein": [
+    13.4,
+    "g"
+   ],
+   "fat": [
+    20.8,
+    "g"
+   ],
+   "carbohydrate": [
+    49.7,
+    "g"
+   ],
+   "fiber": [
+    21.0,
+    "g"
+   ],
+   "sugars": [
+    0.9,
+    "g"
+   ],
+   "sodium": [
+    5.0,
+    "mg"
+   ]
+  }
+ },
+ {
+  "fdc_id": 168898,
+  "description": "Rice flour, brown",
+  "per_100g": {
+   "energy_kcal": [
+    363.0,
+    "kcal"
+   ],
+   "protein": [
+    7.23,
+    "g"
+   ],
+   "fat": [
+    2.78,
+    "g"
+   ],
+   "carbohydrate": [
+    76.5,
+    "g"
+   ],
+   "fiber": [
+    4.6,
+    "g"
+   ],
+   "sugars": [
+    0.66,
+    "g"
+   ],
+   "sodium": [
+    8.0,
+    "mg"
+   ]
+  }
+ },
+ {
+  "fdc_id": 169742,
+  "description": "Rice noodles, dry",
+  "per_100g": {
+   "energy_kcal": [
+    364.0,
+    "kcal"
+   ],
+   "protein": [
+    5.95,
+    "g"
+   ],
+   "fat": [
+    0.56,
+    "g"
+   ],
+   "carbohydrate": [
+    80.2,
+    "g"
+   ],
+   "fiber": [
+    1.6,
+    "g"
+   ],
+   "sugars": [
+    0.12,
+    "g"
+   ],
+   "sodium": [
+    182.0,
+    "mg"
+   ]
+  }
+ },
+ {
+  "fdc_id": 2779250,
+  "description": "Rice, white, puffed",
+  "per_100g": {
+   "energy_kcal": [
+    371.0,
+    "kcal"
+   ],
+   "protein": [
+    6.94,
+    "g"
+   ],
+   "fat": [
+    0.97,
+    "g"
+   ],
+   "carbohydrate": [
+    83.6,
+    "g"
+   ],
+   "fiber": [
+    1.11,
+    "g"
+   ],
+   "sodium": [
+    0.0,
+    "mg"
+   ]
+  }
+ },
+ {
+  "fdc_id": 168914,
+  "description": "Rice noodles, cooked",
+  "per_100g": {
+   "energy_kcal": [
+    108.0,
+    "kcal"
+   ],
+   "protein": [
+    1.79,
+    "g"
+   ],
+   "fat": [
+    0.2,
+    "g"
+   ],
+   "carbohydrate": [
+    24.0,
+    "g"
+   ],
+   "fiber": [
+    1.0,
+    "g"
+   ],
+   "sugars": [
+    0.03,
+    "g"
+   ],
+   "sodium": [
+    19.0,
+    "mg"
+   ]
+  }
+ },
+ {
+  "fdc_id": 173006,
+  "description": "Rice and Wheat cereal bar",
+  "per_100g": {
+   "energy_kcal": [
+    409.0,
+    "kcal"
+   ],
+   "protein": [
+    9.09,
+    "g"
+   ],
+   "fat": [
+    9.09,
+    "g"
+   ],
+   "carbohydrate": [
+    72.7,
+    "g"
+   ],
+   "fiber": [
+    1.8,
+    "g"
+   ],
+   "sugars": [
+    31.8,
+    "g"
+   ],
+   "sodium": [
+    428.0,
+    "mg"
+   ]
+  }
+ },
+ {
+  "fdc_id": 2710825,
+  "description": "Rice, black, unenriched, raw",
+  "per_100g": {
+   "energy_kcal": [
+    361.0,
+    "kcal"
+   ],
+   "protein": [
+    7.57,
+    "g"
+   ],
+   "fat": [
+    3.44,
+    "g"
+   ],
+   "carbohydrate": [
+    77.2,
+    "g"
+   ],
+   "fiber": [
+    4.18,
+    "g"
+   ],
+   "sodium": [
+    0.0,
+    "mg"
+   ]
+  }
+ }
+]

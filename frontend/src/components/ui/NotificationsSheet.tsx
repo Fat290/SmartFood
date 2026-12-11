@@ -115,7 +115,7 @@ function NoteCard({ card, onDone, onLeave }: { card: Card; onDone: (ids: string[
       {item ? (
         <div className="flex flex-wrap justify-end gap-1.5">
           {group === "spoiled" ? (
-            <button type="button" disabled={busy} onClick={() => run(() => discardFood(item.id))} className={`${BTN} bg-rotten text-white hover:bg-rotten/85`}>
+            <button type="button" disabled={busy} onClick={() => run(() => discardFood(item.id))} className={`${BTN} bg-rotten-strong text-paper hover:bg-rotten-strong/85`}>
               {t("discard")}
             </button>
           ) : group === "recheck" ? (
@@ -210,7 +210,7 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
       onClose={onClose}
       // A click on the backdrop lands on the dialog element itself, not on the sheet inside it
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-ink/25 backdrop:backdrop-blur-sm [&:modal]:overscroll-contain sm:p-3"
+      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-coal/25 dark:backdrop:bg-coal/50 backdrop:backdrop-blur-sm [&:modal]:overscroll-contain sm:p-3"
     >
       {open ? (
         <div className="notes-body card flex h-full flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] max-sm:rounded-none">
@@ -229,7 +229,7 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
               <X size={20} strokeWidth={1.5} aria-hidden />
             </button>
           </div>
-          <div role="group" aria-label={t("filter")} className="relative flex w-fit gap-0.5 rounded-full bg-ink/6 p-1">
+          <div role="group" aria-label={t("filter")} className="relative flex w-fit gap-0.5 rounded-full bg-ink/6 well p-1">
             <PillMark active={view} />
             {(["todo", "all"] as const).map((v) => (
               <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className="relative h-9 cursor-pointer rounded-full px-3.5 text-[13px] font-medium transition-[background-color] hover:bg-white/60 aria-pressed:hover:bg-transparent">

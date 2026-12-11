@@ -28,7 +28,7 @@ export function HealthCard({ items }: { items: FoodItem[] }) {
       <div className="flex items-end justify-between gap-3 text-white">
         <p className="flex items-baseline gap-1.5">
           <span className="font-dot text-[64px] font-semibold leading-none tabular-nums">{score ?? "--"}%</span>
-          <span className="text-[15px] font-medium">{t("fresh")}</span>
+          <span className="text-[24px] font-medium leading-none">{t("fresh")}</span>
         </p>
         <span role="status" className="rounded-full bg-white px-3 py-1 text-[12px] font-medium leading-4 text-ink">
           {score === null ? t("nothingAssessed") : o(band.label)}

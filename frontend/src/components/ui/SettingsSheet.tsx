@@ -16,6 +16,7 @@ import type { KitchenProfile } from "@/lib/api/generated/types.gen";
 import { errorText, setSignedIn } from "@/lib/auth";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { LOCALES, setLocale, useLocale, type Locale } from "@/lib/i18n";
+import { setTheme, THEMES, useTheme } from "@/lib/theme";
 import { PushToggle } from "@/components/ui/PushToggle";
 import { ConsumptionChart } from "@/components/ui/OverviewBento";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -266,7 +267,7 @@ function Language() {
   const locale = useLocale();
   return (
     <Section title={t("language")}>
-      <div role="group" aria-label={t("language")} className="relative flex gap-0.5 rounded-full bg-ink/6 p-1">
+      <div role="group" aria-label={t("language")} className="relative flex gap-0.5 rounded-full bg-ink/6 well p-1">
         <PillMark active={locale} />
         {(Object.keys(LOCALES) as Locale[]).map((l) => (
           <button
@@ -278,6 +279,32 @@ function Language() {
             className="relative h-9 flex-1 cursor-pointer rounded-full text-[13px] font-medium transition-[transform,background-color] hover:bg-white/60 active:scale-[0.97] aria-pressed:hover:bg-transparent"
           >
             {LOCALES[l]}
+          </button>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+const THEME_LABEL = { system: "themeSystem", light: "themeLight", dark: "themeDark" } as const;
+
+/** Device / Light / Dark, the same segmented control as the language */
+function Appearance() {
+  const t = useTranslations("settings");
+  const theme = useTheme();
+  return (
+    <Section title={t("theme")}>
+      <div role="group" aria-label={t("theme")} className="relative flex gap-0.5 rounded-full bg-ink/6 well p-1">
+        <PillMark active={theme} />
+        {THEMES.map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={theme === m}
+            onClick={() => setTheme(m)}
+            className="relative h-9 flex-1 cursor-pointer rounded-full text-[13px] font-medium transition-[transform,background-color] hover:bg-white/60 active:scale-[0.97] aria-pressed:hover:bg-transparent"
+          >
+            {t(THEME_LABEL[m])}
           </button>
         ))}
       </div>
@@ -301,6 +328,7 @@ function GroupBody({ group, onClose }: { group: Group; onClose: () => void }) {
       <>
         <Account />
         <Language />
+        <Appearance />
         <Section title={t("tourTitle")} lead={t("tourLead")}>
           <button
             type="button"
@@ -372,7 +400,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       onClose={close}
       // A click on the backdrop lands on the dialog element itself, not on the sheet inside it
       onClick={(e) => e.target === e.currentTarget && close()}
-      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-ink/25 backdrop:backdrop-blur-sm sm:max-w-3xl sm:p-3"
+      className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-coal/25 dark:backdrop:bg-coal/50 backdrop:backdrop-blur-sm sm:max-w-3xl sm:p-3"
     >
       {open ? (
         <div className="sheet-body card flex h-full flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] max-sm:rounded-none">

@@ -1,0 +1,453 @@
+{
+ "events": [
+  {
+   "at": "2026-12-08T01:40:00Z",
+   "kind": "added",
+   "user_id": "f33a7815-19e8-4d5a-844c-662b109706b2",
+   "by": "Hoàng",
+   "name": "Cá hồi",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-08T01:30:00Z",
+   "kind": "used",
+   "user_id": "f33a7815-19e8-4d5a-844c-662b109706b2",
+   "by": "Hoàng",
+   "name": "Cà chua",
+   "quantity": 2.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-08T01:26:00Z",
+   "kind": "cart",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Hành lá",
+   "quantity": 1.0,
+   "unit": "bunch"
+  },
+  {
+   "at": "2026-12-08T01:25:00Z",
+   "kind": "cart",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Thịt bằm",
+   "quantity": 300.0,
+   "unit": "g"
+  },
+  {
+   "at": "2026-12-08T01:20:00Z",
+   "kind": "used",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Sữa tươi",
+   "quantity": 0.5,
+   "unit": "l"
+  },
+  {
+   "at": "2026-12-08T01:05:00Z",
+   "kind": "cart",
+   "user_id": "f33a7815-19e8-4d5a-844c-662b109706b2",
+   "by": "Hoàng",
+   "name": "Nước tương",
+   "quantity": 1.0,
+   "unit": "pack"
+  },
+  {
+   "at": "2026-12-07T13:48:00Z",
+   "kind": "used",
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "by": "Minh Anh",
+   "name": "Cà rốt",
+   "quantity": 3.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-07T13:30:00Z",
+   "kind": "cart",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Bánh mì",
+   "quantity": 2.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-07T13:15:00Z",
+   "kind": "used",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Cam",
+   "quantity": 2.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-07T11:33:00Z",
+   "kind": "used",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Tôm",
+   "quantity": 300.0,
+   "unit": "g"
+  },
+  {
+   "at": "2026-12-07T10:31:00Z",
+   "kind": "added",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Thịt gà",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-07T10:30:00Z",
+   "kind": "added",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Rau muống",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-07T01:15:00Z",
+   "kind": "added",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Chuối",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-07T01:10:00Z",
+   "kind": "used",
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "by": "Minh Anh",
+   "name": "Trứng gà",
+   "quantity": 2.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-06T11:38:00Z",
+   "kind": "discarded",
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "by": "Minh Anh",
+   "name": "Dâu tây",
+   "quantity": 1.0,
+   "unit": "pack"
+  },
+  {
+   "at": "2026-12-06T11:04:00Z",
+   "kind": "added",
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "by": "Minh Anh",
+   "name": "Ớt chuông",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-06T11:03:00Z",
+   "kind": "added",
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "by": "Minh Anh",
+   "name": "Dưa leo",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-06T11:02:00Z",
+   "kind": "added",
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "by": "Minh Anh",
+   "name": "Cà chua",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-06T11:00:00Z",
+   "kind": "used",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Gạo",
+   "quantity": 1.0,
+   "unit": "kg"
+  },
+  {
+   "at": "2026-12-06T09:49:00Z",
+   "kind": "added",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Tôm",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-06T08:53:00Z",
+   "kind": "added",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Cà rốt",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-06T07:15:00Z",
+   "kind": "used",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Sữa chua",
+   "quantity": 400.0,
+   "unit": "g"
+  },
+  {
+   "at": "2026-12-06T01:51:00Z",
+   "kind": "cart",
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "by": "Minh Anh",
+   "name": "Trứng gà",
+   "quantity": 10.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-06T01:50:00Z",
+   "kind": "cart",
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "by": "Minh Anh",
+   "name": "Sữa tươi",
+   "quantity": 2.0,
+   "unit": "l"
+  },
+  {
+   "at": "2026-12-05T13:06:00Z",
+   "kind": "discarded",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Chuối",
+   "quantity": 4.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-05T12:21:00Z",
+   "kind": "cart",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Chuối",
+   "quantity": 1.0,
+   "unit": "bunch"
+  },
+  {
+   "at": "2026-12-05T12:20:00Z",
+   "kind": "cart",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Xà lách",
+   "quantity": 1.0,
+   "unit": "bunch"
+  },
+  {
+   "at": "2026-12-05T12:11:00Z",
+   "kind": "added",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Sữa tươi",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-05T12:10:00Z",
+   "kind": "added",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Cam",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-05T10:38:00Z",
+   "kind": "used",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Cam",
+   "quantity": 4.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-05T04:48:00Z",
+   "kind": "used",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Sữa tươi",
+   "quantity": 1.0,
+   "unit": "l"
+  },
+  {
+   "at": "2026-12-05T03:21:00Z",
+   "kind": "added",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Cải thìa",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-04T11:20:00Z",
+   "kind": "used",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Bông cải xanh",
+   "quantity": 1.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-04T04:58:00Z",
+   "kind": "discarded",
+   "user_id": "f33a7815-19e8-4d5a-844c-662b109706b2",
+   "by": "Hoàng",
+   "name": "Nấm rơm",
+   "quantity": 200.0,
+   "unit": "g"
+  },
+  {
+   "at": "2026-12-04T03:23:00Z",
+   "kind": "added",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Đậu hũ",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-04T03:22:00Z",
+   "kind": "added",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Sữa chua",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-04T03:20:00Z",
+   "kind": "added",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Cà rốt",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-04T02:24:00Z",
+   "kind": "added",
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "by": "Lan",
+   "name": "Cam",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-03T13:23:00Z",
+   "kind": "used",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Cá basa",
+   "quantity": 400.0,
+   "unit": "g"
+  },
+  {
+   "at": "2026-12-03T10:46:00Z",
+   "kind": "discarded",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Chuối",
+   "quantity": 4.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-03T07:33:00Z",
+   "kind": "used",
+   "user_id": "f33a7815-19e8-4d5a-844c-662b109706b2",
+   "by": "Hoàng",
+   "name": "Bông cải xanh",
+   "quantity": 1.0,
+   "unit": "pcs"
+  },
+  {
+   "at": "2026-12-03T06:24:00Z",
+   "kind": "added",
+   "user_id": "f33a7815-19e8-4d5a-844c-662b109706b2",
+   "by": "Hoàng",
+   "name": "Dâu tây",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-03T04:00:00Z",
+   "kind": "added",
+   "user_id": "f33a7815-19e8-4d5a-844c-662b109706b2",
+   "by": "Hoàng",
+   "name": "Táo",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-03T02:35:00Z",
+   "kind": "added",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Sữa chua",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-03T02:07:00Z",
+   "kind": "added",
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "by": "Demo User",
+   "name": "Xoài",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-03T02:06:00Z",
+   "kind": "added",
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "by": "Minh Anh",
+   "name": "Đu đủ",
+   "quantity": null,
+   "unit": null
+  },
+  {
+   "at": "2026-12-03T02:05:00Z",
+   "kind": "added",
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "by": "Minh Anh",
+   "name": "Trứng gà",
+   "quantity": null,
+   "unit": null
+  }
+ ],
+ "members": [
+  {
+   "user_id": "f33a7815-19e8-4d5a-844c-662b109706b2",
+   "added": 23,
+   "used": 9,
+   "discarded": 5
+  },
+  {
+   "user_id": "f109f4b0-83ff-4fcd-92d3-9f71fd9f0dbd",
+   "added": 20,
+   "used": 24,
+   "discarded": 7
+  },
+  {
+   "user_id": "2bff2b0e-04c2-4dd1-a716-f41a36c07e0d",
+   "added": 19,
+   "used": 7,
+   "discarded": 1
+  },
+  {
+   "user_id": "edf391cc-4c46-480f-a498-d3fceb576098",
+   "added": 21,
+   "used": 10,
+   "discarded": 2
+  }
+ ]
+}

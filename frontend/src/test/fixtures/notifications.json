@@ -1,0 +1,162 @@
+[
+ {
+  "id": "0dda7ff6-6a63-4300-978e-76971a49cdb8",
+  "inventory_entry_id": "88670689-5804-4f59-aa0c-440936b3c6e5",
+  "type": "expiry_reminder",
+  "message": "Đu đủ: use soon",
+  "is_read": false,
+  "scheduled_at": "2026-12-09T09:34:53.683733Z"
+ },
+ {
+  "id": "cd3cba31-f031-41f1-98e9-358fea12b35b",
+  "inventory_entry_id": "29c6a8be-06be-43a9-aede-0e28518c0cb5",
+  "type": "expiry_reminder",
+  "message": "Xoài is past its best-before date: check it before eating",
+  "is_read": false,
+  "scheduled_at": "2026-12-09T09:34:53.683733Z"
+ },
+ {
+  "id": "77fb0856-3cfe-4e09-b7ce-f19acd68bd8f",
+  "inventory_entry_id": "5f9a07f1-158d-4f8d-91e8-f53f307bef44",
+  "type": "expiry_reminder",
+  "message": "Đậu hũ is past its best-before date: check it before eating",
+  "is_read": false,
+  "scheduled_at": "2026-12-09T09:34:53.681079Z"
+ },
+ {
+  "id": "2e1b389c-cc48-494b-8b90-d1c26f99c1d7",
+  "inventory_entry_id": "f1ae46f0-f807-4bec-876b-d149b56addae",
+  "type": "expiry_reminder",
+  "message": "Cá hồi reaches its best-before date tomorrow",
+  "is_read": false,
+  "scheduled_at": "2026-12-09T09:34:53.681079Z"
+ },
+ {
+  "id": "8cfeaaac-6e0c-4bf6-90aa-eac346d466e4",
+  "inventory_entry_id": "e14cb4c5-c379-48d5-ad3f-4ca1d440b81c",
+  "type": "expiry_reminder",
+  "message": "Rau muống reaches its best-before date tomorrow",
+  "is_read": false,
+  "scheduled_at": "2026-12-09T09:34:53.677956Z"
+ },
+ {
+  "id": "3d6203bb-825d-43f5-a83f-f34f9f99e89a",
+  "inventory_entry_id": "d7773c06-5c53-4005-8bf6-e86569776736",
+  "type": "expiry_reminder",
+  "message": "Thịt gà reaches its best-before date today",
+  "is_read": false,
+  "scheduled_at": "2026-12-09T09:34:53.677956Z"
+ },
+ {
+  "id": "77eed3b3-02ab-48a7-b58c-d3f3e6ff90c3",
+  "inventory_entry_id": "aa6d2bdd-00d3-4f96-8b67-06f6b4adbf16",
+  "type": "expiry_reminder",
+  "message": "Cải thìa reaches its best-before date today",
+  "is_read": false,
+  "scheduled_at": "2026-12-09T09:34:53.675046Z"
+ },
+ {
+  "id": "6e8c92c1-b26a-4a62-8076-66f441125f7e",
+  "inventory_entry_id": "c9b81290-a2e9-468c-91de-2195299d4e38",
+  "type": "spoilage_alert",
+  "message": "Khổ qua is spoiled: discard, do not eat",
+  "is_read": false,
+  "scheduled_at": "2026-12-09T09:34:53.672781Z"
+ },
+ {
+  "id": "accb1985-3848-4441-8087-a9eba4bf647e",
+  "inventory_entry_id": "fa2266eb-e47a-44bb-9f12-4e8e48a4d21f",
+  "type": "recheck_reminder",
+  "message": "Cà tím was marked use soon 4 days ago: check it again or use it today",
+  "is_read": false,
+  "scheduled_at": "2026-12-09T09:34:53.669385Z"
+ },
+ {
+  "id": "f9df84c5-7c48-4485-9857-ea97e93fbc45",
+  "inventory_entry_id": "88670689-5804-4f59-aa0c-440936b3c6e5",
+  "type": "expiry_reminder",
+  "message": "Đu đủ: use soon",
+  "is_read": false,
+  "scheduled_at": "2026-12-08T04:17:03.863218Z"
+ },
+ {
+  "id": "9c877fcd-b736-4af3-99e2-414115281512",
+  "inventory_entry_id": "5f9a07f1-158d-4f8d-91e8-f53f307bef44",
+  "type": "expiry_reminder",
+  "message": "Đậu hũ is past its best-before date: check it before eating",
+  "is_read": false,
+  "scheduled_at": "2026-12-08T04:17:03.863218Z"
+ },
+ {
+  "id": "7b2b521c-61ed-4b79-b28c-df2167f5ed3f",
+  "inventory_entry_id": "29c6a8be-06be-43a9-aede-0e28518c0cb5",
+  "type": "expiry_reminder",
+  "message": "Xoài reaches its best-before date today",
+  "is_read": false,
+  "scheduled_at": "2026-12-08T04:17:03.863218Z"
+ },
+ {
+  "id": "61c5d9fa-1caf-49b2-bc53-11c613a4e135",
+  "inventory_entry_id": "f1ae46f0-f807-4bec-876b-d149b56addae",
+  "type": "expiry_reminder",
+  "message": "Cá hồi reaches its best-before date in 2 days",
+  "is_read": false,
+  "scheduled_at": "2026-12-08T04:17:03.861275Z"
+ },
+ {
+  "id": "d7f40ef8-6909-4c7d-abdc-2e2d46cf5f28",
+  "inventory_entry_id": "d7773c06-5c53-4005-8bf6-e86569776736",
+  "type": "expiry_reminder",
+  "message": "Thịt gà reaches its best-before date tomorrow",
+  "is_read": false,
+  "scheduled_at": "2026-12-08T04:17:03.856227Z"
+ },
+ {
+  "id": "72d0baba-ffd2-405a-8526-cc894889e639",
+  "inventory_entry_id": "e14cb4c5-c379-48d5-ad3f-4ca1d440b81c",
+  "type": "expiry_reminder",
+  "message": "Rau muống reaches its best-before date in 2 days",
+  "is_read": false,
+  "scheduled_at": "2026-12-08T04:17:03.856227Z"
+ },
+ {
+  "id": "bbb9bb74-1d6a-444d-84ec-372fc6538a4a",
+  "inventory_entry_id": "aa6d2bdd-00d3-4f96-8b67-06f6b4adbf16",
+  "type": "expiry_reminder",
+  "message": "Cải thìa reaches its best-before date tomorrow",
+  "is_read": false,
+  "scheduled_at": "2026-12-08T04:17:03.856227Z"
+ },
+ {
+  "id": "380fc7b0-c4e8-4114-b070-f668f90ef3ba",
+  "inventory_entry_id": "c9b81290-a2e9-468c-91de-2195299d4e38",
+  "type": "spoilage_alert",
+  "message": "Khổ qua is spoiled: discard, do not eat",
+  "is_read": false,
+  "scheduled_at": "2026-12-08T04:17:03.856227Z"
+ },
+ {
+  "id": "d1ecc4c0-82a4-4c83-87af-20fb6f36b75d",
+  "inventory_entry_id": "fa2266eb-e47a-44bb-9f12-4e8e48a4d21f",
+  "type": "recheck_reminder",
+  "message": "Cà tím was marked use soon 3 days ago: check it again or use it today",
+  "is_read": false,
+  "scheduled_at": "2026-12-08T04:17:03.852991Z"
+ },
+ {
+  "id": "3a7d9ad6-bfb8-4cda-997d-a2a7e90514a7",
+  "inventory_entry_id": "5f9a07f1-158d-4f8d-91e8-f53f307bef44",
+  "type": "expiry_reminder",
+  "message": "Đậu hũ reaches its best-before date tomorrow",
+  "is_read": true,
+  "scheduled_at": "2026-12-06T01:00:00Z"
+ },
+ {
+  "id": "1fd2df4c-df4d-4315-9793-6d5c3795a867",
+  "inventory_entry_id": "29c6a8be-06be-43a9-aede-0e28518c0cb5",
+  "type": "expiry_reminder",
+  "message": "Xoài reaches its best-before date in 2 days",
+  "is_read": true,
+  "scheduled_at": "2026-12-06T01:00:00Z"
+ }
+]

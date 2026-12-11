@@ -52,7 +52,7 @@ export function CompartmentBar() {
           >
             <span className="flex items-center justify-between gap-1">
               <Icon size={16} strokeWidth={1.5} aria-hidden />
-              <span className="text-[13px] font-semibold tabular-nums text-muted group-aria-pressed:text-lime">{inside.length}</span>
+              <span className="text-[13px] font-semibold tabular-nums text-muted group-aria-pressed:text-lime dark:group-aria-pressed:text-[#5d6b00]">{inside.length}</span>
             </span>
             <span className="truncate text-[13px] font-semibold leading-4">{c ? L.compartment(c) : t("zoneAll")}</span>
             <MixBar items={inside} />

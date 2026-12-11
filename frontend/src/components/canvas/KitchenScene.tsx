@@ -9,11 +9,13 @@ import {
   AdditiveBlending,
   BufferAttribute,
   CanvasTexture,
+  Color,
   LatheGeometry,
   MathUtils,
   Raycaster,
   SRGBColorSpace,
   ShaderChunk,
+  TextureLoader,
   Vector2,
   Vector3,
   type Group,
@@ -27,6 +29,7 @@ import {
 } from "three";
 import { glassMoving } from "@/lib/LiquidGlass";
 import { gsap, motionDuration, useGSAP } from "@/lib/motion";
+import { useDark } from "@/lib/theme";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { prepare, reactorOf } from "./reactions";
 import {
@@ -57,20 +60,37 @@ const LIGHTMAP_PHONE = "/models/kitchen_lightmap_v7_2k.jpg"; // the same at 2048
 // light) x ambient occlusion; measured against an EEVEE render from the same camera. d:/3d/renders/lm_v7b_*.npy hold
 // the raw direct / indirect / AO passes, so the mix can change without baking again
 const LIGHTMAP_INTENSITY = 3 * Math.PI; // undoes the / 3 and three's / PI: the light of the .blend, one to one
+// Dark mode (2026-12-09): the same room at night, baked with the same UVs from the .blend's collection Lighting_Night
+// (two warm spots over the island, LED strips over the counters, the day lights turned to a faint blue moon) and
+// composed as direct + (a faint blue ambient + half the bounce) x the day's AO, raws in d:/3d/renders/lm_v7n_*.npy.
+// Loaded only once the app turns dark, then crossfaded over about a second (at once with reduced motion)
+const NIGHT_URL = "/models/kitchen_lightmap_v7_night.jpg";
+const NIGHT_PHONE = "/models/kitchen_lightmap_v7_night_2k.jpg";
+// Shared by every material's shader: one tween fades the whole room
+const NIGHT = { nightMap: { value: null as Texture | null }, nightMix: { value: 0 } };
+const NIGHT_PANE = new Color(0.1, 0.16, 0.36); // the window and skylight glow a dark night blue
+const PANES = ["Mat_Window_Daylight", "Mat_Skylight_Daylight"];
 // The environment is for reflections only. Its diffuse part laid a flat, shadowless light over the bake, which is what
 // made colours pale next to Blender, so the materials drop it and keep the mirror part: metal mirrors the light
 // panels, glossy paint and glaze (the fridge, tiles, the sink) get their highlights, matt surfaces next to nothing
-const REFLECTIONS_ONLY = ShaderChunk.lights_fragment_maps.replace("iblIrradiance += getIBLIrradiance( geometryNormal );", "");
+const REFLECTIONS_ONLY = ShaderChunk.lights_fragment_maps
+  .replace("iblIrradiance += getIBLIrradiance( geometryNormal );", "")
+  .replace("texture2D( lightMap, vLightMapUv )", "mix( texture2D( lightMap, vLightMapUv ), texture2D( nightMap, vLightMapUv ), nightMix )");
 // With MSAA an edge pixel is shaded at its centre, which can lie outside the triangle: its texture coordinate is then
 // extrapolated into the neighbouring island of the atlas, and the light map (or the plants' texture) showed white
 // specks along silhouettes (user 2026-12-08). `centroid` keeps the sample inside the triangle
 const centroid = (chunk: string) =>
   chunk.replace("varying vec2 vLightMapUv", "centroid varying vec2 vLightMapUv").replace("varying vec2 vMapUv", "centroid varying vec2 vMapUv");
 const UV_VERTEX = centroid(ShaderChunk.uv_pars_vertex), UV_FRAGMENT = centroid(ShaderChunk.uv_pars_fragment);
-type Shader = { vertexShader: string; fragmentShader: string };
+type Shader = { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> };
 const patch = (shader: Shader, lights: string) => {
+  Object.assign(shader.uniforms, NIGHT);
   shader.vertexShader = shader.vertexShader.replace("#include <uv_pars_vertex>", UV_VERTEX);
-  shader.fragmentShader = shader.fragmentShader.replace("#include <uv_pars_fragment>", UV_FRAGMENT).replace("#include <lights_fragment_maps>", lights);
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <uv_pars_fragment>", `${UV_FRAGMENT}
+uniform sampler2D nightMap;
+uniform float nightMix;`)
+    .replace("#include <lights_fragment_maps>", lights);
 };
 const reflectionsOnly = (shader: Shader) => patch(shader, REFLECTIONS_ONLY);
 const METAL_ENV = 0.55, GLOSS_ENV = 0.35, MATT_ENV = 0.15; // how bright each kind mirrors the panels of <Environment>
@@ -83,7 +103,7 @@ const SHEEN = `${REFLECTIONS_ONLY}
 	for ( int i = 0; i < 3; i ++ ) {
 		vec3 toLamp = ( viewMatrix * vec4( lamps[ i ].xyz, 1.0 ) ).xyz - geometryPosition;
 		vec3 lampDir = normalize( toLamp );
-		reflectedLight.directSpecular += saturate( dot( geometryNormal, lampDir ) ) * lamps[ i ].w / dot( toLamp, toLamp ) * BRDF_GGX( lampDir, geometryViewDir, geometryNormal, material );
+		reflectedLight.directSpecular += saturate( dot( geometryNormal, lampDir ) ) * lamps[ i ].w * mix( 1.0, 0.2, nightMix ) / dot( toLamp, toLamp ) * BRDF_GGX( lampDir, geometryViewDir, geometryNormal, material );
 	}
 `;
 const enamelSheen = (shader: Shader) => patch(shader, SHEEN);
@@ -621,7 +641,11 @@ function StoveFire({ scene }: { scene: Object3D }) {
  * a click opens (outlined), or none. */
 function KitchenModel({ onHover }: { onHover: (meshes: Object3D[]) => void }) {
   const { scene } = useGLTF(MODEL_URL);
-  const lightMap = useTexture(useIsMobile() ? LIGHTMAP_PHONE : LIGHTMAP_URL, setupLightMap);
+  const phone = useIsMobile();
+  const lightMap = useTexture(phone ? LIGHTMAP_PHONE : LIGHTMAP_URL, setupLightMap);
+  const dark = useDark();
+  const [nightMap, setNightMap] = useState<Texture | null>(null);
+  const panes = useRef<MeshStandardMaterial[]>([]);
   const fridgeLight = useRef<PointLight>(null);
   const opened = useSceneStore((s) => s.fridgeOpen);
   const pantryOpen = useSceneStore((s) => viewOf(s) === "pantry");
@@ -658,9 +682,48 @@ function KitchenModel({ onHover }: { onHover: (meshes: Object3D[]) => void }) {
       material.envMapIntensity = material.metalness > 0.5 ? METAL_ENV : material.roughness < 0.4 ? GLOSS_ENV : MATT_ENV;
       material.onBeforeCompile = material.name === "Mat_Fridge_Sage" ? enamelSheen : reflectionsOnly;
       material.needsUpdate = true;
+      if (PANES.includes(material.name) && !material.userData.day) {
+        material.userData.day = { color: material.emissive.clone(), intensity: material.emissiveIntensity };
+        panes.current.push(material);
+      }
     });
+    NIGHT.nightMap.value ??= lightMap; // a valid texture until the night one is there
     invalidate(); // plain material edits are invisible to R3F: draw them once
   }, [scene, lightMap, room, invalidate]);
+
+  useEffect(() => {
+    if (!dark || nightMap) return;
+    let live = true;
+    new TextureLoader().load(phone ? NIGHT_PHONE : NIGHT_URL, (texture) => {
+      setupLightMap(texture);
+      if (live) setNightMap(texture);
+    });
+    return () => {
+      live = false;
+    };
+  }, [dark, nightMap, phone]);
+
+  useGSAP(
+    () => {
+      if (nightMap) NIGHT.nightMap.value = nightMap;
+      gsap.to(NIGHT.nightMix, {
+        value: dark && nightMap ? 1 : 0,
+        duration: motionDuration(1),
+        ease: "power1.inOut",
+        overwrite: "auto",
+        onUpdate: () => {
+          const mix = NIGHT.nightMix.value;
+          for (const pane of panes.current) {
+            const day = pane.userData.day as { color: Color; intensity: number };
+            pane.emissive.copy(day.color).lerp(NIGHT_PANE, mix);
+            pane.emissiveIntensity = MathUtils.lerp(day.intensity, 0.5, mix);
+          }
+          invalidate();
+        },
+      });
+    },
+    { dependencies: [dark, nightMap, invalidate] },
+  );
 
   // After the light map: steam, the tap's stream and the hood lamp are added to the scene and must not get one
   useEffect(() => {

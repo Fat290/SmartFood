@@ -96,7 +96,7 @@ export function ExpiryCalendar() {
             <ChevronRight size={18} strokeWidth={1.5} aria-hidden />
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-[12px] leading-6 text-muted" aria-hidden>
+        <div className="grid grid-cols-7 gap-1 text-center text-[12px] leading-6 text-body" aria-hidden>
           {weekdays.map((d) => (
             <span key={d}>{d}</span>
           ))}

@@ -1,0 +1,54 @@
+{
+ "id": "b7c5b45e-a19d-4a87-8393-495a10040914",
+ "title": "How much protein is in 100 g of chicken breast?",
+ "updated_at": "2026-11-26T17:12:18.093411Z",
+ "messages": [
+  {
+   "id": "2d5c327a-6ee4-4b4c-9e08-cdb3b0a4b99a",
+   "role": "user",
+   "content": "How much protein is in 100 g of chicken breast?",
+   "sources": [],
+   "actions": [],
+   "notices": [],
+   "created_at": "2026-11-26T17:12:33.373208Z"
+  },
+  {
+   "id": "104c3ea3-2a87-4317-91fd-ebd121aa8f3c",
+   "role": "assistant",
+   "content": "Per 100 grams of raw chicken breast, the protein content is:\n\n- 21.4 g for breast with skin [1]\n- 22.5 g for boneless, skinless breast [2], [4]\n- 20.8 g for broilers or fryers, breast with skin [3]\n\nThese figures are provided for general information and are not medical advice; please consult a doctor or dietitian for any health-related concerns.",
+   "sources": [
+    {
+     "index": 1,
+     "kind": "nutrition",
+     "ref": "fdc:2727569",
+     "title": "Chicken, breast, meat and skin, raw",
+     "content": "Per 100 g: fat 4.78 g, iron 0.35 mg, sodium 48.1 mg, calcium 6.9 mg, protein 21.4 g, potassium 332 mg, cholesterol 75.4 mg, energy 133 kcal, carbohydrate -0.43 g."
+    },
+    {
+     "index": 2,
+     "kind": "nutrition",
+     "ref": "fdc:2646170",
+     "title": "Chicken, breast, boneless, skinless, raw",
+     "content": "Per 100 g: fat 1.93 g, iron 0.35 mg, sodium 65.8 mg, calcium 3.94 mg, protein 22.5 g, potassium 330 mg, cholesterol 72.7 mg, energy 112 kcal, carbohydrate 0 g, saturated fat 0.35 g."
+    },
+    {
+     "index": 3,
+     "kind": "nutrition",
+     "ref": "fdc:171474",
+     "title": "Chicken, broilers or fryers, breast, meat and skin, raw",
+     "content": "Per 100 g: fat 9.25 g, iron 0.74 mg, fiber 0 g, sodium 63 mg, sugars 0 g, calcium 11 mg, protein 20.8 g, potassium 220 mg, vitamin A 24 µg, vitamin C 0 mg, vitamin D 0.4 µg, cholesterol 64 mg, energy 172 kcal, vitamin B12 0.34 µg, carbohydrate 0 g, saturated fat 2.66 g."
+    },
+    {
+     "index": 4,
+     "kind": "nutrition",
+     "ref": "fdc:171077",
+     "title": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",
+     "content": "Per 100 g: fat 2.62 g, iron 0.37 mg, fiber 0 g, sodium 45 mg, sugars 0 g, calcium 5 mg, protein 22.5 g, potassium 334 mg, vitamin A 9 µg, vitamin C 0 mg, vitamin D 0 µg, cholesterol 73 mg, energy 120 kcal, vitamin B12 0.21 µg, carbohydrate 0 g, saturated fat 0.56 g."
+    }
+   ],
+   "actions": [],
+   "notices": [],
+   "created_at": "2026-11-26T17:12:55.844372Z"
+  }
+ ]
+}

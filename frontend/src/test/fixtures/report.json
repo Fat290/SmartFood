@@ -1,0 +1,100 @@
+{
+ "month": "2026-12",
+ "used": 17,
+ "discarded": 6,
+ "waste_rate": 0.261,
+ "by_category": [
+  {
+   "category": "Fruit",
+   "used": 2,
+   "discarded": 3
+  },
+  {
+   "category": "Dairy & Eggs",
+   "used": 4,
+   "discarded": 2
+  },
+  {
+   "category": "Vegetables",
+   "used": 7,
+   "discarded": 1
+  },
+  {
+   "category": "Seafood",
+   "used": 3,
+   "discarded": 0
+  },
+  {
+   "category": "Dry Goods",
+   "used": 1,
+   "discarded": 0
+  }
+ ],
+ "top_discarded": [
+  {
+   "name": "Chuối",
+   "times": 2
+  },
+  {
+   "name": "Sữa tươi",
+   "times": 2
+  },
+  {
+   "name": "Dâu tây",
+   "times": 1
+  },
+  {
+   "name": "Nấm rơm",
+   "times": 1
+  }
+ ],
+ "weeks": [
+  {
+   "week_start": "2026-11-30",
+   "used": 11,
+   "discarded": 6
+  },
+  {
+   "week_start": "2026-12-07",
+   "used": 6,
+   "discarded": 0
+  },
+  {
+   "week_start": "2026-12-14",
+   "used": 0,
+   "discarded": 0
+  },
+  {
+   "week_start": "2026-12-21",
+   "used": 0,
+   "discarded": 0
+  },
+  {
+   "week_start": "2026-12-28",
+   "used": 0,
+   "discarded": 0
+  }
+ ],
+ "by_member": [
+  {
+   "name": "Demo User",
+   "used": 11,
+   "discarded": 3
+  },
+  {
+   "name": "Hoàng",
+   "used": 2,
+   "discarded": 2
+  },
+  {
+   "name": "Lan",
+   "used": 2,
+   "discarded": 0
+  },
+  {
+   "name": "Minh Anh",
+   "used": 2,
+   "discarded": 1
+  }
+ ]
+}

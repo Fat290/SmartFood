@@ -1,0 +1,143 @@
+// Real API answers of the seeded demo account (backend scripts/seed_demo.py), captured on 2026-12-09. Tests that show
+// dates pin the clock to FIXTURE_DAY with pinDay(), so "today" matches the data.
+import { vi } from "vitest";
+import activity from "./activity.json";
+import calendar from "./calendar.json";
+import catalog from "./catalog.json";
+import categories from "./categories.json";
+import conversation from "./conversation.json";
+import conversations from "./conversations.json";
+import capturedCookIdeas from "./cook_ideas.json";
+import cookWeek from "./cook_week.json";
+import entries from "./entries.json";
+import history from "./history.json";
+import household from "./household.json";
+import kitchenProfile from "./kitchen_profile.json";
+import locations from "./locations.json";
+import me from "./me.json";
+import mealFoods from "./meal_foods.json";
+import mealSummary from "./meal_summary.json";
+import meals from "./meals.json";
+import notifications from "./notifications.json";
+import push from "./push.json";
+import report from "./report.json";
+import scan from "./scan.json";
+import scans from "./scans.json";
+import shoppingIdeas from "./shopping_ideas.json";
+import shoppingItems from "./shopping_items.json";
+import shoppingSuggestions from "./shopping_suggestions.json";
+import storageAdvice from "./storage_advice.json";
+import summary from "./summary.json";
+
+/** One Gemini dish idea (the demo capture had none: ideas need a live Gemini call); its first ingredient is a stored food. */
+const cookDish = {
+  id: "c0000000-0000-4000-8000-000000000001",
+  name: "Canh bí đỏ",
+  style: "soup" as const,
+  minutes: 25,
+  servings: 2,
+  summary: "A light pumpkin soup.",
+  ingredients: [
+    { label: entries[0].name, quantity: 300, unit: "g" as const, staple: false, entry_id: entries[0].id, quantity_left: 1, use_soon: true, grams: 300, fdc_id: null },
+    { label: "Salt", quantity: null, unit: null, staple: true, entry_id: null, quantity_left: null, use_soon: false, grams: 2, fdc_id: null },
+  ],
+  steps: ["Peel and dice.", "Simmer 20 minutes."],
+  saved: false,
+  photo_url: null,
+};
+const cookIdeas = { ...capturedCookIdeas, dishes: [cookDish] };
+
+export const fx = {
+  activity, calendar, catalog, categories, conversation, conversations, cookIdeas, cookWeek, entries, history, household,
+  kitchenProfile, locations, me, mealFoods, mealSummary, meals, notifications, push, report, scan, scans, shoppingIdeas,
+  shoppingItems, shoppingSuggestions, storageAdvice, summary,
+};
+
+/** Every read the app makes, answered with the demo data; spread it and override what a test needs. */
+export const readRoutes = () => ({
+  "GET /users/me": me,
+  "GET /users/me/kitchen-profile": kitchenProfile,
+  "GET /households/me": household,
+  "GET /storage/locations": locations,
+  "GET /catalog/categories": categories,
+  "GET /catalog/items": catalog,
+  "GET /inventory/entries": entries,
+  "GET /inventory/entries/:id/history": history,
+  "GET /inventory/summary": summary,
+  "GET /inventory/report": report,
+  "GET /inventory/activity": activity,
+  "GET /shopping/ideas": shoppingIdeas,
+  "GET /shopping/items": shoppingItems,
+  "GET /shopping/suggestions": shoppingSuggestions,
+  "GET /vision/scans": scans,
+  "GET /vision/scans/:id": scan,
+  "GET /advisory/entries/:id/storage": storageAdvice,
+  "GET /advisory/calendar": calendar,
+  "GET /advisory/notifications": notifications,
+  "GET /assistant/conversations": conversations,
+  "GET /assistant/conversations/:id": conversation,
+  "GET /meals": meals,
+  "GET /meals/summary": mealSummary,
+  "GET /meals/foods": mealFoods,
+  "GET /cook/ideas": cookIdeas,
+  "GET /cook/week": cookWeek,
+  "GET /notifications/push": push,
+});
+
+/** A dish photo read by Gemini (POST /meals/analyze): one ingredient matched to USDA, one not. */
+export const dishDraft = {
+  dish: "Phở bò",
+  ingredients: [
+    { label: "Bánh phở", name: "Rice noodles", grams: 200, food: mealFoods[0] ?? null },
+    { label: "Rau thơm", name: "Herbs", grams: 20, food: null },
+  ],
+};
+
+/** Plausible answers for every write, so a screen's buttons can be pressed without a backend. */
+export const writeRoutes = () => ({
+  "POST /auth/login": { access_token: "t", token_type: "bearer" },
+  "POST /auth/register": { access_token: "t", token_type: "bearer" },
+  "POST /auth/google": { access_token: "t", token_type: "bearer" },
+  "POST /auth/logout": undefined,
+  "PATCH /users/me": me,
+  "PATCH /users/me/kitchen-profile": kitchenProfile,
+  "PATCH /households/me": household,
+  "POST /households/me/invite-code": household,
+  "POST /households/join": household,
+  "POST /households/me/leave": household,
+  "DELETE /households/me/members/:id": household,
+  "POST /inventory/entries": entries[0],
+  "PATCH /inventory/entries/:id": entries[0],
+  "DELETE /inventory/entries/:id": undefined,
+  "POST /inventory/entries/:id/consume": entries[0],
+  "POST /inventory/entries/:id/discard": entries[0],
+  "POST /shopping/ideas": shoppingIdeas,
+  "POST /shopping/ideas/:id/add": shoppingItems[0],
+  "DELETE /shopping/ideas/:id": undefined,
+  "POST /shopping/items": shoppingItems[0],
+  "PATCH /shopping/items/:id": shoppingItems[0],
+  "DELETE /shopping/items/:id": undefined,
+  "POST /vision/scans": { ...scan, status: "pending" },
+  "POST /vision/scans/:id/confirm": { entries: [entries[0]] },
+  "PATCH /advisory/notifications/:id/read": notifications[0],
+  "POST /advisory/notifications/read-all": undefined,
+  "POST /assistant/conversations": conversation,
+  "DELETE /assistant/conversations/:id": undefined,
+  "POST /meals/analyze": dishDraft,
+  "POST /meals": meals.meals[0],
+  "POST /meals/:id/photo": meals.meals[0],
+  "DELETE /meals/:id": undefined,
+  "POST /cook/ideas": cookIdeas,
+  "PATCH /cook/ideas/:id": { ...cookDish, saved: true },
+  "POST /cook/ideas/:id/photo": cookDish,
+  "POST /notifications/push/subscriptions": {},
+  "POST /notifications/push/unsubscribe": undefined,
+});
+export const allRoutes = () => ({ ...readRoutes(), ...writeRoutes() });
+
+export const FIXTURE_DAY = new Date("2026-12-09T12:00:00");
+/** Fix the date (not the timers) to the day the fixtures were captured. */
+export const pinDay = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FIXTURE_DAY);
+};

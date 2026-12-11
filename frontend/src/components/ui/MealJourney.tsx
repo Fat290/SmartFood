@@ -72,7 +72,7 @@ export function MealJourney({ onPick }: { onPick: (day: string) => void }) {
                 onClick={() => onPick(d)}
                 aria-label={`${format.dateTime(new Date(`${d}T00:00`), { weekday: "long", day: "numeric", month: "long" })}: ${s ? t("dayCell", { count: s.meals, kcal: Math.round(s.kcal) }) : t("dayEmpty")}`}
                 className={`relative isolate flex aspect-square w-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl p-1.5 text-left transition-transform active:scale-[0.96] disabled:cursor-default disabled:opacity-45 ${
-                  s ? (s.photo_url ? "text-white" : "bg-fresh/15") : "bg-tile"
+                  s ? (s.photo_url ? "text-paper" : "bg-fresh/15") : "bg-tile"
                 } ${d === today ? "ring-2 ring-ink ring-offset-1 ring-offset-transparent" : ""}`}
               >
                 {s?.photo_url ? (

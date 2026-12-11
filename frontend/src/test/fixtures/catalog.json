@@ -1,0 +1,209 @@
+[
+ {
+  "id": "438fedeb-f309-407a-aeb2-c4d9dcdbe291",
+  "category_id": "16769052-a77f-4cab-b413-58298cf1c4c2",
+  "category_name": "Fruit",
+  "name": "Banana",
+  "default_unit": "pcs",
+  "freshness_supported": true,
+  "default_shelf_life_days": 5
+ },
+ {
+  "id": "2cfa9dda-996a-4681-bf51-027ae4b5f651",
+  "category_id": "819729e6-64bc-4401-acab-40b69c4e10ee",
+  "category_name": "Meat",
+  "name": "Beef",
+  "default_unit": "g",
+  "freshness_supported": false,
+  "default_shelf_life_days": 120
+ },
+ {
+  "id": "7422877a-cde7-4fc1-bd79-f28260f24e06",
+  "category_id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "category_name": "Vegetables",
+  "name": "Bell pepper",
+  "default_unit": "pcs",
+  "freshness_supported": false,
+  "default_shelf_life_days": 7
+ },
+ {
+  "id": "3d814c99-3beb-4026-bf0e-cd893be4933d",
+  "category_id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "category_name": "Vegetables",
+  "name": "Bitter melon",
+  "default_unit": "pcs",
+  "freshness_supported": true,
+  "default_shelf_life_days": 5
+ },
+ {
+  "id": "4227dcca-1dcc-4136-8756-976556bce238",
+  "category_id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "category_name": "Vegetables",
+  "name": "Bok choy",
+  "default_unit": "bunch",
+  "freshness_supported": false,
+  "default_shelf_life_days": 4
+ },
+ {
+  "id": "30352c4a-40da-4f75-bba7-4ab751d6db05",
+  "category_id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "category_name": "Vegetables",
+  "name": "Carrot",
+  "default_unit": "pcs",
+  "freshness_supported": false,
+  "default_shelf_life_days": 21
+ },
+ {
+  "id": "c02420e1-9989-48dc-a643-43853617c144",
+  "category_id": "819729e6-64bc-4401-acab-40b69c4e10ee",
+  "category_name": "Meat",
+  "name": "Chicken",
+  "default_unit": "g",
+  "freshness_supported": false,
+  "default_shelf_life_days": 2
+ },
+ {
+  "id": "2515190e-d9ab-4a20-b685-32ffb15b8f76",
+  "category_id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "category_name": "Vegetables",
+  "name": "Cucumber",
+  "default_unit": "pcs",
+  "freshness_supported": true,
+  "default_shelf_life_days": 7
+ },
+ {
+  "id": "edf9aef7-dd5e-4394-9f95-dad47f3dddb4",
+  "category_id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "category_name": "Vegetables",
+  "name": "Eggplant",
+  "default_unit": "pcs",
+  "freshness_supported": true,
+  "default_shelf_life_days": 7
+ },
+ {
+  "id": "63dbd436-5c6a-4262-bc07-30c8fc1ad7e2",
+  "category_id": "4df86e38-d38f-42bf-a992-62a0c86c7580",
+  "category_name": "Dairy & Eggs",
+  "name": "Eggs",
+  "default_unit": "pcs",
+  "freshness_supported": false,
+  "default_shelf_life_days": 28
+ },
+ {
+  "id": "835d57af-d58c-4ae1-95bf-8a49b0791a12",
+  "category_id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "category_name": "Vegetables",
+  "name": "Garlic",
+  "default_unit": "bulb",
+  "freshness_supported": false,
+  "default_shelf_life_days": 90
+ },
+ {
+  "id": "80e893ff-c4cf-401f-bcc1-cdae5c0beea2",
+  "category_id": "16769052-a77f-4cab-b413-58298cf1c4c2",
+  "category_name": "Fruit",
+  "name": "Mango",
+  "default_unit": "pcs",
+  "freshness_supported": false,
+  "default_shelf_life_days": 5
+ },
+ {
+  "id": "cd259c02-3343-4729-a683-349d77a5ac13",
+  "category_id": "4df86e38-d38f-42bf-a992-62a0c86c7580",
+  "category_name": "Dairy & Eggs",
+  "name": "Milk",
+  "default_unit": "l",
+  "freshness_supported": false,
+  "default_shelf_life_days": 7
+ },
+ {
+  "id": "5a426248-f061-473e-b8a1-d4f4c0d60e31",
+  "category_id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "category_name": "Vegetables",
+  "name": "Onion",
+  "default_unit": "pcs",
+  "freshness_supported": false,
+  "default_shelf_life_days": 30
+ },
+ {
+  "id": "cae9d46a-c49c-4140-8be3-656464b4a364",
+  "category_id": "16769052-a77f-4cab-b413-58298cf1c4c2",
+  "category_name": "Fruit",
+  "name": "Orange",
+  "default_unit": "pcs",
+  "freshness_supported": true,
+  "default_shelf_life_days": 21
+ },
+ {
+  "id": "d1d3d962-a6bd-4f30-9d10-22e6b25aeaec",
+  "category_id": "16769052-a77f-4cab-b413-58298cf1c4c2",
+  "category_name": "Fruit",
+  "name": "Papaya",
+  "default_unit": "pcs",
+  "freshness_supported": true,
+  "default_shelf_life_days": 5
+ },
+ {
+  "id": "40831681-afe3-4e36-8dbf-fdc03bcd3549",
+  "category_id": "02f515fd-d8b0-4d47-8f1f-39d16edb7421",
+  "category_name": "Dry Goods",
+  "name": "Pasta",
+  "default_unit": "g",
+  "freshness_supported": false,
+  "default_shelf_life_days": 365
+ },
+ {
+  "id": "c2a2de69-eb42-48b6-8759-e1e0a886cc2b",
+  "category_id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "category_name": "Vegetables",
+  "name": "Potato",
+  "default_unit": "kg",
+  "freshness_supported": false,
+  "default_shelf_life_days": 21
+ },
+ {
+  "id": "a6525bab-fe86-4789-af07-49bdb56381fd",
+  "category_id": "02f515fd-d8b0-4d47-8f1f-39d16edb7421",
+  "category_name": "Dry Goods",
+  "name": "Rice",
+  "default_unit": "kg",
+  "freshness_supported": false,
+  "default_shelf_life_days": 365
+ },
+ {
+  "id": "68199245-355a-4aeb-b9a2-e3615d991328",
+  "category_id": "09f7bbe2-6202-4eef-8b80-b863b27ff64c",
+  "category_name": "Seafood",
+  "name": "Salmon",
+  "default_unit": "g",
+  "freshness_supported": false,
+  "default_shelf_life_days": 2
+ },
+ {
+  "id": "ffe4c28d-9df7-499f-8847-4b6e65818954",
+  "category_id": "09f7bbe2-6202-4eef-8b80-b863b27ff64c",
+  "category_name": "Seafood",
+  "name": "Shrimp",
+  "default_unit": "g",
+  "freshness_supported": false,
+  "default_shelf_life_days": 2
+ },
+ {
+  "id": "0d3e9c0a-df13-422d-a36f-6c7f21aebcdf",
+  "category_id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "category_name": "Vegetables",
+  "name": "Tomato",
+  "default_unit": "pcs",
+  "freshness_supported": true,
+  "default_shelf_life_days": 7
+ },
+ {
+  "id": "bb98b546-a3dd-402b-aadf-6f570bd83545",
+  "category_id": "4df86e38-d38f-42bf-a992-62a0c86c7580",
+  "category_name": "Dairy & Eggs",
+  "name": "Yogurt",
+  "default_unit": "g",
+  "freshness_supported": false,
+  "default_shelf_life_days": 14
+ }
+]

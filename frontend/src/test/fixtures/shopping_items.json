@@ -1,0 +1,132 @@
+[
+ {
+  "id": "dd2e54ec-5187-42b5-8324-499233a3f934",
+  "name": "Xà lách",
+  "food_item_id": null,
+  "quantity": 1.0,
+  "unit": "bunch",
+  "zone": "Fridge",
+  "source": "discarded",
+  "is_done": false,
+  "done_at": null,
+  "created_at": "2026-12-05T12:20:00Z",
+  "category": "Vegetables",
+  "added_by": [
+   "Lan"
+  ]
+ },
+ {
+  "id": "391e92f2-49dc-45e0-8d99-cc5f63d7c22f",
+  "name": "Sữa tươi",
+  "food_item_id": "cd259c02-3343-4729-a683-349d77a5ac13",
+  "quantity": 2.0,
+  "unit": "l",
+  "zone": "Fridge",
+  "source": "used_up",
+  "is_done": false,
+  "done_at": null,
+  "created_at": "2026-12-06T01:50:00Z",
+  "category": "Other",
+  "added_by": [
+   "Minh Anh"
+  ]
+ },
+ {
+  "id": "8ad49187-c2a7-43a7-8672-d864b8f4e5b6",
+  "name": "Bánh mì",
+  "food_item_id": null,
+  "quantity": 2.0,
+  "unit": "pcs",
+  "zone": "Pantry",
+  "source": "manual",
+  "is_done": false,
+  "done_at": null,
+  "created_at": "2026-12-07T13:30:00Z",
+  "category": "Dry Goods",
+  "added_by": [
+   "Demo User",
+   "Minh Anh"
+  ]
+ },
+ {
+  "id": "bbe86e4b-b87f-4f03-b598-a54e93cc6946",
+  "name": "Nước tương",
+  "food_item_id": null,
+  "quantity": 1.0,
+  "unit": "pack",
+  "zone": "Pantry",
+  "source": "manual",
+  "is_done": false,
+  "done_at": null,
+  "created_at": "2026-12-08T01:05:00Z",
+  "category": "Dry Goods",
+  "added_by": [
+   "Hoàng"
+  ]
+ },
+ {
+  "id": "28834513-914b-4f58-8688-d1180e84d504",
+  "name": "Thịt bằm",
+  "food_item_id": null,
+  "quantity": 300.0,
+  "unit": "g",
+  "zone": "Fridge",
+  "source": "recipe",
+  "is_done": false,
+  "done_at": null,
+  "created_at": "2026-12-08T01:25:00Z",
+  "category": "Meat",
+  "added_by": [
+   "Demo User"
+  ]
+ },
+ {
+  "id": "e8aebbf5-c999-4f7d-b9d5-824351da0d6c",
+  "name": "Hành lá",
+  "food_item_id": null,
+  "quantity": 1.0,
+  "unit": "bunch",
+  "zone": "Fridge",
+  "source": "manual",
+  "is_done": false,
+  "done_at": null,
+  "created_at": "2026-12-08T01:26:00Z",
+  "category": "Vegetables",
+  "added_by": [
+   "Demo User",
+   "Lan"
+  ]
+ },
+ {
+  "id": "3259c335-9f99-4a8b-bb97-cb69cba5c42b",
+  "name": "Trứng gà",
+  "food_item_id": "63dbd436-5c6a-4262-bc07-30c8fc1ad7e2",
+  "quantity": 10.0,
+  "unit": "pcs",
+  "zone": "Fridge",
+  "source": "used_up",
+  "is_done": true,
+  "done_at": "2026-12-07T10:00:00Z",
+  "created_at": "2026-12-06T01:51:00Z",
+  "category": "Other",
+  "added_by": [
+   "Minh Anh"
+  ]
+ },
+ {
+  "id": "14634637-5327-42ea-bed3-05ee26515cdb",
+  "name": "Chuối",
+  "food_item_id": "438fedeb-f309-407a-aeb2-c4d9dcdbe291",
+  "quantity": 1.0,
+  "unit": "bunch",
+  "zone": "Pantry",
+  "source": "manual",
+  "is_done": true,
+  "done_at": "2026-12-06T10:00:00Z",
+  "created_at": "2026-12-05T12:21:00Z",
+  "category": "Other",
+  "added_by": [
+   "Lan"
+  ]
+ }
+]

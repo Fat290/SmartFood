@@ -1,0 +1,158 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Providers } from "@/app/providers";
+import { NotFound } from "@/components/ui/NotFound";
+import { PushToggle } from "@/components/ui/PushToggle";
+import { AuthGate } from "@/components/ui/SignIn";
+import { Toaster } from "@/components/ui/Toaster";
+import { shoppingAddItem, shoppingListItems } from "@/lib/api/generated/sdk.gen";
+import { isSignedIn, setSignedIn } from "@/lib/auth";
+import { toast, useToasts } from "@/lib/toast";
+import { allRoutes, fx } from "@/test/fixtures";
+import { mockApi, renderApp, status } from "@/test/render";
+
+describe("Toaster", () => {
+  it("shows notes, runs a note's action, closes on × and when its bar runs out", async () => {
+    const run = vi.fn();
+    const onGone = vi.fn();
+    renderApp(<Toaster />);
+    act(() => {
+      toast({ tone: "ok", text: "Saved milk" });
+      toast({ tone: "error", text: "Server down" });
+      toast({ tone: "info", key: "toast.scanReady", values: { count: 3 }, action: { key: "undo", run }, onGone });
+    });
+    const note = screen.getAllByText("Saved milk").map((e) => e.closest("li")).find(Boolean)!;
+    expect(screen.getByRole("alert", { hidden: true }).textContent).toContain("Server down");
+    const user = userEvent.setup();
+    await user.click(screen.getByText("Undo"));
+    expect(run).toHaveBeenCalled();
+    expect(onGone).not.toHaveBeenCalled(); // pressed: the held-back write is not sent
+    fireEvent.pointerEnter(note);
+    expect(note.querySelector<HTMLElement>(".toast-bar")!.style.animationPlayState).toBe("paused");
+    fireEvent.pointerLeave(note);
+    fireEvent.animationEnd(note.querySelector(".toast-bar")!);
+    expect(note.isConnected).toBe(false);
+    await user.click(screen.getAllByLabelText("Close notification")[0]);
+    expect(useToasts.getState().list).toHaveLength(0);
+  });
+});
+
+describe("Providers", () => {
+  it("notes a write, reports a failed one and signs out on 401", async () => {
+    mockApi({
+      "POST /shopping/items": fx.shoppingItems[0],
+      "GET /shopping/items": status(401, { detail: "Not signed in" }),
+    });
+    render(
+      <Providers>
+        <p>app</p>
+      </Providers>,
+    );
+    expect(screen.getByText("app")).toBeTruthy();
+    await shoppingAddItem({ body: { name: "Milk", quantity: 1, unit: "pcs" } as never });
+    await waitFor(() => expect(useToasts.getState().list.some((t) => t.tone === "ok")).toBe(true));
+    mockApi({ "POST /shopping/items": status(500, { detail: "Database down" }) });
+    await shoppingAddItem({ body: { name: "Milk", quantity: 1, unit: "pcs" } as never });
+    await waitFor(() => expect(useToasts.getState().list.some((t) => t.text === "Database down")).toBe(true));
+    setSignedIn(true);
+    mockApi({ "GET /shopping/items": status(401, { detail: "Not signed in" }) });
+    await shoppingListItems();
+    expect(isSignedIn()).toBe(false);
+  });
+});
+
+describe("NotFound", () => {
+  it("leads back home", () => {
+    renderApp(<NotFound />);
+    expect(screen.getByRole("link", { hidden: true }).getAttribute("href")).toBe("/");
+  });
+});
+
+describe("AuthGate", () => {
+  it("signs in, registers, and shows the app once signed in", async () => {
+    const calls = mockApi(allRoutes());
+    const user = userEvent.setup();
+    renderApp(
+      <AuthGate>
+        <p>the app</p>
+      </AuthGate>,
+    );
+    await user.type(screen.getByLabelText("Email"), "demo@example.com");
+    await user.type(screen.getByLabelText("Password"), "demo1234");
+    await user.click(screen.getAllByRole("button", { name: "Sign in" }).at(-1)!);
+    await screen.findByText("the app");
+    expect(calls.some((c) => c.path === "/auth/login")).toBe(true);
+
+    act(() => setSignedIn(false));
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await user.type(screen.getByLabelText("Your name"), "Demo Two");
+    await user.type(screen.getByLabelText("Email"), "two@example.com");
+    await user.type(screen.getByLabelText(/^Password/), "demo12345");
+    await user.click(screen.getAllByRole("button", { name: "Create account" }).at(-1)!);
+    await screen.findByText("the app");
+    expect(calls.some((c) => c.path === "/auth/register")).toBe(true);
+  });
+});
+
+describe("PushToggle", () => {
+  afterEach(() => void delete (navigator as { serviceWorker?: unknown }).serviceWorker);
+  const supportPush = (existing: PushSubscription | null, permission = "granted") => {
+    const made = {
+      endpoint: "https://push.example/1",
+      options: { applicationServerKey: null },
+      toJSON: () => ({ keys: { p256dh: "p", auth: "a" } }),
+      unsubscribe: vi.fn(async () => true),
+    };
+    const pushManager = { getSubscription: vi.fn(async () => existing), subscribe: vi.fn(async () => made) };
+    Object.defineProperty(navigator, "serviceWorker", { value: { ready: Promise.resolve({ pushManager }) }, configurable: true });
+    vi.stubGlobal("PushManager", class {});
+    vi.stubGlobal("Notification", { requestPermission: vi.fn(async () => permission) });
+    return { pushManager, made };
+  };
+
+  it("turns reminders on and off for this browser", async () => {
+    const calls = mockApi(allRoutes());
+    const { pushManager, made } = supportPush(null);
+    renderApp(<PushToggle />);
+    const box = screen.getByRole("checkbox");
+    await waitFor(() => expect((box as HTMLInputElement).disabled).toBe(false));
+    fireEvent.click(box);
+    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(true));
+    expect(pushManager.subscribe).toHaveBeenCalled();
+    expect(calls.some((c) => c.path === "/notifications/push/subscriptions")).toBe(true);
+    fireEvent.click(box);
+    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(false));
+    expect(made.unsubscribe).toHaveBeenCalled();
+  });
+
+  it("says when notifications are blocked", async () => {
+    mockApi(allRoutes());
+    supportPush(null, "denied");
+    renderApp(<PushToggle />);
+    const box = screen.getByRole("checkbox");
+    await waitFor(() => expect((box as HTMLInputElement).disabled).toBe(false));
+    fireEvent.click(box);
+    await screen.findByRole("alert");
+  });
+
+  it("renews a subscription made with an old server key", async () => {
+    const calls = mockApi(allRoutes());
+    const old = {
+      endpoint: "https://push.example/old",
+      options: { applicationServerKey: new Uint8Array([1, 2]).buffer },
+      unsubscribe: vi.fn(async () => true),
+    } as unknown as PushSubscription;
+    const { pushManager } = supportPush(old);
+    renderApp(<PushToggle />);
+    await waitFor(() => expect(pushManager.subscribe).toHaveBeenCalled());
+    expect(old.unsubscribe).toHaveBeenCalled();
+    await waitFor(() => expect(calls.some((c) => c.path === "/notifications/push/subscriptions")).toBe(true));
+  });
+
+  it("explains a browser without push", () => {
+    mockApi(allRoutes());
+    renderApp(<PushToggle />);
+    expect((screen.getByRole("checkbox") as HTMLInputElement).disabled).toBe(true);
+  });
+});

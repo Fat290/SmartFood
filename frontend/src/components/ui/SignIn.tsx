@@ -100,7 +100,7 @@ function SignInScreen() {
           </div>
         </div>
 
-        <div role="group" aria-label={t("account")} className="relative flex gap-0.5 rounded-full bg-ink/6 p-1">
+        <div role="group" aria-label={t("account")} className="relative flex gap-0.5 rounded-full bg-ink/6 well p-1">
           <PillMark active={mode} />
           <button type="button" aria-pressed={mode === "signin"} onClick={() => setMode("signin")} className={SEGMENT}>
             {t("signIn")}

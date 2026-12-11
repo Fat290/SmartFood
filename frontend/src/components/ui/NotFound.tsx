@@ -39,7 +39,7 @@ export function NotFound() {
             <span aria-hidden className="size-1.5 rounded-full bg-rotten" />
             {t("state")}
           </p>
-          <p aria-hidden className="absolute bottom-3 left-5 flex font-dot text-[128px] font-semibold leading-none text-white">
+          <p aria-hidden className="absolute bottom-3 left-5 flex font-dot text-[128px] font-semibold leading-none text-paper">
             {[..."404"].map((c, k) => (
               <span key={k} className="nf-digit inline-block origin-bottom-left">
                 {c}

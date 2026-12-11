@@ -1,0 +1,32 @@
+[
+ {
+  "id": "4df86e38-d38f-42bf-a992-62a0c86c7580",
+  "name": "Dairy & Eggs",
+  "description": null
+ },
+ {
+  "id": "02f515fd-d8b0-4d47-8f1f-39d16edb7421",
+  "name": "Dry Goods",
+  "description": null
+ },
+ {
+  "id": "16769052-a77f-4cab-b413-58298cf1c4c2",
+  "name": "Fruit",
+  "description": null
+ },
+ {
+  "id": "819729e6-64bc-4401-acab-40b69c4e10ee",
+  "name": "Meat",
+  "description": null
+ },
+ {
+  "id": "09f7bbe2-6202-4eef-8b80-b863b27ff64c",
+  "name": "Seafood",
+  "description": null
+ },
+ {
+  "id": "7cb13be0-1a20-4633-96e6-b39c28e20e9f",
+  "name": "Vegetables",
+  "description": null
+ }
+]
