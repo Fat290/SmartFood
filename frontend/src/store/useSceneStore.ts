@@ -13,6 +13,8 @@ export const TABS = {
   scanner: { panel: 800 },
 } satisfies Record<string, { panel: number }>;
 export type Tab = keyof typeof TABS;
+/** The side panel's width in px: the tab's own on a desktop, about half the screen on a phone held sideways (`short`). */
+export const panelWidth = (tab: Tab, short: boolean, screen: number) => (short ? Math.min(416, Math.round(screen * 0.52)) : Math.min(TABS[tab].panel, screen - 48));
 export const TAB_IDS = Object.keys(TABS) as Tab[];
 
 /** The objects in the room a click opens (the walk-through kitchen, 2026-12-05): the fridge, the stove, the wall

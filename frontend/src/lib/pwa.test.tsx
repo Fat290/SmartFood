@@ -75,7 +75,7 @@ describe("new version", () => {
     const stop = watchVersion("a")!;
     act(back);
     expect(await screen.findByText("A new version of the app is ready")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reload", hidden: true })).toBeTruthy();
+    expect(screen.getByText("Reload").tagName).toBe("BUTTON"); // by text: while it fades in it has no accessible name
     expect(document.querySelector(".toast-bar")).toBeNull(); // no 5 s clock
     act(back);
     expect(calls).toHaveLength(1);
@@ -99,13 +99,13 @@ describe("new version", () => {
 
 describe("service worker", () => {
   /** public/sw.js run against a stand-in worker scope; returns its listeners. */
-  function worker(fetchImpl: () => Promise<unknown>) {
+  function worker(fetchImpl: () => Promise<unknown>, kept?: string) {
     const on: Record<string, (e: unknown) => void> = {};
     const add = vi.fn(async () => {});
-    const caches = { open: async () => ({ add }), keys: async () => ["sfg-offline-0", "sfg-offline-1"], delete: vi.fn(async () => true), match: async (url: string) => `cached ${url}` };
-    const self = { addEventListener: (type: string, fn: (e: unknown) => void) => (on[type] = fn), skipWaiting: vi.fn(), clients: { claim: vi.fn(async () => {}) } };
+    const caches = { open: async () => ({ add }), keys: async () => ["sfg-offline-0", "sfg-offline-1", "sfg-prefs"], delete: vi.fn(async () => true), match: async (url: string) => (url === "/app-language" ? kept && new Response(kept) : `cached ${url}`) };
+    const self: Record<string, unknown> = { navigator: { language: "vi-VN" }, addEventListener: (type: string, fn: (e: unknown) => void) => (on[type] = fn), skipWaiting: vi.fn(), clients: { claim: vi.fn(async () => {}) } };
     new Function("self", "caches", "fetch", "Request", file("sw.js"))(self, caches, fetchImpl, class { constructor(public url: string) {} });
-    return { on, add, caches };
+    return { on, add, caches, self };
   }
   const open = async (w: ReturnType<typeof worker>, mode: string) => {
     let answer: Promise<unknown> | undefined;
@@ -129,6 +129,22 @@ describe("service worker", () => {
     const down = worker(async () => Promise.reject(new TypeError("offline")));
     expect(await open(down, "navigate")).toBe("cached /offline.html");
     expect(await open(down, "cors")).toBeUndefined();
+  });
+
+  it("shows a reminder in the app's language, or the browser's before the app has said", async () => {
+    const shown: string[] = [];
+    const push = async (kept?: string) => {
+      const w = worker(async () => "live", kept);
+      w.self.registration = { showNotification: async (_: string, o: { body: string }) => void shown.push(o.body) };
+      let wait: Promise<unknown> | undefined;
+      const data = { body: "Milk: use soon", texts: { en: "Milk: use soon", vi: "Milk: nên dùng sớm" } };
+      w.on.push({ data: { json: () => data }, waitUntil: (p: Promise<unknown>) => (wait = p) });
+      await wait;
+    };
+    await push("vi");
+    await push("en");
+    await push();
+    expect(shown).toEqual(["Milk: nên dùng sớm", "Milk: use soon", "Milk: nên dùng sớm"]);
   });
 
   it("the offline page loads nothing else: there is no network to load it from", () => {

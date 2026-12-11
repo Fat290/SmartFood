@@ -13,7 +13,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PREFS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -23,16 +23,23 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)));
 });
 
+// The app's language: lib/i18n.tsx leaves it here, since a worker cannot read localStorage; before that, the browser's
+const PREFS = "sfg-prefs";
+const language = () =>
+  caches
+    .match("/app-language")
+    .then((kept) => (kept ? kept.text() : self.navigator.language.toLowerCase().startsWith("vi") ? "vi" : "en"));
+
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
   event.waitUntil(
-    self.registration.showNotification(data.title || "Smart Food Guardian", {
-      body: data.body || "",
+    language().then((lang) => self.registration.showNotification(data.title || "Smart Food Guardian", {
+      body: (data.texts && data.texts[lang]) || data.body || "",
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
       tag: data.body, // the same reminder twice replaces itself instead of stacking
       data: { url: data.url || "/" },
-    }),
+    })),
   );
 });
 

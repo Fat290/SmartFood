@@ -10,7 +10,7 @@ import { cookListCookIdeasOptions, usersReadMeOptions } from "@/lib/api/generate
 import { leave } from "@/lib/motion";
 import { quietly } from "@/lib/notices";
 import { toast } from "@/lib/toast";
-import { useIsMobile } from "@/lib/useIsMobile";
+import { useIsSmall } from "@/lib/useIsMobile";
 import { foodIcon, useShelfLife } from "@/components/ui/FridgeInventory";
 import { daysUntil, useFoodStore, type FoodItem } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -259,17 +259,17 @@ export function HomePanel() {
   const error = useFoodStore((s) => s.error);
   const setTab = useSceneStore((s) => s.setTab);
   const tasks = useTasks();
-  const mobile = useIsMobile();
+  const small = useIsSmall();
   const soon = items.filter((i) => i.freshness === "Semi-Fresh");
   const spoiled = items.filter((i) => i.freshness === "Rotten");
-  if (!loading && !error && items.length === 0) return <EmptyKitchen install={mobile} />;
+  if (!loading && !error && items.length === 0) return <EmptyKitchen install={small} />;
   return (
     <div className="flex flex-col gap-5">
       <Greeting />
       <HealthCard items={items.filter((i) => i.location !== "Pantry")} />
-      {mobile ? <InstallCard /> : null}
+      {small ? <InstallCard /> : null}
       {/* Used vs thrown away (also in Settings › Reports). Desktop: the shell floats it at the bottom left (2026-12-08) */}
-      {mobile ? <ConsumptionChart /> : null}
+      {small ? <ConsumptionChart /> : null}
       <section aria-label={t("today")} className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-[15px] font-semibold leading-5">{t("today")}</h3>

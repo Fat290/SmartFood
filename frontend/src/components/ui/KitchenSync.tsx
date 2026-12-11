@@ -35,7 +35,13 @@ export function KitchenSync() {
     source.onmessage = (m) => {
       void queryClient.invalidateQueries();
       const c = JSON.parse(m.data) as Change;
-      if (c.by === people.current.me) return; // your own change already said how it went
+      const own = c.by === people.current.me;
+      // Food you just put away or changed that needs attention (2026-12-11); the others find it in their bell
+      if (c.action === "reminded") {
+        if (own && c.count) toast({ tone: "info", key: "sync.stock.reminded", values: { name: c.name ?? "", count: c.count } });
+        return;
+      }
+      if (own) return; // your own change already said how it went
       const who = people.current.names.get(c.by);
       toast({ tone: "info", key: `sync.${c.area}.${c.action}`, values: { who: who ?? "", name: c.name ?? "", count: c.count ?? 0 }, who });
     };

@@ -37,7 +37,7 @@ export function CompartmentBar() {
   const selectCompartment = useSceneStore((s) => s.selectCompartment);
   const zones: (Compartment | null)[] = [null, ...COMPARTMENT_IDS];
   return (
-    <div role="group" aria-label={t("compartments")} className="grid grid-cols-4 gap-2">
+    <div role="group" aria-label={t("compartments")} className="grid grid-cols-4 gap-2 @max-md:gap-1.5">
       {zones.map((c) => {
         const inside = c ? items.filter((i) => compartmentOf(i) === c) : items;
         const active = compartment === c;
@@ -48,13 +48,13 @@ export function CompartmentBar() {
             type="button"
             aria-pressed={active}
             onClick={() => selectCompartment(c)}
-            className="group flex min-w-0 cursor-pointer flex-col gap-2 rounded-[18px] bg-tile p-2.5 text-left transition-[transform,background-color] hover:bg-pill active:scale-[0.97] aria-pressed:bg-ink aria-pressed:text-white"
+            className="group flex min-w-0 cursor-pointer flex-col gap-2 rounded-[18px] bg-tile p-2.5 text-left @max-md:p-2 transition-[transform,background-color] hover:bg-pill active:scale-[0.97] aria-pressed:bg-ink aria-pressed:text-white"
           >
             <span className="flex items-center justify-between gap-1">
               <Icon size={16} strokeWidth={1.5} aria-hidden />
               <span className="text-[13px] font-semibold tabular-nums text-muted group-aria-pressed:text-lime dark:group-aria-pressed:text-[#5d6b00]">{inside.length}</span>
             </span>
-            <span className="truncate text-[13px] font-semibold leading-4">{c ? L.compartment(c) : t("zoneAll")}</span>
+            <span className="truncate text-[13px] font-semibold leading-4 @max-md:text-[12px]">{c ? L.compartment(c) : t("zoneAll")}</span>
             <MixBar items={inside} />
           </button>
         );

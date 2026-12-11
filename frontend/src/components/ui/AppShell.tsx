@@ -18,13 +18,11 @@ import {
   Leaf,
   type LucideIcon,
   MessagesSquare,
-  Moon,
   PanelsTopLeft,
   Refrigerator,
   RotateCcw,
   ScanLine,
   ShoppingCart,
-  Sun,
   Users,
   UtensilsCrossed,
 } from "lucide-react";
@@ -45,9 +43,8 @@ import { CookIdeas } from "@/components/ui/CookIdeas";
 import { ScanHistory } from "@/components/ui/ScanHistory";
 import { FridgeStudio } from "@/components/fridge/FridgeStudio";
 import { glassMoving } from "@/lib/LiquidGlass";
-import { useIsMobile } from "@/lib/useIsMobile";
+import { useIsMobile, useIsShort } from "@/lib/useIsMobile";
 import { openedAt } from "@/lib/pwa";
-import { setTheme, useDark } from "@/lib/theme";
 import { NotificationsSheet } from "@/components/ui/NotificationsSheet";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
 import { KitchenSheet } from "@/components/ui/KitchenSheet";
@@ -266,7 +263,7 @@ function ScanButton({ mobile }: { mobile: boolean }) {
       data-tour="scan"
       onClick={() => setTab("scanner")}
       className={`pointer-events-auto relative isolate flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-fresh text-paper shadow-[0_10px_28px_-10px_rgb(16_16_20/0.35)] transition-transform active:scale-[0.92] aria-[current=page]:ring-2 aria-[current=page]:ring-ink aria-[current=page]:ring-offset-2 ${
-        mobile ? "size-16" : "h-12 gap-2 px-5"
+        mobile ? "size-16 short:size-14" : "h-12 gap-2 px-5"
       }`}
     >
       <span aria-hidden className="pointer-events-none absolute inset-0 -z-10">
@@ -302,7 +299,7 @@ function TopNav() {
               onClick={() => setTab(id)}
               className="relative flex h-12 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 text-[14px] font-medium transition-[transform,background-color,color] hover:bg-white/60 active:scale-[0.97] aria-[current=page]:text-white aria-[current=page]:hover:bg-transparent"
             >
-              <Icon size={18} strokeWidth={1.5} aria-hidden className="max-lg:hidden" />
+              <Icon size={18} strokeWidth={1.5} aria-hidden />
               {t(`bar.${id}`)}
             </button>
           </li>
@@ -314,28 +311,29 @@ function TopNav() {
 }
 
 // Phone tab bar (DESIGN.md, Mobile; floating pill since 2026-11-26): the five destinations under a sliding white pill,
-// floating over the sheet, with the Scan drop beside it. Icons only (user decision 2026-12-05); the names stay for screen readers
+// floating over the sheet, with the Scan drop beside it. Icons only (user decision 2026-12-05), the names stay for screen
+// readers; a tablet has the room to show them. Held sideways, it sits under the room, left of the panel (2026-12-11)
 function BottomBar() {
   const t = useTranslations("shell");
   const tab = useSceneStore((s) => s.tab);
   const setTab = useSceneStore((s) => s.setTab);
   return (
-    <nav aria-label={t("sections")} className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <ul data-tour="tabs" className="glass pointer-events-auto relative flex h-16 min-w-0 flex-1 rounded-full p-1">
+    <nav aria-label={t("sections")} className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-center justify-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] short:right-[calc(var(--panel)+0.75rem)] short:pl-[max(0.75rem,env(safe-area-inset-left))]">
+      <ul data-tour="tabs" className="glass pointer-events-auto relative flex h-16 min-w-0 flex-1 rounded-full p-1 md:flex-none short:h-14 short:flex-1">
         <li aria-hidden className="contents">
-          <PillMark active={tab} look="bg-white/90 shadow-[inset_0_1px_0_rgb(255_255_255),0_2px_8px_rgb(16_16_20/0.14)]" />
+          <PillMark active={tab} look="bg-white/90 shadow-[inset_0_1px_0_rgb(255_255_255),0_2px_8px_rgb(16_16_20/0.14)] dark:bg-[#4a4641] dark:shadow-none" />
         </li>
         {NAV.map(({ tab: id, Icon }) => (
-          <li key={id} className="flex min-w-0 flex-1">
+          <li key={id} className="flex min-w-0 flex-1 md:flex-none short:flex-1">
             <button
               type="button"
               aria-current={tab === id ? "page" : undefined}
               onClick={() => setTab(id)}
               className="relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full text-ink/75 transition-[color,transform] active:scale-[0.94] aria-[current=page]:text-ink"
             >
-              <span data-pill className="flex h-14 w-full max-w-16 items-center justify-center rounded-full">
-                <Icon size={22} strokeWidth={tab === id ? 2 : 1.5} aria-hidden />
-                <span className="sr-only">{t(`bar.${id}`)}</span>
+              <span data-pill className="flex h-14 w-full max-w-16 items-center justify-center rounded-full md:max-w-none md:gap-1.5 md:px-3 short:h-12 short:px-0">
+                <Icon size={22} strokeWidth={tab === id ? 2 : 1.5} aria-hidden className="shrink-0" />
+                <span className="whitespace-nowrap text-[14px] font-medium max-md:sr-only short:sr-only">{t(`bar.${id}`)}</span>
               </span>
             </button>
           </li>
@@ -413,19 +411,20 @@ function MealsPanel() {
   );
 }
 
-function ScannerPanel({ mobile }: { mobile: boolean }) {
+function ScannerPanel({ column }: { column: boolean }) {
   const t = useTranslations("shell");
   const [mode, setMode] = useState<"photo" | "barcode">("photo");
   return (
-    // A phone sheet scrolls as one column: the scanner's own scroll parts are for the desktop panel
-    <Panel title={mode === "photo" ? t("scannerTitle") : t("barcodeTitle")} lead={mode === "photo" ? t("scannerLead") : t("barcodeLead")} fill={mode === "photo" && !mobile}>
+    // A phone scrolls as one column: the scanner's own scroll parts are for the desktop panel
+    <Panel title={mode === "photo" ? t("scannerTitle") : t("barcodeTitle")} lead={mode === "photo" ? t("scannerLead") : t("barcodeLead")} fill={mode === "photo" && !column}>
       <Switch label={t("scanMode")} value={mode} onChange={setMode} options={[["photo", t("photo")], ["barcode", t("barcodeTitle")]]} />
       {mode === "photo" ? <AIScanner aside={<ScanHistory />} /> : <BarcodeAdd />}
     </Panel>
   );
 }
 
-function TabContent({ mobile }: { mobile: boolean }) {
+/** `mobile`: in the sheet; `short`: in the low side panel of a phone held sideways, where a tab scrolls as one column. */
+function TabContent({ mobile, short }: { mobile: boolean; short: boolean }) {
   const t = useTranslations("shell");
   const tab = useSceneStore((s) => s.tab);
   switch (tab) {
@@ -453,7 +452,7 @@ function TabContent({ mobile }: { mobile: boolean }) {
         </Panel>
       );
     case "scanner":
-      return <ScannerPanel mobile={mobile} />;
+      return <ScannerPanel column={mobile || short} />;
     case "meals":
       return <MealsPanel />;
     case "recipes":
@@ -596,7 +595,7 @@ function BottomSheet({ children }: { children: ReactNode }) {
       onPointerCancel={up}
       style={{ transform: `translateY(${SNAP[sheet]})` }}
       // Below full the browser may only pan sideways inside (pill tracks), so a vertical swipe is ours
-      className={`panel hud fixed inset-x-0 bottom-0 z-10 flex h-[calc(100dvh-7rem)] flex-col rounded-b-none pb-[calc(5.5rem+env(safe-area-inset-bottom))] transition-transform duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`panel hud fixed inset-x-0 bottom-0 z-10 flex h-[calc(100dvh-7rem)] flex-col rounded-b-none md:mx-auto md:max-w-160 pb-[calc(5.5rem+env(safe-area-inset-bottom))] transition-transform duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         sheet === "full" ? "" : "touch-pan-x [&_*]:touch-pan-x"
       }`}
     >
@@ -622,6 +621,8 @@ function BottomSheet({ children }: { children: ReactNode }) {
 export function AppShell() {
   const format = useFormatter();
   const mobile = useIsMobile();
+  const short = useIsShort();
+  const small = mobile || short;
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const tab = useSceneStore((s) => s.tab);
@@ -682,14 +683,15 @@ export function AppShell() {
     </>
   );
   const content = (
-    <div ref={panel} className="flex min-h-0 flex-1 flex-col">
-      <TabContent mobile={mobile} />
+    // @container: what is inside lays itself out by the panel it is in, not by the screen (2026-12-11)
+    <div ref={panel} className="@container flex min-h-0 flex-1 flex-col">
+      <TabContent mobile={mobile} short={short} />
     </div>
   );
 
   return (
     // --panel: the right panel's width for this tab; the nav, the bento and the room's framing (KitchenScene) follow it
-    <div ref={root} style={{ "--panel": `${TABS[tab].panel}px` } as CSSProperties} className="fixed inset-0 overflow-hidden">
+    <div ref={root} style={{ "--panel": short ? "min(26rem, 52vw)" : `${TABS[tab].panel}px` } as CSSProperties} className="fixed inset-0 overflow-hidden">
       {/* A small blurred still of the room lies under the canvas: the glass has something to frost while the 3D
           room loads (on a flat canvas every pane read as plain white), and the drawn room then covers it */}
       <div className="absolute inset-0 bg-[url(/models/kitchen_poster.webp)] bg-cover bg-center">
@@ -697,22 +699,22 @@ export function AppShell() {
       </div>
 
       {/* Brand chip, top left; on a phone the tools sit beside it */}
-      <header className="pointer-events-none fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex items-center gap-2 lg:inset-x-6 lg:top-6">
-        <div className="shell-in glass pointer-events-auto flex h-14 min-w-0 items-center gap-3 rounded-full pl-2 pr-5 max-lg:mr-auto max-lg:h-12 max-lg:pr-4 max-sm:size-12 max-sm:justify-center max-sm:p-0">
+      <header className="pointer-events-none fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex items-center gap-2 short:left-[max(0.75rem,env(safe-area-inset-left))] short:right-[calc(var(--panel)+1.5rem)] lg:inset-x-6 lg:top-6">
+        <div className="shell-in glass pointer-events-auto flex h-14 min-w-0 items-center gap-3 rounded-full pl-2 pr-5 max-lg:mr-auto max-lg:h-12 max-lg:pr-4 max-sm:size-12 max-sm:justify-center max-sm:p-0 short:size-12 short:justify-center short:p-0 lg:max-xl:size-14 lg:max-xl:justify-center lg:max-xl:p-0">
           <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-white max-lg:size-8">
             <Leaf size={18} strokeWidth={1.5} />
           </span>
-          {/* Phone: the logo alone (user decision 2026-12-05); the name stays for screen readers */}
-          <span className="min-w-0 max-sm:sr-only">
+          {/* Phone, and where the nav needs the room: the logo alone (user decision 2026-12-05); the name stays for
+              screen readers */}
+          <span className="min-w-0 max-sm:sr-only short:sr-only lg:max-xl:sr-only">
             <h1 className="truncate text-[15px] font-medium leading-5">Smart Food Guardian</h1>
             <p className="truncate text-[12px] font-medium leading-4 text-ink">{today}</p>
           </span>
         </div>
-        <ThemeButton />
         {/* Tools top right (v6: the left rail is gone), the assistant among them */}
         <span inert={explore} className={`ml-auto transition-opacity duration-300 ${explore ? "opacity-0" : ""}`}>
           {/* No gear: the avatar opens Settings (2026-11-27) */}
-          <ToolBar mobile={mobile} pinned={chat || touring} avatar={<ProfileButton onOpen={() => setSettings(true)} />}>
+          <ToolBar mobile={small} pinned={chat || touring} avatar={<ProfileButton onOpen={() => setSettings(true)} />}>
             {tools}
           </ToolBar>
         </span>
@@ -729,18 +731,23 @@ export function AppShell() {
         </>
       ) : (
         <>
-          {/* The nav centred at the top, between the brand chip and the tools (v6) */}
-          <div className="shell-in fixed left-1/2 top-6 z-20 -translate-x-1/2">
-            <TopNav />
-          </div>
+          {/* The nav centred at the top, between the brand chip and the tools (v6); below 1280 px it follows the logo,
+              where centred it covered the chip (2026-12-11) */}
+          {short ? (
+            <BottomBar />
+          ) : (
+            <div className="shell-in fixed left-1/2 top-6 z-20 -translate-x-1/2 lg:max-xl:left-22 lg:max-xl:translate-x-0">
+              <TopNav />
+            </div>
+          )}
           {/* Explore mode fades the HUD out (inert: no focus, no clicks); the brand chip and the nav stay */}
           <div inert={explore} className={`transition-opacity duration-300 ${explore ? "opacity-0" : ""}`}>
-            <aside className="hud-in panel hud fixed right-6 top-24 z-10 flex max-h-[calc(100dvh-7.5rem)] w-[min(var(--panel),calc(100vw-3rem))] flex-col overflow-hidden">
+            <aside className="hud-in panel hud fixed right-6 top-24 z-10 flex max-h-[calc(100dvh-7.5rem)] w-[min(var(--panel),calc(100vw-3rem))] flex-col overflow-hidden short:bottom-3 short:right-[max(0.75rem,env(safe-area-inset-right))] short:top-3 short:max-h-none">
               {content}
             </aside>
-            {tab === "overview" ? <ExploreButton long className="fixed bottom-6 left-6 z-10" /> : null}
+            {tab === "overview" ? <ExploreButton long={!short} className="fixed bottom-6 left-6 z-10 short:bottom-20 short:left-[max(0.75rem,env(safe-area-inset-left))]" /> : null}
             {/* Home: used vs thrown away in a glass panel of its own, over the room (user decision 2026-12-08) */}
-            {tab === "overview" && stocked ? (
+            {tab === "overview" && stocked && !short ? (
               <aside data-glass className="hud-in fixed bottom-20 left-6 z-10 w-104 max-w-[calc(100vw-3rem)]">
                 <ConsumptionChart />
               </aside>
@@ -749,10 +756,10 @@ export function AppShell() {
         </>
       )}
 
-      {explore ? <ExploreBar mobile={mobile} /> : null}
+      {explore ? <ExploreBar mobile={small} /> : null}
 
       {/* Over the room, clear of the panel's head */}
-      <div className="pointer-events-none fixed left-1/2 top-20 z-30 w-[min(32rem,calc(100vw-1.5rem))] -translate-x-1/2 lg:left-6 lg:top-24 lg:w-[min(28rem,calc(100vw-var(--panel)-10rem))] lg:translate-x-0">
+      <div className="pointer-events-none fixed left-1/2 top-20 z-30 w-[min(32rem,calc(100vw-1.5rem))] -translate-x-1/2 short:left-3 short:w-[calc(100vw-var(--panel)-2.25rem)] short:translate-x-0 lg:left-6 lg:top-24 lg:w-[min(28rem,calc(100vw-var(--panel)-10rem))] lg:translate-x-0">
         <ApiStatus />
       </div>
       <KitchenAssistant open={chat} onOpenChange={setChat} />
@@ -766,19 +773,3 @@ export function AppShell() {
   );
 }
 
-/** One tap between light and dark beside the brand chip (user decision 2026-12-09); Settings also offers "Device" */
-function ThemeButton() {
-  const t = useTranslations("settings");
-  const dark = useDark();
-  const Icon = dark ? Sun : Moon;
-  return (
-    <button
-      type="button"
-      onClick={() => setTheme(dark ? "light" : "dark")}
-      aria-label={t(dark ? "toLight" : "toDark")}
-      className="shell-in glass pointer-events-auto flex size-14 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-[0.94] max-lg:size-12"
-    >
-      <Icon size={20} strokeWidth={1.5} aria-hidden />
-    </button>
-  );
-}

@@ -87,7 +87,7 @@ const CHOICE =
 const PEOPLE = [1, 2, 3, 4, 5, 6];
 const TIMES = [15, 30, 60];
 const CHIP =
-  "flex min-h-9 cursor-pointer items-center justify-center rounded-full px-2.5 sm:px-3 text-[13px] font-medium tabular-nums transition-[transform,background-color] active:scale-[0.96] bg-white/60 ring-1 ring-inset ring-ink/8 hover:bg-white aria-pressed:bg-ink aria-pressed:text-white aria-pressed:ring-0";
+  "flex min-h-9 cursor-pointer items-center justify-center rounded-full px-2.5 @lg:px-3 text-[13px] font-medium tabular-nums transition-[transform,background-color] active:scale-[0.96] bg-white/60 ring-1 ring-inset ring-ink/8 hover:bg-white aria-pressed:bg-ink aria-pressed:text-white aria-pressed:ring-0";
 const BTN = "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[14px] font-medium transition-[transform,background-color,opacity] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50";
 const round2 = (n: number) => Math.round(n * 100) / 100;
 /** An amount for `people`, scaled from the servings the AI wrote the dish for */
@@ -179,7 +179,7 @@ export function CookIdeas() {
               <span className="font-medium text-body">{t("whichTools")}</span>
               <span className="text-muted">{t("picked", { count: tools.size, total: TOOL_OPTIONS.length })}</span>
             </legend>
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-1.5 @lg:grid-cols-3">
               {TOOL_OPTIONS.map(([id, Icon]) => (
                 <button key={id} type="button" aria-pressed={tools.has(id)} onClick={() => setTools(toggle(tools, id))} className={CHOICE}>
                   <Icon size={16} strokeWidth={1.5} aria-hidden />
@@ -210,7 +210,7 @@ export function CookIdeas() {
               <span className="font-medium text-body">{t("whichMeal")}</span>
               <span className="text-muted">{t("pickUpTo", { count: MAX_STYLES })}</span>
             </legend>
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-1.5 @lg:grid-cols-3">
               {STYLE_OPTIONS.map(([id, Icon]) => (
                 <button
                   key={id}
@@ -227,9 +227,9 @@ export function CookIdeas() {
             </div>
           </fieldset>
           <div role="group" aria-label={t("people")} className="step-in flex flex-wrap items-center gap-1.5">
-            <span className="flex w-6 items-center text-body sm:w-20 sm:text-[12px] sm:font-medium">
-              <Users size={16} strokeWidth={1.5} aria-hidden className="sm:hidden" />
-              <span className="max-sm:sr-only">{t("people")}</span>
+            <span className="flex w-6 items-center text-body @lg:w-20 @lg:text-[12px] @lg:font-medium">
+              <Users size={16} strokeWidth={1.5} aria-hidden className="@lg:hidden" />
+              <span className="@max-lg:sr-only">{t("people")}</span>
             </span>
             {PEOPLE.map((n) => (
               <button key={n} type="button" aria-pressed={servings === n} onClick={() => setPeople(n)} className={`${CHIP} min-w-9 px-0`}>
@@ -238,9 +238,9 @@ export function CookIdeas() {
             ))}
           </div>
           <div role="group" aria-label={t("time")} className="step-in flex flex-wrap items-center gap-1.5">
-            <span className="flex w-6 items-center text-body sm:w-20 sm:text-[12px] sm:font-medium">
-              <Timer size={16} strokeWidth={1.5} aria-hidden className="sm:hidden" />
-              <span className="max-sm:sr-only">{t("time")}</span>
+            <span className="flex w-6 items-center text-body @lg:w-20 @lg:text-[12px] @lg:font-medium">
+              <Timer size={16} strokeWidth={1.5} aria-hidden className="@lg:hidden" />
+              <span className="@max-lg:sr-only">{t("time")}</span>
             </span>
             {TIMES.map((m) => (
               <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)} className={CHIP}>
@@ -314,7 +314,7 @@ export function CookIdeas() {
             </p>
           ) : null}
           {ideas.isPending || ask.isPending ? (
-            <ul aria-hidden className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <ul aria-hidden className="grid grid-cols-2 gap-2 @lg:grid-cols-3">
               {Array.from({ length: 6 }, (_, i) => (
                 <li key={i} className="flex flex-col gap-2 rounded-2xl bg-tile p-2">
                   <Bone i={i} className="aspect-16/10 w-full rounded-xl" />
@@ -324,7 +324,7 @@ export function CookIdeas() {
               ))}
             </ul>
           ) : shown.length ? (
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-2 @lg:grid-cols-3">
               {shown.map((d) => (
                 <DishCard key={d.id} dish={d} onOpen={() => setOpenId(d.id)} />
               ))}
@@ -444,7 +444,7 @@ function DishDetail({ dish, servings, onBack }: { dish: CookDishRead; servings: 
         <CookDone dish={dish} factor={factor} onClose={() => setCooking(false)} />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 @lg:grid-cols-2">
             <section className="detail-in flex flex-col gap-2 rounded-2xl bg-tile p-3">
               <h4 className="text-[12px] font-medium leading-4 text-body">{t("home", { count: home.length })}</h4>
               <ul className="flex flex-col gap-1.5 text-[13px] leading-5">

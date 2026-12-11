@@ -104,7 +104,8 @@ function CartRow({ item, showWho }: { item: ShoppingItemRead; showWho: boolean }
       >
         <Check size={16} strokeWidth={2.25} aria-hidden />
       </button>
-      <span aria-hidden className={`flex size-11 shrink-0 items-center justify-center rounded-xl bg-white ${done ? "opacity-60" : ""}`}>
+      {/* Under 416 px the row has no room for it: the name was cut to "Xà l…" */}
+      <span aria-hidden className={`flex size-11 shrink-0 items-center justify-center rounded-xl bg-white max-[26rem]:hidden ${done ? "opacity-60" : ""}`}>
         {createElement(foodIcon({ name: item.name, category: item.category as FoodItem["category"] }), { size: 20, strokeWidth: 1.5 })}
       </span>
       <span className={`min-w-0 flex-1 ${done ? "opacity-60" : ""}`}>

@@ -5,7 +5,7 @@ import { AppShell } from "@/components/ui/AppShell";
 import { fx, pinDay, readRoutes } from "@/test/fixtures";
 import { mockApi, renderApp } from "@/test/render";
 import { FakeEventSource } from "@/test/setup";
-import { useSceneStore } from "@/store/useSceneStore";
+import { panelWidth, useSceneStore } from "@/store/useSceneStore";
 import { useToasts } from "@/lib/toast";
 
 const reset = () =>
@@ -68,17 +68,19 @@ describe("AppShell", () => {
     expect(useSceneStore.getState().tab).toBe("overview");
   });
 
-  it("switches light and dark from the HUD button", async () => {
+  it("puts the panel beside the room on a phone held sideways, with the icon bar", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({ matches: q.startsWith("(min-width: 560px)") || q === "(max-width: 1023px)", media: q, addEventListener() {}, removeEventListener() {} }) as never);
     mockApi(readRoutes());
     const user = userEvent.setup();
-    renderApp(<AppShell />);
+    const { container } = renderApp(<AppShell />);
     await screen.findByText(/Demo User/);
-    await user.click(screen.getByRole("button", { name: "Switch to dark mode" }));
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Switch to light mode" }));
-    expect(document.documentElement.classList.contains("dark")).toBe(false);
-    expect(localStorage.getItem("sfg.theme")).toBe("light");
-    localStorage.removeItem("sfg.theme");
+    expect(screen.queryByRole("button", { name: /Drag to resize/ })).toBeNull(); // no sheet: too low for one
+    expect(container.querySelector<HTMLElement>("[style*='--panel']")!.style.getPropertyValue("--panel")).toBe("min(26rem, 52vw)");
+    expect(panelWidth("calendar", true, 844)).toBe(416);
+    expect(panelWidth("calendar", true, 667)).toBe(347); // the room keeps nearly half of a small phone
+    expect(panelWidth("calendar", false, 1440)).toBe(800);
+    await user.click(screen.getByRole("button", { name: "Calendar" }));
+    expect(useSceneStore.getState().tab).toBe("calendar");
   });
 
   it("walks the room in explore mode and comes back", async () => {
@@ -105,6 +107,12 @@ describe("AppShell", () => {
     await waitFor(() => expect(useToasts.getState().list.some((t) => t.values?.name === "Cá thu" && t.who === other.full_name)).toBe(true));
     act(() => FakeEventSource.last!.emit({ area: "stock", action: "used", name: "Mine", by: fx.me.id }));
     expect(useToasts.getState().list.some((t) => t.values?.name === "Mine")).toBe(false); // your own change: no note
+
+    // Food that needs attention (2026-12-11): said to the one who put it away, silent for the others, whose bell has it
+    act(() => FakeEventSource.last!.emit({ area: "stock", action: "reminded", name: "Theirs", by: other.id, count: 1 }));
+    act(() => FakeEventSource.last!.emit({ area: "stock", action: "reminded", name: null, by: fx.me.id, count: 0 }));
+    act(() => FakeEventSource.last!.emit({ area: "stock", action: "reminded", name: "Milk, Eggs", by: fx.me.id, count: 2 }));
+    expect(useToasts.getState().list.filter((t) => t.key === "sync.stock.reminded").map((t) => t.values)).toEqual([{ name: "Milk, Eggs", count: 2 }]);
   });
 
   it("says when the server cannot be reached and retries", async () => {

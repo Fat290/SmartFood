@@ -30,11 +30,11 @@ import {
 import { glassMoving } from "@/lib/LiquidGlass";
 import { gsap, motionDuration, useGSAP } from "@/lib/motion";
 import { useDark } from "@/lib/theme";
-import { useIsMobile } from "@/lib/useIsMobile";
+import { useIsMobile, useIsShort, useIsSmall } from "@/lib/useIsMobile";
 import { prepare, reactorOf } from "./reactions";
 import {
   ANGLES,
-  TABS,
+  panelWidth,
   useSceneStore,
   viewOf,
   type FridgePart,
@@ -172,9 +172,9 @@ const aim = new Vector3(); // where the camera looks; reused, tweened with the c
 // The HUD covers part of the screen, so the room is framed in what is left (a lens shift, like the renders): left of
 // the desktop panel (half its width plus margins), above the phone sheet. In px; x moves the room left, y up
 // Exploring, the HUD is gone: no shift
-const shiftX = (mobile: boolean) => {
+const shiftX = (mobile: boolean, short: boolean, width: number) => {
   const s = useSceneStore.getState();
-  return mobile || s.explore ? 0 : (TABS[s.tab].panel + 48) / 2;
+  return mobile || s.explore ? 0 : (panelWidth(s.tab, short, width) + (short ? 24 : 48)) / 2;
 };
 const shiftY = (mobile: boolean, height: number) => {
   const s = useSceneStore.getState();
@@ -206,6 +206,7 @@ function CameraRig() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const mobile = useIsMobile();
+  const short = useIsShort();
   const shift = useRef({ x: 0, y: 0 });
 
   useFrame(() => glassMoving()); // a drawn frame changes what the big glass pane bends: it only blurs meanwhile
@@ -217,7 +218,7 @@ function CameraRig() {
     const { width, height } = state.size;
     const aspect = width / height;
     const fov = aspect >= 1 ? MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(HFOV / 2)) / aspect)) : PHONE_VFOV;
-    const x = shiftX(mobile);
+    const x = shiftX(mobile, short, width);
     const y = shiftY(mobile, height);
     const s = shift.current;
     const settled = Math.abs(s.x - x) < 0.5 && Math.abs(s.y - y) < 0.5 && Math.abs(lens.fov - fov) < 1e-3 && lens.view?.fullWidth === width && lens.view?.fullHeight === height;
@@ -641,7 +642,7 @@ function StoveFire({ scene }: { scene: Object3D }) {
  * a click opens (outlined), or none. */
 function KitchenModel({ onHover }: { onHover: (meshes: Object3D[]) => void }) {
   const { scene } = useGLTF(MODEL_URL);
-  const phone = useIsMobile();
+  const phone = useIsSmall();
   const lightMap = useTexture(phone ? LIGHTMAP_PHONE : LIGHTMAP_URL, setupLightMap);
   const dark = useDark();
   const [nightMap, setNightMap] = useState<Texture | null>(null);
@@ -842,7 +843,8 @@ function Grade() {
 /** A phone sheet pulled all the way up covers the room: stop drawing it. Inside the canvas, so reaching that snap
  * renders this alone and not the whole scene (a stall as the sheet was let go). */
 function PauseWhenCovered() {
-  const covered = useSceneStore((s) => s.sheet === "full");
+  const sheet = useIsMobile(); // turned sideways there is no sheet: the room must draw again
+  const covered = useSceneStore((s) => s.sheet === "full") && sheet;
   const setFrameloop = useThree((s) => s.setFrameloop);
   useEffect(() => setFrameloop(covered ? "never" : "demand"), [covered, setFrameloop]);
   return null;
@@ -850,14 +852,14 @@ function PauseWhenCovered() {
 
 /** The kitchen behind the whole app: fills the screen under the HUD. */
 export default function KitchenScene() {
-  const mobile = useIsMobile();
+  const mobile = useIsSmall();
   // Desktop: what a click would open is outlined while the pointer is on it (v6: the numbered pins are gone)
   const [hovered, setHovered] = useState<Object3D[]>([]);
   // "demand": the lighting is baked and the room stands still, so a frame is drawn only when something changes
   // (camera flight, lens shift, doors). Every tween that moves the scene calls invalidate()
   return (
     <Canvas dpr={mobile ? 1 : [1, 1.5]} frameloop="demand" gl={{ alpha: true }} style={{ position: "absolute", inset: 0 }}>
-      {mobile ? <PauseWhenCovered /> : null}
+      <PauseWhenCovered />
       <CameraRig />
       <ExploreControls />
       <HomeOrbit />

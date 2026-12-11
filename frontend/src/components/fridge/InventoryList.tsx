@@ -34,6 +34,7 @@ const ACTION =
 
 function Row({ item, selected, onSelect, shared, children }: { item: FoodItem; selected: boolean; onSelect: () => void; shared: boolean; children?: ReactNode }) {
   const t = useTranslations("fridge");
+  const u = useTranslations("scanner"); // unit names
   const L = useLabels();
   const shelfLife = useShelfLife();
   const life = shelfLife(item);
@@ -51,8 +52,9 @@ function Row({ item, selected, onSelect, shared, children }: { item: FoodItem; s
   return (
     <li ref={row} data-flip={item.id} className={`food-row @container flex scroll-mt-8 flex-wrap items-center gap-2 rounded-2xl p-2 ${selected ? "bg-white shadow-pin" : "bg-tile"}`}>
       {/* The row opens the food in the Preservation Inspector. Sized by the row, not the screen: in the 440 px desktop
-          panel the buttons squeezed the name to "R…" (2026-12-05), so below 32 rem the controls go on a line of their own */}
-      <button type="button" onClick={onSelect} aria-expanded={selected} className="flex min-h-11 min-w-0 flex-1 cursor-pointer @max-lg:basis-full items-center gap-3 rounded-xl text-left">
+          panel the buttons squeezed the name to "R…" (2026-12-05), so below 42 rem the controls go on a line of their own (32 until
+          2026-12-11: on a tablet they cut "check it before use" short) */}
+      <button type="button" onClick={onSelect} aria-expanded={selected} className="flex min-h-11 min-w-0 flex-1 cursor-pointer @max-2xl:basis-full items-center gap-3 rounded-xl text-left">
         {/* An icon, not the scan photo: one photo holds several foods and no box is kept per entry, so every food
             of a scan would show the same picture */}
         <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white">
@@ -72,16 +74,16 @@ function Row({ item, selected, onSelect, shared, children }: { item: FoodItem; s
             <span className={life.tone}>{life.text}</span>
           </span>
         </span>
-        <span className="@max-xs:hidden">
+        <span className="@max-sm:hidden">
           <StatusPill state={item.freshness} />
         </span>
         <span className="w-12 shrink-0 text-right text-[14px] leading-5 tabular-nums">
           {item.quantity ?? 1}
-          <span className="ml-0.5 text-[12px] text-body">{item.unit}</span>
+          <span className="ml-0.5 text-[12px] text-body">{u(`unit.${item.unit}`)}</span>
         </span>
       </button>
       {/* Spoiled food is only thrown away, as in the calendar (food-safety rule: never offer "use" for it) */}
-      <span className="flex gap-1.5 @max-lg:ml-auto">
+      <span className="flex gap-1.5 @max-2xl:ml-auto">
         {item.freshness !== "Rotten" ? (
           <button type="button" disabled={busy} onClick={(e) => void leave(e.currentTarget.closest("li"), () => consumeFood(item.id)).catch(() => {})} className={`${ACTION} border-ink/8 bg-white`}>
             {t("useAll")}
@@ -172,7 +174,7 @@ export function InventoryList({
             className={`flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[14px] font-medium transition-[transform,background-color] active:scale-[0.97] ${active ? "bg-ink text-white hover:bg-ink/85" : "bg-tile hover:bg-pill"}`}
           >
             <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden />
-            <span className="max-sm:hidden">{t("filters.button")}</span>
+            <span className="@max-md:hidden">{t("filters.button")}</span>
             {active ? <span className="flex size-5 items-center justify-center rounded-full bg-lime text-[12px] text-ink tabular-nums">{active}</span> : null}
           </button>
           <div id={filterBox} popover="auto" className="use-menu w-[min(20rem,calc(100vw-2rem))] rounded-2xl border-0 bg-white p-3 shadow-[0_16px_40px_-12px_rgb(16_16_20/0.3)] ring-1 ring-ink/6">

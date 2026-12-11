@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Providers } from "@/app/providers";
+import { DeleteAccount } from "@/components/ui/DeleteAccount";
 import { NotFound } from "@/components/ui/NotFound";
 import { PillMark } from "@/components/ui/PillMark";
 import { Privacy } from "@/components/ui/Privacy";
@@ -10,6 +11,7 @@ import { AuthGate } from "@/components/ui/SignIn";
 import { Toaster } from "@/components/ui/Toaster";
 import { shoppingAddItem, shoppingListItems } from "@/lib/api/generated/sdk.gen";
 import { isSignedIn, setSignedIn } from "@/lib/auth";
+import { useWindowText } from "@/lib/i18n";
 import { toast, useToasts } from "@/lib/toast";
 import { allRoutes, fx } from "@/test/fixtures";
 import { mockApi, renderApp, status } from "@/test/render";
@@ -82,6 +84,54 @@ describe("PillMark", () => {
     hidden.mockRestore();
     grew(); // the dialog opens: the track gets its size
     expect(mark.style.visibility).toBe("visible");
+  });
+});
+
+describe("DeleteAccount", () => {
+  const open = async (routes = {}) => {
+    const calls = mockApi({ ...allRoutes(), "POST /users/me/delete": undefined, ...routes });
+    setSignedIn(true);
+    renderApp(<DeleteAccount />);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
+    return calls;
+  };
+  const sure = () => screen.getByRole<HTMLButtonElement>("button", { name: "Delete for good" });
+
+  it("says what stays, wants the right email, then signs out", async () => {
+    const calls = await open();
+    expect(screen.getByText(/stays with the other members/)).toBeTruthy();
+    expect(screen.getByText(/will take over as its owner/)).toBeTruthy();
+    const box = screen.getByLabelText(/Type .* to confirm/);
+    await userEvent.type(box, "someone@example.com");
+    expect(sure().disabled).toBe(true);
+    await userEvent.clear(box);
+    await userEvent.type(box, ` ${fx.me.email.toUpperCase()}`);
+    await userEvent.click(sure());
+    await waitFor(() => expect(isSignedIn()).toBe(false));
+    expect(calls.find((c) => c.path === "/users/me/delete")?.body).toEqual({ email: fx.me.email.toUpperCase() });
+  });
+
+  it("alone in the kitchen: the kitchen goes too; a refusal is shown and keeps the session", async () => {
+    await open({
+      "GET /households/me": { ...fx.household, members: fx.household.members.filter((m) => m.id === fx.me.id) },
+      "POST /users/me/delete": status(403, { detail: "The demo account cannot be deleted" }),
+    });
+    expect(screen.getByText(/only one in your kitchen/)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText(/Type .* to confirm/), fx.me.email);
+    await userEvent.click(sure());
+    expect((await screen.findByRole("alert")).textContent).toMatch(/cannot be deleted/);
+    expect(isSignedIn()).toBe(true);
+  });
+});
+
+describe("storage times", () => {
+  it("translates the words of a USDA time and never its figures", () => {
+    const Show = () => {
+      const text = useWindowText();
+      return <p>{["6-18 Months", "1 Week", "Not Recommended", "5-7 days after date on bag", "Frozen solid"].map(text).join(" | ")}</p>;
+    };
+    renderApp(<Show />, { locale: "vi" });
+    expect(screen.getByText("6-18 tháng | 1 tuần | Không nên để ở đây | 5-7 ngày after date on bag | Frozen solid")).toBeTruthy();
   });
 });
 

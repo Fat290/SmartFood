@@ -10,7 +10,7 @@ import {
   advisoryStorageAdviceOptions,
   storageListLocationsOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
-import { useLabels } from "@/lib/i18n";
+import { useLabels, useWindowText } from "@/lib/i18n";
 import { CardHead, StatusPill } from "@/components/ui/OverviewBento";
 import { sectionForZone, sectionsOf } from "@/components/fridge/compartments";
 import { EntryCheck } from "@/components/ui/EntryCheck";
@@ -24,6 +24,7 @@ export function PreservationInspector({ item }: { item: FoodItem }) {
   const t = useTranslations("fridge");
   const f = useTranslations("food");
   const L = useLabels();
+  const windowText = useWindowText();
   const setFreshness = useFoodStore((s) => s.setFreshness);
   const removeFood = useFoodStore((s) => s.removeFood);
   const busy = useFoodStore((s) => s.busy);
@@ -86,7 +87,7 @@ export function PreservationInspector({ item }: { item: FoodItem }) {
                 {t("addedBy", { name: item.addedBy, date: item.addedAt ? format.dateTime(new Date(item.addedAt), { day: "numeric", month: "short" }) : "" })}
               </p>
             ) : null}
-            <p className="text-[28px] font-light leading-8 tracking-[-0.02em] tabular-nums">{current?.window ?? "--"}</p>
+            <p className="text-[28px] font-light leading-8 tracking-[-0.02em] tabular-nums">{current?.window ? windowText(current.window) : "--"}</p>
             <p className="text-[13px] leading-5 text-body">{date(current?.use_by, current?.remaining_days) ?? t("noDate")}</p>
             {current?.tip ? (
               <p className="mt-1 flex gap-2 text-[12px] leading-4 text-body">
@@ -100,7 +101,7 @@ export function PreservationInspector({ item }: { item: FoodItem }) {
               <li key={z.zone} className="flex items-center gap-2 rounded-2xl bg-tile p-2 pl-3.5">
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-medium leading-5">
-                    {L.zone(z.zone)} · <span className="tabular-nums">{z.window}</span>
+                    {L.zone(z.zone)} · <span className="tabular-nums">{z.window ? windowText(z.window) : null}</span>
                   </span>
                   <span className="block text-[12px] leading-4 text-body">{date(z.use_by, z.remaining_days)}</span>
                 </span>
@@ -129,7 +130,7 @@ export function PreservationInspector({ item }: { item: FoodItem }) {
           aria-label={f("freshnessOf", { name: item.name })}
           value={item.freshness}
           onChange={(e) => setFreshness(item.id, e.target.value as Freshness).catch(() => {})}
-          className="field min-h-11! w-32 rounded-full! px-4 text-[13px]"
+          className="field min-h-11! w-auto min-w-36 whitespace-nowrap rounded-full! px-4 text-[13px]"
         >
           {item.freshness === "Unchecked" ? (
             <option value="Unchecked" disabled>

@@ -255,6 +255,46 @@
         ]
       }
     },
+    "/api/v1/users/me/delete": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Delete Me",
+        "description": "Delete the account, its data and its photos for good. Food in a shared kitchen stays with the people left.",
+        "operationId": "users_delete_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/users/me/kitchen-profile": {
       "get": {
         "tags": [
@@ -3586,6 +3626,22 @@
   },
   "components": {
     "schemas": {
+      "AccountDeletion": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "description": "The account's own email, typed again to confirm"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "AccountDeletion"
+      },
       "ActionRead": {
         "properties": {
           "type": {

@@ -3,6 +3,8 @@
 /* Dark mode (user decision 2026-12-09): `.dark` on <html> (lib/theme.ts) swaps the tokens below; `dark:` is for the
    few places a token cannot say it */
 @custom-variant dark (&:where(.dark, .dark *));
+/* A phone held sideways (lib/useIsMobile.ts SHORT): a side panel instead of the sheet */
+@custom-variant short (@media (min-width: 560px) and (max-width: 1023px) and (max-height: 500px));
 
 /* Tokens from DESIGN.md v4.2 (Bento & 3D Studio, mesh palette, frosted glass) */
 @theme {
@@ -19,12 +21,12 @@
   --color-semi: #f07a1a;
   --color-rotten: #e0457a;
   --color-fresh-ink: #237a33;
-  --color-semi-ink: #9b4c09; /* was #a8530a: 4.3:1 on the glass (measured 2026-12-09) */
+  --color-semi-ink: #87400a; /* was #a8530a: 4.3:1 on the glass (measured 2026-12-09) */
   --color-rotten-ink: #9e2655;
   --color-rotten-strong: #c8386b; /* a rotten fill under white text: 4.96:1 (the plain one gives 3.96) */
   /* Days left within 3 days: the amber dot is #d98a2b, its text a darker step of the same hue (>= 4.5:1 on white) */
   --color-soon: #d98a2b;
-  --color-soon-ink: #7c4810;
+  --color-soon-ink: #6b3c0a;
   /* Secondary action (e.g. Suggest a recipe), beside the black primary. #6e8465 with white text is only 4.1:1, so the
      button uses this darker step of the same sage (5.1:1) */
   --color-sage: #5f7457;
@@ -131,6 +133,15 @@
   }
 }
 
+/* Rows on the clear glass are a little milky in light mode: over the oak the orange "1 day left" stood at 3.1:1 (measured
+   2026-12-11). Not on a white surface inside the panel (an opened food), where a white tile would vanish */
+:root:not(.dark) .panel {
+  --color-tile: rgb(255 255 255 / 0.4);
+}
+:root:not(.dark) .panel .bg-white {
+  --color-tile: rgb(16 16 20 / 0.04);
+}
+
 /* Dark glass: smoked charcoal with a faint rim. More fill than the light glass: ivory text needs the room behind
    pushed further back than ink text does (60 % since 2026-12-09, user: clearer; was 80 %) */
 @layer utilities {
@@ -184,6 +195,10 @@
 /* Sheets that float over the app (notifications, cart, settings, the assistant, reports): the nav bar's clear glass
    (user decision 2026-12-05; were solid). A stronger blur than the bar smears the page's text behind them, which showed
    through on a phone when they had no blur. Cards inside are a thinner pane, without a second blur */
+dialog {
+  overflow: hidden; /* the sheet inside scrolls its own parts; the browser's default showed a bar at the edge */
+  outline: none; /* a dialog takes focus as it opens: its ring drew a black line down the screen */
+}
 dialog .card {
   background: rgb(255 255 255 / 0.5);
   -webkit-backdrop-filter: blur(28px) saturate(180%);

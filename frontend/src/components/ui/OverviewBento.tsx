@@ -132,7 +132,7 @@ export function ConsumptionChart() {
 
   return (
     <section aria-label={t("consumption")} className="bento-card card flex shrink-0 flex-col gap-3 p-5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3 whitespace-nowrap">
         <h2 className="text-[15px] font-medium leading-5">{t("consumption")}</h2>
         <div className="flex items-center gap-1.5">
           <div role="group" aria-label={t("range")} className="flex gap-0.5 rounded-full bg-ink/6 well p-0.5">
@@ -161,7 +161,7 @@ export function ConsumptionChart() {
         </div>
       </div>
 
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 whitespace-nowrap">
         <p className="flex items-baseline gap-2">
           <Count value={total} className="text-[34px] font-light leading-9 tabular-nums" />
           <span className="text-[12px] font-medium leading-4 text-ink">{t("wasted", { count: total, pct: total ? Math.round((discarded / total) * 100) : 0 })}</span>
@@ -229,11 +229,12 @@ export function ConsumptionChart() {
           </>
         ) : null}
       </div>
-      <p aria-hidden className="relative -mt-1.5 h-4 text-[12px] font-medium leading-4 text-body">
+      <p aria-hidden className="@container relative -mt-1.5 h-4 text-[12px] font-medium leading-4 text-body">
         {ticks.map((i) => (
           // Each label slides left by its day's share of its own width: the first and last end inside the plot's
           // edges and neighbours never meet ("Thứ 2" ran into "Hôm nay" when all but the ends were centred)
-          <span key={i} className="absolute whitespace-nowrap" style={{ left: `${x(i)}%`, transform: `translateX(-${x(i)}%)` }}>
+          // On a small phone there is no room between yesterday and "Today": yesterday's name goes
+          <span key={i} className={`absolute whitespace-nowrap ${i === last - 1 ? "@max-xs:hidden" : ""}`} style={{ left: `${x(i)}%`, transform: `translateX(-${x(i)}%)` }}>
             {dayName(i)}
           </span>
         ))}

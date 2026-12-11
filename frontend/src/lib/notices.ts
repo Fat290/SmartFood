@@ -28,6 +28,7 @@ export function successNotice(method: string, path: string, body: unknown, data:
   const ok = (key: string, values: Record<string, string | number> = { name }): Notice => ({ tone: "ok", key: `toast.${key}`, values });
   const is = (m: string, re: RegExp) => method === m && re.test(path);
   if (method === "POST" && /^\/auth\/(login|register|google)$/.test(path)) return ok("signedIn");
+  if (path === "/users/me/delete") return ok("accountDeleted");
   if (is("POST", /^\/inventory\/entries$/)) return ok("stockAdded");
   if (is("PATCH", /^\/inventory\/entries\/[^/]+$/)) return ok("stockUpdated");
   if (is("DELETE", /^\/inventory\/entries\/[^/]+$/)) return ok("stockRemoved");

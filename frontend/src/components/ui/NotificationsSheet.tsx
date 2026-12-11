@@ -220,9 +220,9 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
               <p className="text-[12px] font-medium leading-4 text-body">{todo ? t("toHandle", { count: todo }) : t("allClear")}</p>
             </div>
             {unread.length ? (
-              <button type="button" disabled={markAll.isPending} onClick={() => markAll.mutate({})} className={`${BTN} flex items-center gap-1.5 bg-pill hover:bg-ink/10`}>
+              <button type="button" disabled={markAll.isPending} onClick={() => markAll.mutate({})} className={`${BTN} flex shrink-0 items-center gap-1.5 bg-pill hover:bg-ink/10`}>
                 <CheckCheck size={16} strokeWidth={1.5} aria-hidden />
-                {t("markAll")}
+                <span className="max-[25rem]:sr-only">{t("markAll")}</span>
               </button>
             ) : null}
             <button type="button" autoFocus onClick={onClose} aria-label={t("close")} className="flex size-10 cursor-pointer items-center justify-center rounded-full hover:bg-white">

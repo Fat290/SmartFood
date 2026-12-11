@@ -81,12 +81,12 @@ export function ExpiryCalendar() {
 
   const selDate = fromKey(selected);
   return (
-    <div ref={root} className="grid gap-2 lg:grid-cols-[minmax(0,624fr)_minmax(0,390fr)]">
+    <div ref={root} className="grid gap-2 @2xl:grid-cols-[minmax(0,624fr)_minmax(0,390fr)]">
       {/* Month card: radius 16 inside the p-2 panel, day cells 8 inside its p-2 */}
       <section aria-label={t("month")} className="drawer-row flex flex-col gap-2 rounded-2xl bg-tile p-2">
         <div className="flex items-center gap-2 pl-2">
-          <CalendarDays size={18} strokeWidth={1.5} aria-hidden className="text-body" />
-          <h3 className="flex-1 text-[22px] font-light leading-7" aria-live="polite">
+          <CalendarDays size={18} strokeWidth={1.5} aria-hidden className="shrink-0 text-body @max-md:hidden" />
+          <h3 className="min-w-0 flex-1 text-[22px] font-light leading-7 @max-md:text-[19px]" aria-live="polite">
             {format.dateTime(first, { month: "long", year: "numeric" })}
           </h3>
           <button type="button" onClick={() => shiftMonth(-1)} aria-label={t("prev")} className="flex size-11 cursor-pointer items-center justify-center rounded-lg transition-[transform,background-color] hover:bg-pill active:scale-[0.94]">
@@ -115,7 +115,7 @@ export function ExpiryCalendar() {
                 aria-pressed={isSel}
                 aria-current={key === today ? "date" : undefined}
                 aria-label={`${format.dateTime(d, { weekday: "long", month: "long", day: "numeric" })}${list.length ? `, ${t("items", { count: list.length })}` : ""}`}
-                className={`relative flex h-14 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg transition-colors hover:bg-ink/4 lg:h-19 ${
+                className={`relative flex h-14 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg transition-colors hover:bg-ink/4 @2xl:h-19 ${
                   key === today && !isSel ? "ring-1 ring-ink ring-inset" : ""
                 }`}
               >

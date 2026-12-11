@@ -29,7 +29,7 @@ export function MealJourney({ onPick }: { onPick: (day: string) => void }) {
   const streak = summary.data?.streak ?? 0;
 
   return (
-    <section aria-label={t("journey")} className="card flex flex-col gap-3 p-3 sm:p-4">
+    <section aria-label={t("journey")} className="card flex flex-col gap-3 p-3 @lg:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button type="button" aria-label={t("prevMonth")} onClick={() => moveMonth(-1)} className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-pill transition-colors hover:bg-ink/10">
@@ -55,7 +55,7 @@ export function MealJourney({ onPick }: { onPick: (day: string) => void }) {
         </p>
       </div>
 
-      <ol className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-busy={summary.isPending}>
+      <ol className="grid grid-cols-7 gap-1 @lg:gap-1.5" aria-busy={summary.isPending}>
         {cells.slice(0, 7).map((d) => (
           <li key={`h${d}`} aria-hidden className="pb-0.5 text-center text-[12px] font-medium text-body">
             {format.dateTime(new Date(`${d}T00:00`), { weekday: "short" })}
@@ -84,7 +84,7 @@ export function MealJourney({ onPick }: { onPick: (day: string) => void }) {
                 ) : null}
                 <span className="relative text-[12px] font-semibold leading-4 tabular-nums">{Number(d.slice(8))}</span>
                 {s ? (
-                  <span className="relative text-[12px] font-medium leading-3 tabular-nums max-sm:hidden">
+                  <span className="relative text-[12px] font-medium leading-3 tabular-nums @max-lg:hidden">
                     {s.meals} · {Math.round(s.kcal)}
                   </span>
                 ) : null}

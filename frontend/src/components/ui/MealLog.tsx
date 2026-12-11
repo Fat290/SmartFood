@@ -134,7 +134,7 @@ export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => v
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 @2xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       {/* Left: the week, then the day at a glance */}
       <section aria-label={dayName} className="flex flex-col gap-3">
         <WeekStrip day={day} onDay={onDay} target={log.data?.target_kcal ?? null} />
@@ -431,24 +431,27 @@ function PartRow({ part, onChange, onRemove }: { part: Part; onChange: (patch: P
 function Totals({ totals, hideEnergy }: { totals: Nutrients; hideEnergy?: boolean }) {
   const t = useTranslations("meals");
   return (
-    <dl className={`grid grid-cols-4 gap-2 ${hideEnergy ? "" : "sm:grid-cols-5"}`}>
-      {!hideEnergy ? (
-        <div className="col-span-4 flex items-baseline gap-1.5 sm:col-span-1 sm:flex-col sm:items-start sm:gap-0">
-          <dt className="text-[12px] font-medium leading-4 text-body">{t("nutrient.energy_kcal")}</dt>
-          <dd className="text-[24px] font-light leading-8 tabular-nums">
-            <Count value={Math.round(amount(totals, "energy_kcal"))} />
-          </dd>
-        </div>
-      ) : null}
-      {MACROS.map((k) => (
-        <div key={k} className="flex flex-col rounded-xl bg-white/70 px-2.5 py-1.5 ring-1 ring-inset ring-ink/6">
-          <dt className="text-[12px] font-medium leading-4 text-body">{t(`nutrient.${k}`)}</dt>
-          <dd className="text-[15px] leading-5 tabular-nums">
-            <Count value={amount(totals, k)} decimals={1} /> <span className="text-[12px] text-body">g</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
+    // Its own container: in the desktop panel it has only half the width, so the energy keeps a line of its own there
+    <div className="@container">
+      <dl className={`grid grid-cols-4 gap-2 ${hideEnergy ? "" : "@md:grid-cols-5"}`}>
+        {!hideEnergy ? (
+          <div className="col-span-4 flex items-baseline gap-1.5 @md:col-span-1 @md:flex-col @md:items-start @md:gap-0">
+            <dt className="text-[12px] font-medium leading-4 text-body">{t("nutrient.energy_kcal")}</dt>
+            <dd className="text-[24px] font-light leading-8 tabular-nums">
+              <Count value={Math.round(amount(totals, "energy_kcal"))} />
+            </dd>
+          </div>
+        ) : null}
+        {MACROS.map((k) => (
+          <div key={k} className="flex flex-col rounded-xl bg-white/70 px-2.5 py-1.5 ring-1 ring-inset ring-ink/6">
+            <dt className="text-[12px] font-medium leading-4 text-body">{t(`nutrient.${k}`)}</dt>
+            <dd className="text-[15px] leading-5 tabular-nums">
+              <Count value={amount(totals, k)} decimals={1} /> <span className="text-[12px] text-body">g</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { DeleteAccount } from "@/components/ui/DeleteAccount";
 import { InstallApp } from "@/components/ui/InstallApp";
 import { LanguageSwitch } from "@/components/ui/LanguageSwitch";
 import { PillMark } from "@/components/ui/PillMark";
@@ -140,7 +141,7 @@ function Account() {
           </span>
         </label>
         {/* A new tab: the policy is a page of its own, and the 3D room would load again on the way back */}
-        <Link href="/privacy" target="_blank" className="w-fit text-[13px] font-medium leading-5 underline underline-offset-4">
+        <Link href="/privacy" target="_blank" className="flex min-h-8 w-fit items-center text-[13px] font-medium leading-5 underline underline-offset-4">
           {t("privacyLink")}
         </Link>
       </Section>
@@ -345,6 +346,9 @@ function GroupBody({ group, onClose }: { group: Group; onClose: () => void }) {
             {t("tour")}
           </button>
         </Section>
+        <Section title={t("deleteTitle")} lead={t("deleteLead")}>
+          <DeleteAccount />
+        </Section>
       </>
     );
   if (group === "report") return <ConsumptionChart />;
@@ -432,14 +436,14 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
                     setGroup(id);
                     setPage(true);
                   }}
-                  className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl px-3 text-left transition-colors hover:bg-white/70 sm:aria-[current=page]:bg-white sm:aria-[current=page]:shadow-sm"
+                  className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl px-3 py-1.5 text-left transition-colors hover:bg-white/70 sm:aria-[current=page]:bg-white sm:aria-[current=page]:shadow-sm dark:hover:bg-white dark:sm:aria-[current=page]:bg-[#4a4641]"
                 >
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-tile">
                     <Icon size={18} strokeWidth={1.5} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[14px] font-medium leading-5">{t(`group.${id}`)}</span>
-                    <span className="block truncate text-[12px] leading-4 text-body">{t(`groupLead.${id}`)}</span>
+                    <span className="block text-[12px] leading-4 text-body">{t(`groupLead.${id}`)}</span>
                   </span>
                   <ChevronRight size={16} strokeWidth={1.5} aria-hidden className="text-body sm:hidden" />
                 </button>

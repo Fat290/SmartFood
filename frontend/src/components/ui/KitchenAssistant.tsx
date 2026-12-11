@@ -33,7 +33,7 @@ import type { ActionRead, ChatEvent, MessageRead } from "@/lib/api/generated/typ
 import { errorText } from "@/lib/auth";
 import { useLabels } from "@/lib/i18n";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
-import { useIsMobile } from "@/lib/useIsMobile";
+import { useIsSmall } from "@/lib/useIsMobile";
 import { byUrgency, useFoodStore } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 import { isoDay } from "@/components/ui/MealLog";
@@ -154,7 +154,7 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
   const L = useLabels();
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 }); // "2 hours ago" needs a now of its own (next-intl)
-  const mobile = useIsMobile();
+  const mobile = useIsSmall();
   const queryClient = useQueryClient();
   const dialog = useRef<HTMLDialogElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -285,10 +285,10 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
         // Non-modal dialogs get no Esc handling from the browser; the modal (phone) one does
         onKeyDown={(e) => e.key === "Escape" && !mobile && setOpen(false)}
         // :modal + backdrop overscroll: a swipe inside the phone's full-screen chat never scrolls the page behind it
-        className="z-40 m-0 bg-transparent p-0 backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-coal/25 dark:backdrop:bg-coal/50 [&:modal]:overscroll-contain max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:max-w-none lg:fixed lg:inset-auto lg:right-6 lg:top-24 lg:h-[calc(100dvh-7.5rem)] lg:w-110"
+        className="z-40 m-0 bg-transparent p-0 backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-coal/25 dark:backdrop:bg-coal/50 [&:modal]:overscroll-contain max-lg:h-dvh max-lg:max-h-dvh max-lg:w-full max-lg:max-w-none md:max-lg:ml-auto md:max-lg:max-w-md md:max-lg:p-3 lg:fixed lg:inset-auto lg:right-6 lg:top-24 lg:h-[calc(100dvh-7.5rem)] lg:w-110"
       >
         {open ? (
-          <div className="chat-body card flex h-full flex-col max-lg:rounded-none max-lg:pt-[env(safe-area-inset-top)] max-lg:pb-[env(safe-area-inset-bottom)]">
+          <div className="chat-body card flex h-full flex-col max-md:rounded-none max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]">
             <header className="flex items-center gap-1 border-b border-ink/6 p-3 pl-4">
               <span aria-hidden className="mesh-scan mr-2 flex size-10 shrink-0 items-center justify-center rounded-full text-ink">
                 <MessagesSquare size={18} strokeWidth={1.5} />

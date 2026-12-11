@@ -42,6 +42,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const locale = useLocale();
   useEffect(() => {
     document.documentElement.lang = locale;
+    // For the service worker, which shows reminders with the app closed (public/sw.js). No Cache API over plain http
+    if ("caches" in window) void caches.open("sfg-prefs").then((c) => c.put("/app-language", new Response(locale))).catch(() => {});
   }, [locale]);
   return (
     <NextIntlClientProvider locale={locale} messages={MESSAGES[locale]} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}>
@@ -68,5 +70,15 @@ export function useLabels() {
     // Storage section names as seeded (backend DEFAULT_STORAGE); a section the user named stays as typed
     section: (name: string) => (t.has(`section.${name}`) ? t(`section.${name}`) : name),
   };
+}
+/** A USDA FoodKeeper storage time ("6-18 Months") in the current language: the figure stays, only its words change. A
+ * wording we do not know is shown as it is. */
+export function useWindowText() {
+  const t = useTranslations("common.window");
+  return (text: string) =>
+    text.replace(/not recommended|indefinitely|or until ripe|(?:when|until) ripe|\b(?:day|week|month|year|hour)s?\b/gi, (word) => {
+      const key = word.toLowerCase().replace(/^(day|week|month|year|hour)s$/, "$1");
+      return t.has(key as "day") ? t(key as "day") : word;
+    });
 }
 export type Labels = ReturnType<typeof useLabels>;

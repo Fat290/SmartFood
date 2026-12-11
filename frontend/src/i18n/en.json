@@ -49,7 +49,6 @@
       "Dry Goods": "Dry Goods",
       "Other": "Other"
     },
-    "unknownError": "Something went wrong, try again",
     "loading": "Loading…",
     "close": "Close",
     "compartment": {
@@ -67,6 +66,18 @@
     "compartmentShort": {
       "freezer": "Freezer",
       "chiller": "Fridge"
+    },
+    "window": {
+      "day": "Days",
+      "week": "Weeks",
+      "month": "Months",
+      "year": "Years",
+      "hour": "Hours",
+      "not recommended": "Not Recommended",
+      "indefinitely": "Indefinitely",
+      "when ripe": "When Ripe",
+      "until ripe": "Until Ripe",
+      "or until ripe": "Or until ripe"
     }
   },
   "signIn": {
@@ -107,8 +118,6 @@
     "themeSystem": "Device",
     "themeLight": "Light",
     "themeDark": "Dark",
-    "toDark": "Switch to dark mode",
-    "toLight": "Switch to light mode",
     "privacy": "Privacy",
     "privacyLead": "Photos you scan are sent to Google Gemini for analysis and stored on Cloudinary",
     "consent": "Help improve recognition",
@@ -152,7 +161,7 @@
     "ownerLocked": "Your kitchen has {count, plural, one {# member} other {# members}}, so you cannot join another. To leave it, remove them first",
     "remindBefore": "Remind me",
     "remindDays": "{count, plural, one {# day} other {# days}} before",
-    "remindBeforeLead": "Days before a best-before date, from 8:00",
+    "remindBeforeLead": "Days before a best-before date. Food you just added is told at once, the rest at midnight as its day comes and at 8:00",
     "back": "Back",
     "group": {
       "account": "Account",
@@ -169,7 +178,18 @@
     "tour": "Show the tour again",
     "tourTitle": "App tour",
     "tourLead": "The three-step tour of the app",
-    "privacyLink": "Privacy policy"
+    "privacyLink": "Privacy policy",
+    "deleteTitle": "Delete account",
+    "deleteLead": "Remove your account, your data and your photos for good",
+    "deleteOpen": "Delete account…",
+    "deleteAsk": "Delete your account?",
+    "deleteForever": "This cannot be undone. Your photos, meals, scan history, conversations with the assistant and notifications are deleted right away.",
+    "deleteAlone": "You are the only one in your kitchen, so its food and shopping list are deleted too.",
+    "deleteShared": "Food in the shared kitchen stays with the other members.",
+    "deleteHeir": "You own this kitchen: {name} will take over as its owner.",
+    "deleteType": "Type {email} to confirm",
+    "deleteDo": "Delete for good",
+    "deleteCancel": "Keep my account"
   },
   "push": {
     "title": "Reminders on this device",
@@ -205,7 +225,6 @@
     "addPlaceholder": "Add an item",
     "add": "Add something to buy",
     "addButton": "Add",
-    "ranOut": "Ran out recently",
     "thrownAway": "thrown away",
     "usedUp": "used up",
     "loading": "Loading…",
@@ -298,39 +317,14 @@
     "byMember": "By person"
   },
   "shell": {
-    "requestFailed": "Request failed",
     "unreachable": "Cannot reach the server ({url}). Start the backend, then retry",
     "retry": "Retry",
-    "dismiss": "Dismiss",
     "notifications": "Notifications",
     "notificationsUnread": "Notifications: {count} unread",
     "unread": "{count} unread",
     "account": "Account",
     "accountOf": "Account: {name}",
-    "caption": {
-      "iso": "Kitchen studio",
-      "front": "Kitchen studio",
-      "top": "Kitchen studio",
-      "calendar": "Pin board",
-      "studio": "Fridge studio"
-    },
-    "captionLead": {
-      "iso": "Drag to orbit · tap a pin",
-      "front": "Front view",
-      "top": "Seen from above",
-      "fridge": "Tap a door or the freezer to open it",
-      "cooking": "Cooking station",
-      "pantry": "Dry goods in the cabinet over the fridge",
-      "scanner": "Camera follows the scan",
-      "calendar": "Dates on the wall",
-      "studio": "Tap a door or the freezer to open it",
-      "compartment": "Tap the pin again for the whole fridge"
-    },
-    "tapToExplore": "Tap to open the fridge in 3D",
-    "open3d": "Open the fridge in 3D",
-    "fridgeParts": "Open fridge parts",
     "sheet": "Drag to resize, tap to open further",
-    "viewAngle": "View angle",
     "sections": "Sections",
     "bar": {
       "overview": "Home",
@@ -340,7 +334,6 @@
       "recipes": "Cook",
       "meals": "Meals"
     },
-    "inventoryLead": "{count, plural, one {# item} other {# items}}, most urgent first",
     "zone": "Zone",
     "all": "All",
     "scannerTitle": "AI Scanner",
@@ -377,21 +370,15 @@
     "daysLeft": "{count, plural, one {# day left} other {# days left}}",
     "monthsLeft": "{count} months left",
     "search": "Search food",
-    "clearSearch": "Clear search",
     "filter": "Filter by freshness",
     "all": "All",
     "empty": "Nothing here right now",
     "noMatch": "No food matches this search",
     "freshnessOf": "Freshness of {name}",
-    "remove": "Remove {name}",
-    "details": "History and re-check of {name}"
+    "remove": "Remove {name}"
   },
   "focus": {
     "freshness": "Freshness",
-    "urgentFirst": "Most urgent first",
-    "urgentOrder": "Spoiled, then use soon",
-    "zoneAnalysis": "Zone Analysis",
-    "pickPin": "Pick a numbered pin in the model, or one of these",
     "lead": {
       "fridge": "Tap a door or the freezer in the model to open it",
       "cooking": "Recipes that use up what should be eaten first",
@@ -399,8 +386,6 @@
       "scanner": "Photograph what you bought, then check each item"
     },
     "items": "{count, plural, one {# item} other {# items}}",
-    "toUseSoon": "{count} to use soon",
-    "detectThenCheck": "Detection, then your check",
     "open": "Open {what}",
     "scanHistory": "Scan History",
     "latestScans": "Your latest scans",
@@ -410,8 +395,7 @@
       "processing": "analysing",
       "done": "done",
       "failed": "failed"
-    },
-    "startScan": "Start AI Scan"
+    }
   },
   "chat": {
     "title": "Kitchen assistant",
@@ -451,23 +435,12 @@
       "propose_shopping_items": "Preparing your shopping list…",
       "propose_profile_update": "Noting that…"
     },
-    "sources": "Sources",
-    "sourceCount": "{count, plural, one {# source} other {# sources}}",
-    "showSource": "Show source {n}",
-    "kind": {
-      "foodkeeper": "FoodKeeper",
-      "nutrition": "FoodData Central",
-      "kitchen": "Your kitchen",
-      "shopping": "Your shopping list",
-      "recipes": "The app's recipe book"
-    },
     "action": {
       "shopping": "Add to the shopping list: {items}",
       "profile": "Save to my nutrition profile: {items}",
       "done": "Done",
       "failed": "That did not work. Tap to try again"
     },
-    "removed": "{count, plural, one {# sentence was} other {# sentences were}} removed: a figure without a USDA source",
     "disclaimer": "General information from USDA data, not medical advice. When food looks, smells or feels off, or you are unsure, throw it out.",
     "failed": "Could not reach the assistant. Try again",
     "limit": "You have used today's messages. Try again tomorrow",
@@ -483,13 +456,7 @@
     "onTrack": "On track",
     "useSoonFirst": "Use soon first",
     "checkFridge": "Check your fridge",
-    "expiringNext": "Expiring Next",
-    "viewCalendar": "View calendar",
-    "spoiledLine": "{count} spoiled: discard, do not eat",
     "cookNow": "Cook now",
-    "zones": "Storage Zones",
-    "zonesLead": "Freshness per compartment",
-    "attention": "{count} need attention",
     "quick": "Quick Actions",
     "action": {
       "scanner": "Start AI scan",
@@ -531,12 +498,9 @@
     "foodName": "Food name",
     "name": "Name",
     "thisItem": "this item",
-    "keepsFor": "USDA FoodKeeper: {window}",
     "aiReview": "AI {value}% · Review",
     "noDate": "Pick a date",
-    "usdaHint": "USDA",
     "bestBeforeOf": "Best before for {name}",
-    "suggestedZone": "Suggested: {zone}",
     "confirmItem": "Confirm {name}",
     "zoneOf": "Where to keep {name}",
     "confirmAll": "Confirm all ({count})",
@@ -559,7 +523,6 @@
     "freshnessOf": "Freshness of {name}",
     "remove": "Remove {name}",
     "addItem": "Add an item",
-    "saveFailed": "Could not save. Try again",
     "saving": "Saving…",
     "confirmFirst": "Tick each item to confirm it first",
     "nameFirst": "Name every item first",
@@ -622,9 +585,6 @@
     "health": "Fridge health",
     "fresh": "fresh",
     "nothingAssessed": "Nothing checked yet",
-    "priority": "Use first",
-    "priorityLead": "Use soon, then the nearest dates",
-    "priorityEmpty": "Nothing needs using soon",
     "cookNow": "Suggest a recipe",
     "list": "In your kitchen",
     "listLead": "{count, plural, one {# item} other {# items}}, most urgent first",
@@ -642,13 +602,10 @@
       "reset": "Reset",
       "done": "Done"
     },
-    "everywhere": "Everywhere",
     "empty": "Nothing here. Scan or add food to fill it.",
-    "useSome": "Use some",
     "useAll": "Use all",
     "discard": "Discard",
     "inspector": "Preservation",
-    "inspectorEmpty": "Pick a food in the list to see how to keep it",
     "source": "USDA FoodKeeper · {record}",
     "noRecord": "USDA FoodKeeper has no record for this food",
     "noData": "No storage data",
@@ -663,13 +620,6 @@
     "noOtherZone": "FoodKeeper documents no other place for this food.",
     "history": "History & re-check",
     "use": "Use",
-    "closeInspector": "Close the inspector",
-    "view": "View",
-    "viewMap": "Map",
-    "viewList": "List",
-    "actionsFor": "Actions for {name}",
-    "emptyZone": "Empty",
-    "otherSections": "Other sections",
     "more": "+{count} more",
     "addedBy": "Put in by {name} · {date}",
     "filtersOn": "Filters, {count} on",
@@ -689,7 +639,6 @@
     "noDishes": "No suggested dishes to plan yet. Open Dishes so the AI can think of some first"
   },
   "meals": {
-    "draftTitle": "Log a meal",
     "logTitle": "Food log",
     "photo": "Take a photo",
     "byHand": "Type it in",
@@ -714,13 +663,10 @@
     "pickUsda": "No data yet: pick a USDA food",
     "uncounted": "{count, plural, one {# ingredient has} other {# ingredients have}} no USDA food yet and {count, plural, one {is} other {are}} not in the total",
     "disclaimer": "The AI guesses the grams and can be far off; correct them. This is an estimate, not medical advice.",
-    "saveFailed": "Could not save, try again",
     "cancel": "Cancel",
     "saving": "Saving…",
     "save": "Save to {day}",
     "today": "Today",
-    "prevDay": "Previous day",
-    "nextDay": "Next day",
     "empty": "No meals logged on this day.",
     "source": "Figures: USDA FoodData Central, for the grams you confirmed. An estimate, not medical advice.",
     "target": "Daily kcal target",
@@ -777,7 +723,8 @@
       "used": "{who} used {name}",
       "discarded": "{who} threw away {name}",
       "removed": "{who} removed a food from the kitchen",
-      "scanned": "{who} scanned {count, plural, one {# food} other {# foods}} into the fridge"
+      "scanned": "{who} scanned {count, plural, one {# food} other {# foods}} into the fridge",
+      "reminded": "{count, plural, one {Needs attention: {name}} other {# foods need attention: {name}}}"
     },
     "shopping": {
       "added": "{who} added {name} to the cart",
@@ -819,7 +766,8 @@
     "undo": "Undo",
     "rebuy": "Buy again",
     "newVersion": "A new version of the app is ready",
-    "reload": "Reload"
+    "reload": "Reload",
+    "accountDeleted": "Your account and data are deleted"
   },
   "home": {
     "hello": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}{name, select, none {} other {, {name}}}",
@@ -1027,9 +975,10 @@
       {
         "title": "How long it is kept, and deleting it",
         "lines": [
-          "Data is kept until you delete it or ask for your account to be deleted.",
+          "Data is kept until you delete it or delete your account.",
           "In the app you can delete food, meals, shopping list items and conversations with the assistant.",
-          "To delete your account with all its data and photos, or to get a copy of your data, email us from the address you sign in with. Requests are handled within 30 days.",
+          "To delete your account with all its data and photos: open Settings, Account, and press Delete account. It takes effect right away. If you share a kitchen, the food in it stays with the other members, under its owner's name.",
+          "If you cannot sign in, or want a copy of your data, email us from the address you sign in with. Requests are handled within 30 days.",
           "Photos are kept to improve recognition only if you turn that on in Settings, and you can turn it off at any time."
         ]
       },

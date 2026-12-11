@@ -49,7 +49,6 @@
       "Dry Goods": "Đồ khô",
       "Other": "Khác"
     },
-    "unknownError": "Có lỗi xảy ra, hãy thử lại",
     "loading": "Đang tải…",
     "close": "Đóng",
     "compartment": {
@@ -67,6 +66,18 @@
     "compartmentShort": {
       "freezer": "Ngăn đông",
       "chiller": "Ngăn mát"
+    },
+    "window": {
+      "day": "ngày",
+      "week": "tuần",
+      "month": "tháng",
+      "year": "năm",
+      "hour": "giờ",
+      "not recommended": "Không nên để ở đây",
+      "indefinitely": "Để được rất lâu",
+      "when ripe": "Khi đã chín",
+      "until ripe": "Đến khi chín",
+      "or until ripe": "hoặc đến khi chín"
     }
   },
   "signIn": {
@@ -107,8 +118,6 @@
     "themeSystem": "Theo máy",
     "themeLight": "Sáng",
     "themeDark": "Tối",
-    "toDark": "Chuyển sang giao diện tối",
-    "toLight": "Chuyển sang giao diện sáng",
     "privacy": "Quyền riêng tư",
     "privacyLead": "Ảnh bạn quét được gửi tới Google Gemini để phân tích và lưu trên Cloudinary",
     "consent": "Giúp cải thiện nhận diện",
@@ -152,7 +161,7 @@
     "ownerLocked": "Bếp của bạn đã có {count} thành viên nên bạn không vào bếp khác được. Muốn rời bếp, hãy xoá các thành viên trước",
     "remindBefore": "Nhắc trước",
     "remindDays": "{count} ngày",
-    "remindBeforeLead": "Số ngày trước hạn dùng thì nhắc, từ 8:00 sáng",
+    "remindBeforeLead": "Số ngày trước hạn dùng thì nhắc. Đồ vừa thêm được báo ngay, đồ cũ nhắc lúc 0 giờ khi vừa chạm hạn và 8:00 sáng",
     "back": "Quay lại",
     "group": {
       "account": "Tài khoản",
@@ -169,7 +178,18 @@
     "tour": "Xem lại hướng dẫn",
     "tourTitle": "Hướng dẫn nhanh",
     "tourLead": "Ba bước giới thiệu ứng dụng",
-    "privacyLink": "Chính sách quyền riêng tư"
+    "privacyLink": "Chính sách quyền riêng tư",
+    "deleteTitle": "Xoá tài khoản",
+    "deleteLead": "Xoá hẳn tài khoản cùng dữ liệu và ảnh của bạn",
+    "deleteOpen": "Xoá tài khoản…",
+    "deleteAsk": "Xoá tài khoản của bạn?",
+    "deleteForever": "Việc này không hoàn tác được. Ảnh, bữa ăn, lịch sử quét, trò chuyện với trợ lý và thông báo bị xoá ngay.",
+    "deleteAlone": "Bếp của bạn chỉ có một mình bạn, nên thực phẩm và danh sách mua sắm cũng bị xoá.",
+    "deleteShared": "Thực phẩm trong bếp chung ở lại với các thành viên khác.",
+    "deleteHeir": "Bạn là chủ bếp: {name} sẽ thay bạn làm chủ bếp.",
+    "deleteType": "Gõ {email} để xác nhận",
+    "deleteDo": "Xoá vĩnh viễn",
+    "deleteCancel": "Giữ tài khoản"
   },
   "push": {
     "title": "Nhắc nhở trên thiết bị này",
@@ -205,7 +225,6 @@
     "addPlaceholder": "Thêm món cần mua",
     "add": "Thêm món cần mua",
     "addButton": "Thêm",
-    "ranOut": "Vừa hết",
     "thrownAway": "đã bỏ",
     "usedUp": "đã dùng hết",
     "loading": "Đang tải…",
@@ -298,39 +317,14 @@
     "byMember": "Theo người"
   },
   "shell": {
-    "requestFailed": "Yêu cầu thất bại",
     "unreachable": "Không kết nối được máy chủ ({url}). Hãy bật backend rồi thử lại",
     "retry": "Thử lại",
-    "dismiss": "Ẩn",
     "notifications": "Thông báo",
     "notificationsUnread": "Thông báo: {count} chưa đọc",
     "unread": "{count} chưa đọc",
     "account": "Tài khoản",
     "accountOf": "Tài khoản: {name}",
-    "caption": {
-      "iso": "Studio căn bếp",
-      "front": "Studio căn bếp",
-      "top": "Studio căn bếp",
-      "calendar": "Bảng ghim",
-      "studio": "Studio tủ lạnh"
-    },
-    "captionLead": {
-      "iso": "Kéo để xoay · chạm vào ghim",
-      "front": "Nhìn chính diện",
-      "top": "Nhìn từ trên xuống",
-      "fridge": "Chạm cửa hoặc ngăn đông để mở",
-      "cooking": "Khu nấu ăn",
-      "pantry": "Đồ khô trong tủ trên tủ lạnh",
-      "scanner": "Camera theo dõi lượt quét",
-      "calendar": "Các mốc ngày trên tường",
-      "studio": "Chạm vào cửa hoặc ngăn đông để mở",
-      "compartment": "Chạm pin lần nữa để xem cả tủ"
-    },
-    "tapToExplore": "Chạm để mở tủ lạnh 3D",
-    "open3d": "Mở tủ lạnh 3D",
-    "fridgeParts": "Mở các phần tủ lạnh",
     "sheet": "Kéo để đổi cỡ, chạm để mở rộng",
-    "viewAngle": "Góc nhìn",
     "sections": "Mục",
     "bar": {
       "overview": "Trang chủ",
@@ -340,7 +334,6 @@
       "recipes": "Nấu ăn",
       "meals": "Bữa ăn"
     },
-    "inventoryLead": "{count} món, gấp nhất trước",
     "zone": "Khu vực",
     "all": "Tất cả",
     "scannerTitle": "Quét AI",
@@ -377,21 +370,15 @@
     "daysLeft": "Còn {count} ngày",
     "monthsLeft": "Còn {count} tháng",
     "search": "Tìm thực phẩm",
-    "clearSearch": "Xoá tìm kiếm",
     "filter": "Lọc theo độ tươi",
     "all": "Tất cả",
     "empty": "Hiện chưa có gì ở đây",
     "noMatch": "Không có món nào khớp",
     "freshnessOf": "Độ tươi của {name}",
-    "remove": "Xoá {name}",
-    "details": "Lịch sử và kiểm tra lại {name}"
+    "remove": "Xoá {name}"
   },
   "focus": {
     "freshness": "Độ tươi",
-    "urgentFirst": "Gấp nhất trước",
-    "urgentOrder": "Đã hỏng, rồi đến dùng sớm",
-    "zoneAnalysis": "Phân tích khu vực",
-    "pickPin": "Chọn một ghim có số trong mô hình, hoặc một mục dưới đây",
     "lead": {
       "fridge": "Chạm cửa hoặc ngăn đông trong mô hình để mở",
       "cooking": "Món ăn dùng hết những thứ cần ăn trước",
@@ -399,8 +386,6 @@
       "scanner": "Chụp đồ vừa mua, rồi kiểm tra từng món"
     },
     "items": "{count} món",
-    "toUseSoon": "{count} món cần dùng sớm",
-    "detectThenCheck": "Nhận diện, rồi bạn kiểm tra",
     "open": "Mở {what}",
     "scanHistory": "Lịch sử quét",
     "latestScans": "Các lượt quét gần nhất",
@@ -410,8 +395,7 @@
       "processing": "đang phân tích",
       "done": "xong",
       "failed": "lỗi"
-    },
-    "startScan": "Bắt đầu quét AI"
+    }
   },
   "chat": {
     "title": "Trợ lý bếp",
@@ -451,23 +435,12 @@
       "propose_shopping_items": "Đang chuẩn bị danh sách đi chợ…",
       "propose_profile_update": "Đang ghi nhận…"
     },
-    "sources": "Nguồn",
-    "sourceCount": "{count} nguồn",
-    "showSource": "Xem nguồn {n}",
-    "kind": {
-      "foodkeeper": "FoodKeeper",
-      "nutrition": "FoodData Central",
-      "kitchen": "Kho của bạn",
-      "shopping": "Danh sách đi chợ",
-      "recipes": "Sổ công thức của app"
-    },
     "action": {
       "shopping": "Thêm vào danh sách đi chợ: {items}",
       "profile": "Lưu vào hồ sơ dinh dưỡng: {items}",
       "done": "Đã xong",
       "failed": "Chưa được. Chạm để thử lại"
     },
-    "removed": "Đã gỡ {count} câu có số liệu không có nguồn USDA",
     "disclaimer": "Thông tin chung từ dữ liệu USDA, không phải tư vấn y tế. Khi đồ ăn có màu, mùi hoặc độ mềm lạ, hoặc bạn không chắc chắn, hãy bỏ đi.",
     "failed": "Không kết nối được trợ lý. Hãy thử lại",
     "limit": "Bạn đã dùng hết lượt nhắn hôm nay. Hãy thử lại ngày mai",
@@ -483,13 +456,7 @@
     "onTrack": "Ổn định",
     "useSoonFirst": "Dùng đồ sắp hỏng trước",
     "checkFridge": "Kiểm tra tủ lạnh",
-    "expiringNext": "Sắp đến hạn",
-    "viewCalendar": "Xem lịch",
-    "spoiledLine": "{count} món đã hỏng: nên bỏ, không ăn",
     "cookNow": "Nấu ngay",
-    "zones": "Khu vực bảo quản",
-    "zonesLead": "Độ tươi theo từng ngăn",
-    "attention": "{count} món cần chú ý",
     "quick": "Thao tác nhanh",
     "action": {
       "scanner": "Quét AI",
@@ -531,12 +498,9 @@
     "foodName": "Tên món",
     "name": "Tên",
     "thisItem": "món này",
-    "keepsFor": "USDA FoodKeeper: {window}",
     "aiReview": "AI {value}% · Cần xem lại",
     "noDate": "Chọn hạn dùng",
-    "usdaHint": "USDA",
     "bestBeforeOf": "Hạn dùng của {name}",
-    "suggestedZone": "Gợi ý: {zone}",
     "confirmItem": "Xác nhận {name}",
     "zoneOf": "Nơi cất {name}",
     "confirmAll": "Xác nhận tất cả ({count})",
@@ -559,7 +523,6 @@
     "freshnessOf": "Độ tươi của {name}",
     "remove": "Xoá {name}",
     "addItem": "Thêm một món",
-    "saveFailed": "Không lưu được. Hãy thử lại",
     "saving": "Đang lưu…",
     "confirmFirst": "Hãy tick xác nhận từng món trước",
     "nameFirst": "Hãy đặt tên cho mọi món trước",
@@ -622,9 +585,6 @@
     "health": "Sức khoẻ tủ lạnh",
     "fresh": "tươi",
     "nothingAssessed": "Chưa kiểm tra món nào",
-    "priority": "Dùng trước",
-    "priorityLead": "Món nên dùng sớm, rồi tới món gần hạn",
-    "priorityEmpty": "Chưa có món nào cần dùng gấp",
     "cookNow": "Gợi ý nấu ngay",
     "list": "Tủ của bạn",
     "listLead": "{count} món, gấp nhất trước",
@@ -642,13 +602,10 @@
       "reset": "Đặt lại",
       "done": "Xong"
     },
-    "everywhere": "Mọi ngăn",
     "empty": "Chưa có gì ở đây. Quét hoặc thêm đồ để bắt đầu.",
-    "useSome": "Dùng bớt",
     "useAll": "Dùng hết",
     "discard": "Bỏ",
     "inspector": "Bảo quản",
-    "inspectorEmpty": "Chọn một món trong danh sách để xem cách bảo quản",
     "source": "USDA FoodKeeper · {record}",
     "noRecord": "USDA FoodKeeper chưa có dữ liệu cho món này",
     "noData": "Chưa có dữ liệu bảo quản",
@@ -663,13 +620,6 @@
     "noOtherZone": "FoodKeeper không có nơi bảo quản nào khác cho món này.",
     "history": "Lịch sử & kiểm tra lại",
     "use": "Dùng",
-    "closeInspector": "Đóng bảng bảo quản",
-    "view": "Kiểu xem",
-    "viewMap": "Sơ đồ",
-    "viewList": "Danh sách",
-    "actionsFor": "Thao tác với {name}",
-    "emptyZone": "Trống",
-    "otherSections": "Ngăn khác",
     "more": "+{count} món",
     "addedBy": "{name} cất vào · {date}",
     "filtersOn": "Bộ lọc, đang bật {count}",
@@ -689,7 +639,6 @@
     "noDishes": "Chưa có món gợi ý nào để xếp. Mở Món gợi ý để AI nghĩ món trước"
   },
   "meals": {
-    "draftTitle": "Ghi bữa ăn",
     "logTitle": "Nhật ký ăn uống",
     "photo": "Chụp món ăn",
     "byHand": "Nhập tay",
@@ -714,13 +663,10 @@
     "pickUsda": "Chưa có dữ liệu, chọn món USDA để tính",
     "uncounted": "{count} nguyên liệu chưa chọn món USDA nên chưa được tính vào tổng",
     "disclaimer": "Số gram do AI ước lượng nên có thể sai nhiều; hãy sửa lại. Đây là ước tính, không phải tư vấn y tế.",
-    "saveFailed": "Không lưu được, hãy thử lại",
     "cancel": "Huỷ",
     "saving": "Đang lưu…",
     "save": "Lưu vào {day}",
     "today": "Hôm nay",
-    "prevDay": "Ngày trước",
-    "nextDay": "Ngày sau",
     "empty": "Chưa ghi bữa nào trong ngày này.",
     "source": "Số liệu: USDA FoodData Central (tính theo gram bạn xác nhận). Ước tính, không phải tư vấn y tế.",
     "target": "Mục tiêu kcal mỗi ngày",
@@ -777,7 +723,8 @@
       "used": "{who} vừa dùng {name}",
       "discarded": "{who} vừa bỏ {name}",
       "removed": "{who} vừa xoá một món trong tủ",
-      "scanned": "{who} vừa quét {count} món vào tủ"
+      "scanned": "{who} vừa quét {count} món vào tủ",
+      "reminded": "{count, plural, =1 {Cần để ý ngay: {name}} other {{count} món cần để ý ngay: {name}}}"
     },
     "shopping": {
       "added": "{who} vừa thêm {name} vào giỏ",
@@ -819,7 +766,8 @@
     "undo": "Hoàn tác",
     "rebuy": "Mua lại",
     "newVersion": "Đã có bản mới của ứng dụng",
-    "reload": "Tải lại"
+    "reload": "Tải lại",
+    "accountDeleted": "Đã xoá tài khoản và dữ liệu của bạn"
   },
   "home": {
     "hello": "{part, select, morning {Chào buổi sáng} afternoon {Chào buổi chiều} other {Chào buổi tối}}{name, select, none {} other {, {name}}}",
@@ -1027,9 +975,10 @@
       {
         "title": "Giữ bao lâu và cách xoá",
         "lines": [
-          "Dữ liệu được giữ đến khi bạn xoá hoặc yêu cầu xoá tài khoản.",
+          "Dữ liệu được giữ đến khi bạn xoá nó hoặc xoá tài khoản.",
           "Trong app, bạn tự xoá được thực phẩm, bữa ăn, món trong danh sách mua sắm và cuộc trò chuyện với trợ lý.",
-          "Muốn xoá tài khoản cùng toàn bộ dữ liệu và ảnh, hoặc muốn nhận bản sao dữ liệu: gửi email từ địa chỉ bạn dùng để đăng nhập. Yêu cầu được xử lý trong 30 ngày.",
+          "Muốn xoá tài khoản cùng toàn bộ dữ liệu và ảnh: vào Cài đặt, mục Tài khoản, bấm Xoá tài khoản. Việc xoá có hiệu lực ngay. Nếu bạn dùng chung bếp, thực phẩm trong bếp đó ở lại với các thành viên khác và đứng tên chủ bếp.",
+          "Không đăng nhập được, hoặc muốn nhận bản sao dữ liệu: gửi email từ địa chỉ bạn dùng để đăng nhập. Yêu cầu được xử lý trong 30 ngày.",
           "Ảnh dùng để cải thiện nhận diện chỉ được giữ khi bạn bật mục này trong Cài đặt, và bạn tắt lúc nào cũng được."
         ]
       },

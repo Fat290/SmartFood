@@ -5,6 +5,18 @@ export type ClientOptions = {
 };
 
 /**
+ * AccountDeletion
+ */
+export type AccountDeletion = {
+    /**
+     * Email
+     *
+     * The account's own email, typed again to confirm
+     */
+    email: string;
+};
+
+/**
  * ActionRead
  *
  * Something the assistant proposes; the app shows a button and only the user's tap writes anything.
@@ -3410,6 +3422,31 @@ export type UsersUpdateMeResponses = {
 };
 
 export type UsersUpdateMeResponse = UsersUpdateMeResponses[keyof UsersUpdateMeResponses];
+
+export type UsersDeleteMeData = {
+    body: AccountDeletion;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/delete';
+};
+
+export type UsersDeleteMeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UsersDeleteMeError = UsersDeleteMeErrors[keyof UsersDeleteMeErrors];
+
+export type UsersDeleteMeResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type UsersDeleteMeResponse = UsersDeleteMeResponses[keyof UsersDeleteMeResponses];
 
 export type UsersReadKitchenProfileData = {
     body?: never;
