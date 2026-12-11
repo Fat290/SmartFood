@@ -130,6 +130,18 @@ Most users are on a phone. v5 (2026-12-05): the room fills the screen behind eve
 - **Scan:** the first button is `Take photo` (`capture="environment"` opens the rear camera directly).
 - **Lists:** a food row puts name and shelf life on the first line and its controls on a second line when the row itself is under 32 rem (a container query: the 440 px desktop panel needs it too, 2026-12-05).
 
+## Responsive (user decisions 2026-12-11)
+
+| Screen | Content | Nav | Logo |
+|---|---|---|---|
+| Upright phone, < 768 px | bottom sheet, full width | icon bar + Scan at the foot | mark only |
+| Upright tablet, 768-1023 px | bottom sheet, centred, at most 640 px | the same bar with names | mark + name |
+| Phone held sideways (560-1023 px wide, at most 500 px high; `short:`) | side panel, `min(26rem, 52vw)`, full height | icon bar under the room | mark only |
+| 1024-1279 px | side panel, 520 / 800 px | top, right after the mark | mark only |
+| from 1280 px | side panel, 520 / 800 px | top, centred | mark + name |
+
+What is inside a panel follows the panel's width (`@container`), not the screen's. Sheets (cart, bell, settings, kitchen, assistant) fill a phone and are side sheets from 640 px (the assistant from 768). No text under 12 px, none cut where it carries advice ("check it before eating"), no scrollbar, no sideways scroll at 360 px. Both themes are checked at 360, 390, 768, 844x390, 1024, 1180, 1280, 1440 and 1920 px.
+
 ## v6 Simple HUD (user decision 2026-12-05, Figma page "v6 — Simple HUD")
 
 Supersedes the v5 Home layout, pins and angle bar below; the v5 tokens and stations stay.

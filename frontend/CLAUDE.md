@@ -12,6 +12,8 @@
 
 - **PWA (user decisions 2026-12-11)**: `lib/pwa.ts` (install prompt, iOS steps, icon shortcuts `/?open=scanner|inventory|cart`, the "new version" note that compares `NEXT_PUBLIC_VERSION`, the commit, with `GET /version`), `ui/InstallApp.tsx` (Settings, and a Home card on phones that stays closed once closed), `public/sw.js` + `public/offline.html`. Offline shows an error page only; no data is kept on the device. After changing `offline.html`, raise the cache number in `sw.js`.
 - **Privacy policy** (`/privacy`, public, `ui/Privacy.tsx`, texts under `privacy` in both i18n files): it states what the code does, so change it together with anything stored, sent to a third party or deletable.
+- **Responsive (user decisions 2026-12-11)**: three layouts, `lib/useIsMobile.ts`: the bottom sheet (upright phones; tablets get it centred, at most 640 px, with named tabs), a side panel with an icon bar for a phone held sideways (`short:` variant), the desktop HUD from 1024 px (below 1280 px the logo stands alone and the nav follows it). What is inside a panel sizes itself by the PANEL (`@container` in `AppShell.tsx`: `@lg:`, `@2xl:`, `@max-md:`), never by `sm:` / `lg:`; those are for the HUD and the dialogs. Text on rows in the panel sits on a milky tile in light mode (`--color-tile` under `.panel`).
+- Theme is chosen in Settings only (the HUD button was removed 2026-12-11, user request).
 - Check dialogs in a production build too (`pnpm build`, `next start`): development runs effects twice and hid a bug (the toggle mark missing in Settings).
 
 ## 2. Scanning & Human-in-the-Loop UX (UC1, UC11)
