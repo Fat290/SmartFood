@@ -40,12 +40,14 @@ function place(mark: HTMLElement | null, slide: boolean) {
 export function PillMark({ active, look = "bg-white shadow-lift" }: { active: unknown; look?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useGSAP(() => place(ref.current, true), { dependencies: [active] });
-  // The track changes size (web font loaded, window resized): follow without a slide
+  // The track changes size (web font loaded, window resized, its dialog opens): follow without a slide. The parent, not
+  // offsetParent: inside a dialog that is still closed there is none yet, so the mark never showed in Settings
+  // (production only: in development React runs effects twice, the second time after showModal)
   useGSAP(() => {
     const mark = ref.current;
-    if (!mark?.offsetParent) return;
+    if (!mark?.parentElement) return;
     const size = new ResizeObserver(() => place(mark, false));
-    size.observe(mark.offsetParent);
+    size.observe(mark.parentElement);
     return () => size.disconnect();
   });
   return (

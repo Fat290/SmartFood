@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Providers } from "@/app/providers";
 import { NotFound } from "@/components/ui/NotFound";
+import { PillMark } from "@/components/ui/PillMark";
+import { Privacy } from "@/components/ui/Privacy";
 import { PushToggle } from "@/components/ui/PushToggle";
 import { AuthGate } from "@/components/ui/SignIn";
 import { Toaster } from "@/components/ui/Toaster";
@@ -66,6 +68,39 @@ describe("NotFound", () => {
   it("leads back home", () => {
     renderApp(<NotFound />);
     expect(screen.getByRole("link", { hidden: true }).getAttribute("href")).toBe("/");
+  });
+});
+
+describe("PillMark", () => {
+  it("shows once its track appears, when it was mounted inside a closed dialog", () => {
+    let grew = () => {};
+    vi.stubGlobal("ResizeObserver", class { constructor(cb: () => void) { grew = cb; } observe() {} disconnect() {} });
+    const hidden = vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(null); // not laid out yet
+    const { container } = render(<div><PillMark active="a" /><button aria-pressed="true">A</button></div>);
+    const mark = container.querySelector<HTMLElement>(".pill-mark")!;
+    expect(mark.style.visibility).not.toBe("visible");
+    hidden.mockRestore();
+    grew(); // the dialog opens: the track gets its size
+    expect(mark.style.visibility).toBe("visible");
+  });
+});
+
+describe("Privacy", () => {
+  it("reads in both languages and gives a way to ask for deletion", async () => {
+    renderApp(<Privacy />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Privacy policy");
+    const sections = screen.getAllByRole("heading", { level: 2 }).length;
+    expect(screen.getByText(/Google Gemini receives/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Email us/ }).getAttribute("href")).toMatch(/^mailto:.+@/);
+    await userEvent.click(screen.getByRole("button", { name: "Tiếng Việt" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Chính sách quyền riêng tư");
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(sections);
+  });
+
+  it("is linked from the sign-in screen", async () => {
+    setSignedIn(false);
+    renderApp(<AuthGate>app</AuthGate>);
+    expect((await screen.findByRole("link", { name: "Privacy policy" })).getAttribute("href")).toBe("/privacy");
   });
 });
 

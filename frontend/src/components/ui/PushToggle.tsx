@@ -9,6 +9,7 @@ import {
   notificationsUnsubscribeMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { errorText } from "@/lib/auth";
+import { isIos, standalone } from "@/lib/pwa";
 
 /** VAPID keys travel as base64url; pushManager.subscribe wants the raw bytes. */
 function keyBytes(base64url: string) {
@@ -30,8 +31,6 @@ const bodyOf = (s: PushSubscription) => {
 const sameKey = (a: ArrayBuffer | null, b: Uint8Array) => !!a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i]);
 
 const supported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-const isIos = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
-const standalone = () => typeof window !== "undefined" && window.matchMedia("(display-mode: standalone)").matches;
 
 /** UC4 Web Push for this browser: reminders arrive as phone notifications even with the app closed. */
 export function PushToggle() {

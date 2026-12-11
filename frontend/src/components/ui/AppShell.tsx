@@ -46,6 +46,7 @@ import { ScanHistory } from "@/components/ui/ScanHistory";
 import { FridgeStudio } from "@/components/fridge/FridgeStudio";
 import { glassMoving } from "@/lib/LiquidGlass";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { openedAt } from "@/lib/pwa";
 import { setTheme, useDark } from "@/lib/theme";
 import { NotificationsSheet } from "@/components/ui/NotificationsSheet";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
@@ -630,12 +631,20 @@ export function AppShell() {
   const [settings, setSettings] = useState(false);
   const [notes, setNotes] = useState(false);
   const [chat, setChat] = useState(false);
-  const [cart, setCart] = useState(false);
+  const [cart, setCart] = useState(() => openedAt() === "cart"); // rendered in the browser only (AuthGate)
   const [kitchen, setKitchen] = useState(false);
   const touring = useSceneStore((s) => s.tour !== null);
   const c = useTranslations("chat");
   const k = useTranslations("kitchen");
   const today = format.dateTime(new Date(), { weekday: "long", day: "numeric", month: "long" });
+
+  // A shortcut on the app's icon (app/manifest.ts) opens a tab; the address is then put back, so a reload starts at Home
+  useEffect(() => {
+    const at = openedAt();
+    if (!at) return;
+    if ((TAB_IDS as string[]).includes(at)) useSceneStore.getState().setTab(at as Tab);
+    window.history.replaceState(null, "", "/");
+  }, []);
 
   // Opening: the bars drop in, then the panes pop up 18 px with a small overshoot, 60 ms apart; the camera flies in on
   // its own once the model loads

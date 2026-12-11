@@ -54,6 +54,20 @@ describe("AppShell", () => {
     await open(/^Account/);
   });
 
+  it("opens what a shortcut on the app's icon asks for, then forgets the address", async () => {
+    mockApi(readRoutes());
+    window.history.replaceState(null, "", "/?open=scanner");
+    const { unmount } = renderApp(<AppShell />);
+    await waitFor(() => expect(useSceneStore.getState().tab).toBe("scanner"));
+    expect(window.location.search).toBe("");
+    unmount();
+    reset();
+    window.history.replaceState(null, "", "/?open=cart");
+    renderApp(<AppShell />);
+    expect(await screen.findByRole("dialog", { name: /shopping/i })).toBeTruthy();
+    expect(useSceneStore.getState().tab).toBe("overview");
+  });
+
   it("switches light and dark from the HUD button", async () => {
     mockApi(readRoutes());
     const user = userEvent.setup();

@@ -25,6 +25,13 @@ describe("deploy config", () => {
     expect(withPorts).toEqual(["caddy"]);
   });
 
+  it("every NEXT_PUBLIC value the image takes is given by the workflow, the version included", () => {
+    const args = [...root("frontend/Dockerfile").matchAll(/^ARG (\w+)$/gm)].map((m) => m[1]);
+    expect(args).toContain("NEXT_PUBLIC_VERSION");
+    const workflow = root(".github/workflows/ci.yml");
+    for (const arg of args) expect(workflow).toContain(`${arg}=`);
+  });
+
   it("Caddy does not compress /api, which would hold back the assistant's server-sent events", () => {
     const caddy = root("Caddyfile");
     const api = caddy.slice(caddy.indexOf("handle /api/*"), caddy.indexOf("}", caddy.indexOf("handle /api/*")));

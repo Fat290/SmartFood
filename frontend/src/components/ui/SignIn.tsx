@@ -3,6 +3,7 @@
 import { PillMark } from "@/components/ui/PillMark";
 import { ShellSkeleton } from "@/components/ui/Skeleton";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import Script from "next/script";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Leaf } from "lucide-react";
@@ -157,6 +158,10 @@ function SignInScreen() {
             ) : null}
           </div>
         ) : null}
+
+        <Link href="/privacy" className="mx-auto text-[12px] font-medium leading-4 text-body underline underline-offset-4 hover:text-ink">
+          {t("privacy")}
+        </Link>
       </div>
     </main>
   );

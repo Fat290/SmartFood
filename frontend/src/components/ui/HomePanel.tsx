@@ -14,6 +14,7 @@ import { useIsMobile } from "@/lib/useIsMobile";
 import { foodIcon, useShelfLife } from "@/components/ui/FridgeInventory";
 import { daysUntil, useFoodStore, type FoodItem } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
+import { InstallCard } from "@/components/ui/InstallApp";
 import { HealthCard } from "@/components/fridge/HealthCard";
 import { ConsumptionChart } from "@/components/ui/OverviewBento";
 
@@ -207,7 +208,7 @@ const STEPS: { n: 1 | 2 | 3; Icon: LucideIcon }[] = [
 ];
 
 /** Nothing stored yet: how to begin, in three steps, and the scan button. */
-function EmptyKitchen() {
+function EmptyKitchen({ install }: { install: boolean }) {
   const t = useTranslations("home");
   const setTab = useSceneStore((s) => s.setTab);
   return (
@@ -243,6 +244,7 @@ function EmptyKitchen() {
           {t("byHand")}
         </button>
       </div>
+      {install ? <InstallCard /> : null}
     </div>
   );
 }
@@ -260,11 +262,12 @@ export function HomePanel() {
   const mobile = useIsMobile();
   const soon = items.filter((i) => i.freshness === "Semi-Fresh");
   const spoiled = items.filter((i) => i.freshness === "Rotten");
-  if (!loading && !error && items.length === 0) return <EmptyKitchen />;
+  if (!loading && !error && items.length === 0) return <EmptyKitchen install={mobile} />;
   return (
     <div className="flex flex-col gap-5">
       <Greeting />
       <HealthCard items={items.filter((i) => i.location !== "Pantry")} />
+      {mobile ? <InstallCard /> : null}
       {/* Used vs thrown away (also in Settings › Reports). Desktop: the shell floats it at the bottom left (2026-12-08) */}
       {mobile ? <ConsumptionChart /> : null}
       <section aria-label={t("today")} className="flex flex-col gap-2">

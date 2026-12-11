@@ -6,6 +6,7 @@ import { client } from "@/lib/api/generated/client.gen";
 import { errorText, isSignedIn, setSignedIn } from "@/lib/auth";
 import { I18nProvider, currentLocale } from "@/lib/i18n";
 import { errorNotice, successNotice } from "@/lib/notices";
+import { watchVersion } from "@/lib/pwa";
 import { toast } from "@/lib/toast";
 import { Toaster } from "@/components/ui/Toaster";
 import { LiquidGlass } from "@/lib/LiquidGlass";
@@ -44,10 +45,11 @@ registered.__sfgInterceptors = [requestId, responseId];
 /** One QueryClient per browser tab (useState, so a re-render never makes a second one). */
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }));
-  // PWA: the service worker shows pushed reminders (public/sw.js); registering it also makes the app installable
+  // PWA: the service worker shows pushed reminders and the offline page (public/sw.js)
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
   }, []);
+  useEffect(() => watchVersion(), []);
   return (
     <QueryClientProvider client={queryClient}>
       <I18nProvider>

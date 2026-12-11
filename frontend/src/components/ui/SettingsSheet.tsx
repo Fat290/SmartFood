@@ -1,7 +1,10 @@
 "use client";
 
+import { InstallApp } from "@/components/ui/InstallApp";
+import { LanguageSwitch } from "@/components/ui/LanguageSwitch";
 import { PillMark } from "@/components/ui/PillMark";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Bell, ChefHat, Compass, ChevronLeft, ChevronRight, LogOut, UserRound, X, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -15,7 +18,7 @@ import { authLogout } from "@/lib/api/generated/sdk.gen";
 import type { KitchenProfile } from "@/lib/api/generated/types.gen";
 import { errorText, setSignedIn } from "@/lib/auth";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
-import { LOCALES, setLocale, useLocale, type Locale } from "@/lib/i18n";
+import { useInstallWay } from "@/lib/pwa";
 import { setTheme, THEMES, useTheme } from "@/lib/theme";
 import { PushToggle } from "@/components/ui/PushToggle";
 import { ConsumptionChart } from "@/components/ui/OverviewBento";
@@ -136,6 +139,10 @@ function Account() {
             <span className="block text-body">{t("consentBody")}</span>
           </span>
         </label>
+        {/* A new tab: the policy is a page of its own, and the 3D room would load again on the way back */}
+        <Link href="/privacy" target="_blank" className="w-fit text-[13px] font-medium leading-5 underline underline-offset-4">
+          {t("privacyLink")}
+        </Link>
       </Section>
       {update.error ? <Failure error={update.error} /> : null}
     </>
@@ -264,26 +271,21 @@ function Failure({ error }: { error: unknown }) {
 
 function Language() {
   const t = useTranslations("settings");
-  const locale = useLocale();
   return (
     <Section title={t("language")}>
-      <div role="group" aria-label={t("language")} className="relative flex gap-0.5 rounded-full bg-ink/6 well p-1">
-        <PillMark active={locale} />
-        {(Object.keys(LOCALES) as Locale[]).map((l) => (
-          <button
-            key={l}
-            type="button"
-            lang={l}
-            aria-pressed={locale === l}
-            onClick={() => setLocale(l)}
-            className="relative h-9 flex-1 cursor-pointer rounded-full text-[13px] font-medium transition-[transform,background-color] hover:bg-white/60 active:scale-[0.97] aria-pressed:hover:bg-transparent"
-          >
-            {LOCALES[l]}
-          </button>
-        ))}
-      </div>
+      <LanguageSwitch />
     </Section>
   );
+}
+
+/** Gone once installed, and in browsers that cannot install. */
+function Install() {
+  const t = useTranslations("install");
+  return useInstallWay() ? (
+    <Section title={t("title")} lead={t("lead")}>
+      <InstallApp />
+    </Section>
+  ) : null;
 }
 
 const THEME_LABEL = { system: "themeSystem", light: "themeLight", dark: "themeDark" } as const;
@@ -329,6 +331,7 @@ function GroupBody({ group, onClose }: { group: Group; onClose: () => void }) {
         <Account />
         <Language />
         <Appearance />
+        <Install />
         <Section title={t("tourTitle")} lead={t("tourLead")}>
           <button
             type="button"

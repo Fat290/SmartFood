@@ -58,12 +58,14 @@ function Note({ toast, text, onShow }: { toast: Toast; text: string; onShow: (te
       <button type="button" onClick={onGone} aria-label={t("close")} className="-my-1 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-body hover:bg-pill hover:text-ink">
         <X size={16} strokeWidth={1.5} aria-hidden />
       </button>
-      <span
-        aria-hidden
-        onAnimationEnd={onGone}
-        style={{ animationPlayState: paused ? "paused" : "running" }}
-        className={`toast-bar absolute inset-x-0 bottom-0 h-[3px] origin-left ${bar}`}
-      />
+      {toast.stay ? null : (
+        <span
+          aria-hidden
+          onAnimationEnd={onGone}
+          style={{ animationPlayState: paused ? "paused" : "running" }}
+          className={`toast-bar absolute inset-x-0 bottom-0 h-[3px] origin-left ${bar}`}
+        />
+      )}
     </li>
   );
 }

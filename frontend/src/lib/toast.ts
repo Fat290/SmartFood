@@ -10,6 +10,7 @@ export type Toast = {
   text?: string; // a message already worded (API errors)
   who?: string; // the member it is about, for their initials disc
   action?: { key: string; run: () => void }; // a button on the note; `key` is an i18n key under "toast"
+  stay?: boolean; // stays until pressed or closed instead of running out in 5 s
   onGone?: () => void; // the note went without its button pressed: a write held back for "Undo" is sent now
 };
 
