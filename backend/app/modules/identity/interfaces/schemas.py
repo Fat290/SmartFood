@@ -70,6 +70,10 @@ class UserUpdate(BaseModel):
     reminder_hour: int | None = Field(None, ge=0, le=23, description="Raise reminders from this hour of the day, local time")
 
 
+class AccountDeletion(BaseModel):
+    email: str = Field(..., min_length=3, max_length=320, description="The account's own email, typed again to confirm")
+
+
 class MemberRead(BaseModel):
     id: uuid.UUID = Field(..., description="User id")
     full_name: str = Field(..., description="Display name")

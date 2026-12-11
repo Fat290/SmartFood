@@ -46,11 +46,13 @@ class WebPushSender:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def __call__(self, user_id: uuid.UUID, message: str) -> None:
+    async def __call__(self, user_id: uuid.UUID, message: dict[str, str]) -> None:
+        """`message`: the text per language. The server does not know each device's language, so both go and the service
+        worker shows the one its app is set to (public/sw.js)."""
         if not enabled():
             return
         subs = (await self.session.scalars(select(PushSubscription).where(PushSubscription.user_id == user_id))).all()
-        payload = json.dumps({"title": "Smart Food Guardian", "body": message, "url": "/"})
+        payload = json.dumps({"title": "Smart Food Guardian", "body": message["en"], "texts": message, "url": "/"})
         for s in subs:
             info = {"endpoint": s.endpoint, "keys": {"p256dh": s.p256dh, "auth": s.auth}}
             try:

@@ -17,7 +17,11 @@ from app.modules.identity.domain.entities import (
     default_household_name,
     normalize_code,
 )
-from app.modules.identity.domain.repositories import HouseholdRepository, UserRepository
+from app.modules.identity.domain.repositories import (
+    AccountData,
+    HouseholdRepository,
+    UserRepository,
+)
 
 # Ports to the inventory context (same transaction, no commit):
 # give a new household its default fridge and pantry
@@ -152,6 +156,32 @@ async def _detach(
     await households.set_member(member.id, new_id, "owner")
     if member.household_role == "owner":
         await households.set_member(others[0].id, household.id, "owner")
+
+
+async def delete_account(
+    users: UserRepository, households: HouseholdRepository, data: AccountData, user_id: uuid.UUID, email: str, demo_email: str
+) -> tuple[Household, list[str]]:
+    """Delete the account for good, confirmed by its own email typed again (a Google-only account has no password).
+    Alone in the kitchen: the kitchen goes too. With others: its food stays and the longest-standing member takes over
+    from an owner (user decisions 2026-12-11). Returns the kitchen they left and their photos, to delete once this is
+    committed."""
+    me = await get_me(users, user_id)
+    if email.strip().lower() != me.email:
+        raise InvalidInput("This is not the email of your account")
+    if me.email == demo_email:
+        raise Forbidden("The demo account is shared by everyone who tries the app and cannot be deleted")
+    await data.lock(me.household_id)
+    household = await get_household(users, households, user_id)
+    others = [m for m in household.members if m.id != user_id]
+    if others and not any(m.role == "owner" for m in others):
+        await households.set_member(others[0].id, household.id, "owner")
+    photos = await data.photos(user_id)
+    await data.hand_over(user_id)
+    await data.delete_user(user_id)
+    if not others:
+        await households.delete(household.id)
+    await users.commit()
+    return household, photos
 
 
 async def join_household(

@@ -33,8 +33,8 @@ class AdvisoryRepository(Protocol):
     async def save_prediction(self, entry_id: uuid.UUID, p: Prediction) -> None: ...
     async def latest_use_by(self, entry_ids: list[uuid.UUID]) -> dict[uuid.UUID, date]: ...
     async def members(
-        self,
-    ) -> list[tuple[uuid.UUID, uuid.UUID, int, int]]: ...  # (user, household, days before, hour) of every user
+        self, household_id: uuid.UUID | None = None
+    ) -> list[tuple[uuid.UUID, uuid.UUID, int, int]]: ...  # (user, household, days before, hour) of everyone, or one household
     async def notified_since(self, user_id: uuid.UUID, since: datetime) -> set[tuple[uuid.UUID, str]]: ...  # (entry, type) pairs
     async def add_notification(
         self,
@@ -166,8 +166,9 @@ async def calendar(
     return dict(sorted(days.items()))
 
 
-# Port to the notification context: deliver one reminder to the user's devices (Web Push); failures never raise
-Push = Callable[[uuid.UUID, str], Awaitable[None]]
+# Port to the notification context: deliver one message (language -> text) to the user's devices (Web Push); failures
+# never raise
+Push = Callable[[uuid.UUID, dict[str, str]], Awaitable[None]]
 
 
 async def generate_notifications(
@@ -178,29 +179,34 @@ async def generate_notifications(
     today: date,
     push: Push | None = None,
     remind_days: int = notify.REMIND_DAYS,
-) -> int:
-    """UC4: one reminder per user, entry and type per day at most; each household member gets their own.
-    Returns how many were created."""
+    only: set[uuid.UUID] | None = None,
+    reached_today: bool = False,
+) -> list[notify.Due]:
+    """UC4: one reminder per user, entry and type per day at most; each household member gets their own. `only`: just
+    these entries (they were added or changed this moment). `reached_today`: just food whose day has come today.
+    Returns what was created; all of it goes out as one push."""
     start = datetime.combine(today, datetime.min.time()).astimezone()
-    created: list[str] = []
+    created: list[notify.Due] = []
     done = await advisory.notified_since(user_id, start)  # one query, not one per entry
     for e in await entries.list(household_id, None, "active", None):
+        left = inventory_rules.days_left(e, today)
+        if (only is not None and e.id not in only) or (reached_today and not notify.just_reached(e.freshness_state, left, remind_days)):
+            continue
         checked = (today - e.freshness_checked_at.date()).days if e.freshness_checked_at else None
         d = notify.due(
             e.name,
             e.freshness_state,
-            inventory_rules.days_left(e, today),
+            left,
             checked,
             remind_days,
         )
         if d and (e.id, d.type) not in done:
             await advisory.add_notification(user_id, e.id, d.type, d.message, datetime.now().astimezone())
-            created.append(d.message)
+            created.append(d)
     await advisory.commit()
-    if push:
-        for message in created:
-            await push(user_id, message)
-    return len(created)
+    if push and created:
+        await push(user_id, notify.digest(created))
+    return created
 
 
 async def list_notifications(

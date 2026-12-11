@@ -4,10 +4,11 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Query, Response, status
 
 from app.core import events
 from app.core.deps import CurrentHouseholdId, CurrentUserId, PageOffset, SessionDep
+from app.modules.advisory.infrastructure.scheduler import remind_now
 from app.modules.inventory.application import use_cases
 from app.modules.inventory.domain import rules
 from app.modules.inventory.domain.entities import Entry, EntryStatus, Outcome
@@ -86,7 +87,7 @@ async def list_entries(
 
 @inventory_router.post("/entries", response_model=EntryRead, status_code=status.HTTP_201_CREATED)
 async def create_entry(
-    body: EntryCreate, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId
+    body: EntryCreate, background: BackgroundTasks, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId
 ) -> EntryRead:
     """Add food to a section. Unit and best-before default from the catalogue."""
     new = use_cases.NewEntry(**{**body.model_dump(), "quantity": Decimal(str(body.quantity))})
@@ -94,12 +95,18 @@ async def create_entry(
         SqlEntryRepository(session), SqlStorageRepository(session), SqlCatalogRepository(session), household_id, user_id, new
     )
     events.publish(household_id, user_id, "stock", "added", entry.name)
+    background.add_task(remind_now, household_id, user_id, [entry.id])
     return entry_read(entry)
 
 
 @inventory_router.patch("/entries/{entry_id}", response_model=EntryRead)
 async def update_entry(
-    entry_id: uuid.UUID, body: EntryUpdate, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId
+    entry_id: uuid.UUID,
+    body: EntryUpdate,
+    background: BackgroundTasks,
+    session: SessionDep,
+    household_id: CurrentHouseholdId,
+    user_id: CurrentUserId,
 ) -> EntryRead:
     """Change the fields sent, e.g. a freshness override or a move to another section."""
     changes = body.model_dump(exclude_unset=True, exclude={"rechecked"})
@@ -109,6 +116,8 @@ async def update_entry(
         SqlEntryRepository(session), SqlStorageRepository(session), household_id, user_id, entry_id, changes, rechecked=body.rechecked
     )
     events.publish(household_id, user_id, "stock", "updated", entry.name)
+    if changes.keys() & {"freshness_state", "expiry_date"}:
+        background.add_task(remind_now, household_id, user_id, [entry_id])
     return entry_read(entry)
 
 

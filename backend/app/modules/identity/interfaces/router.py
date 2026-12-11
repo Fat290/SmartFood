@@ -1,8 +1,9 @@
 import asyncio
+import logging
 import uuid
 from dataclasses import asdict
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,11 +14,13 @@ from app.core.rate_limit import Limit
 from app.modules.identity.application import use_cases
 from app.modules.identity.domain.entities import Household, UserAccount
 from app.modules.identity.infrastructure import google
+from app.modules.identity.infrastructure.account_data import SqlAccountData
 from app.modules.identity.infrastructure.repository import (
     SqlHouseholdRepository,
     SqlUserRepository,
 )
 from app.modules.identity.interfaces.schemas import (
+    AccountDeletion,
     AuthResponse,
     GoogleLoginRequest,
     HouseholdRead,
@@ -33,6 +36,9 @@ from app.modules.identity.interfaces.schemas import (
 
 # Identity -> inventory is the only direction: inventory never imports identity, so there is no import cycle
 from app.modules.inventory.infrastructure.repository import SqlStorageRepository
+from app.modules.recognition.infrastructure.storage import get_storage
+
+log = logging.getLogger(__name__)
 
 # Keyed by email / user, not IP: behind the reverse proxy every request comes from the proxy's address
 LOGINS = Limit(10, 15 * 60, "Too many sign-in attempts for this email; wait 15 minutes")
@@ -70,6 +76,10 @@ def _signed_in(response: Response, token: str) -> None:
     )  # fmt: skip
 
 
+def _signed_out(response: Response) -> None:
+    response.delete_cookie(SESSION_COOKIE, httponly=True, secure=settings.env == "production", samesite="lax", path="/")
+
+
 @auth_router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 async def register(body: RegisterRequest, request: Request, response: Response, session: SessionDep) -> AuthResponse:
     """Create an account with its own household (default Refrigerator and Pantry), and sign in.
@@ -103,7 +113,7 @@ async def google_login(body: GoogleLoginRequest, response: Response, session: Se
 @auth_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(response: Response) -> None:
     """Sign the browser out: the session cookie is cleared (a script cannot do it, the cookie is httpOnly)."""
-    response.delete_cookie(SESSION_COOKIE, httponly=True, secure=settings.env == "production", samesite="lax", path="/")
+    _signed_out(response)
 
 
 @users_router.get("/me", response_model=UserRead)
@@ -117,6 +127,31 @@ async def update_me(body: UserUpdate, session: SessionDep, user_id: CurrentUserI
     """Change the display name, the UC14 consent to keep corrected crops for retraining, or the reminder settings."""
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     return _user(await use_cases.update_me(SqlUserRepository(session), user_id, changes))
+
+
+async def _drop_photos(urls: list[str]) -> None:
+    """After the account is gone. One failure must not keep the rest: it is logged, to be deleted by hand."""
+    store = get_storage()
+    for url in urls:
+        try:
+            await store.delete(url)
+        except Exception:
+            log.exception("Could not delete a photo of a deleted account: %s", url)
+
+
+# POST, not DELETE: it carries a body, which some proxies drop from a DELETE
+@users_router.post("/me/delete", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_me(
+    body: AccountDeletion, response: Response, background: BackgroundTasks, session: SessionDep, user_id: CurrentUserId
+) -> None:
+    """Delete the account, its data and its photos for good. Food in a shared kitchen stays with the people left."""
+    users, households, _ = _repos(session)
+    left, photos = await use_cases.delete_account(
+        users, households, SqlAccountData(session), user_id, body.email, settings.demo_user_email
+    )
+    background.add_task(_drop_photos, photos)
+    events.publish(left.id, user_id, "household", "left")
+    _signed_out(response)
 
 
 @users_router.get("/me/kitchen-profile", response_model=KitchenProfile)

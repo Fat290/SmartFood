@@ -62,15 +62,12 @@ class SqlAdvisoryRepository:
         return {e: d for e, d in rows.all() if d is not None}
 
     # Notifications ------------------------------------------------------------------------------------------------
-    async def members(self) -> list[tuple[uuid.UUID, uuid.UUID, int, int]]:
-        rows = await self.session.execute(
-            select(
-                User.id,
-                User.household_id,
-                User.reminder_days_before,
-                User.reminder_hour,
-            )
-        )
+    async def members(self, household_id: uuid.UUID | None = None) -> list[tuple[uuid.UUID, uuid.UUID, int, int]]:
+        """(user, household, days before, hour) of everyone, or of one household."""
+        q = select(User.id, User.household_id, User.reminder_days_before, User.reminder_hour)
+        if household_id is not None:
+            q = q.where(User.household_id == household_id)
+        rows = await self.session.execute(q)
         return [(u, h, d, hour) for u, h, d, hour in rows.all()]
 
     async def notified_since(self, user_id: uuid.UUID, since: datetime) -> set[tuple[uuid.UUID, str]]:

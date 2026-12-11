@@ -34,6 +34,7 @@ services:
     env_file: .env
     environment:
       ENV: production
+      TZ: ICT-7 # Vietnam, for date.today(): in UTC every day began at 7 in the morning. This form needs no tzdata
       AUTH_DEV_FALLBACK: "false"
       DATABASE_URL: postgresql+asyncpg://sfg:${POSTGRES_PASSWORD}@postgres:5432/sfg
       CORS_ORIGINS: '["https://${DOMAIN}"]'

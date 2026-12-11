@@ -110,8 +110,8 @@ async def test_shelf_life_calendar_reminders_recipes_assistant(client: httpx.Asy
 
         async with SessionLocal() as s:
             repo, entries = SqlAdvisoryRepository(s), SqlEntryRepository(s)
-            assert await use_cases.generate_notifications(repo, entries, user_id, household_id, date.today()) >= 2
-            assert await use_cases.generate_notifications(repo, entries, user_id, household_id, date.today()) == 0  # once a day
+            # Told the moment they were added (2026-12-11), so the daily run adds nothing: once a day
+            assert await use_cases.generate_notifications(repo, entries, user_id, household_id, date.today()) == []
         notes = (await client.get("/advisory/notifications?unread_only=true", headers=auth)).json()
         spoiled = next(n for n in notes if n["type"] == "spoilage_alert")
         assert spoiled["message"] == "Milk is spoiled: discard, do not eat"

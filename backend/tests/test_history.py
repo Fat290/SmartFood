@@ -40,7 +40,8 @@ async def test_history_recheck_and_category(client: httpx.AsyncClient) -> None: 
 
 
 def test_recheck_reminder_replaces_use_soon_when_stale() -> None:
-    assert notifications.due("Banana", "Semi-Fresh", None, 1) == notifications.Due("expiry_reminder", "Banana: use soon")
+    fresh = notifications.due("Banana", "Semi-Fresh", None, 1)
+    assert fresh is not None and (fresh.type, fresh.message) == ("expiry_reminder", "Banana: use soon")
     stale = notifications.due("Banana", "Semi-Fresh", None, 3)
     assert stale is not None and stale.type == "recheck_reminder" and "3 days" in stale.message
     spoiled = notifications.due("Milk", "Rotten", None, 9)
