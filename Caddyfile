@@ -1,0 +1,11 @@
+# HTTPS for {$DOMAIN} (Let's Encrypt, renewed by Caddy). One origin: the API under /api, the app everywhere else,
+# so the session cookie and CORS need nothing more (deploy-5.0)
+{$DOMAIN} {
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		encode zstd gzip # not on /api: compressing would hold back the assistant's server-sent events
+		reverse_proxy frontend:3000
+	}
+}

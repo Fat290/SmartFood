@@ -1,0 +1,56 @@
+# Production on the VPS (deploy-5.0). Lives in ~/sfg next to Caddyfile, .env and models_onnx/ (deploy/README.md).
+# Only Caddy publishes ports; Postgres and the two apps are reachable inside the compose network only.
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificates: keep, or Let's Encrypt rate limits hit on every rebuild
+      - caddy_config:/config
+    depends_on: [backend, frontend]
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sfg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: sfg
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sfg -d sfg"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX in .env}-backend:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ENV: production
+      AUTH_DEV_FALLBACK: "false"
+      DATABASE_URL: postgresql+asyncpg://sfg:${POSTGRES_PASSWORD}@postgres:5432/sfg
+      CORS_ORIGINS: '["https://${DOMAIN}"]'
+      PUBLIC_BASE_URL: https://${DOMAIN}
+      ONNX_MODELS_DIR: /models
+      FORWARDED_ALLOW_IPS: "*" # only Caddy can reach this container
+    volumes:
+      - ./models_onnx:/models:ro # ml/ is not in git: copied once with scp
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    image: ${IMAGE_PREFIX}-frontend:latest
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

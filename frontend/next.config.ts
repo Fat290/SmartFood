@@ -9,7 +9,9 @@ const DEV = process.env.NODE_ENV !== "production";
 const LAN_API = DEV && !process.env.NEXT_PUBLIC_API_URL ? " http://*:8000" : "";
 const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ""} https://accounts.google.com`, // dev: React refresh evals
+  // wasm-unsafe-eval: the 3D kitchen's meshopt decoder compiles WebAssembly (without it the production page crashes;
+  // dev hid it behind unsafe-eval). It allows wasm only, not JS eval
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${DEV ? " 'unsafe-eval'" : ""} https://accounts.google.com`, // dev: React refresh evals
   "style-src 'self' 'unsafe-inline' https://accounts.google.com",
   // Photos: blob previews, local media from the backend, Cloudinary, Open Food Facts product shots, Google avatars
   `img-src 'self' data: blob: ${API}${LAN_API} https://res.cloudinary.com https://images.openfoodfacts.org https://*.googleusercontent.com`,
@@ -33,6 +35,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // Docker image (deploy-5.0): .next/standalone holds a minimal server.js with only the node_modules it needs
+  output: "standalone",
   cacheComponents: true,
   // next dev serves its client code only to localhost unless listed: a phone on the home Wi-Fi got the server HTML but
   // no JS, so the app stayed on its loading skeleton (the 3D kitchen never loaded). Private LAN addresses only
