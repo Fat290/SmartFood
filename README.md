@@ -108,7 +108,7 @@ Sao chép từ `backend/.env.example`. Không bao giờ commit file `.env`.
 | Biến | Để trống thì |
 |---|---|
 | `GEMINI_API_KEY` | Quét ảnh dùng model giả (mock); trợ lý bếp không trả lời |
-| `GEMINI_MODEL` | Mặc định `gemini-3.1-flash-lite` |
+| `GEMINI_MODEL` | Mặc định `gemini-3.5-flash-lite` |
 | `CLOUDINARY_URL` | Ảnh quét lưu ở `backend/media/`, server dev phục vụ tại `/media` |
 | `GOOGLE_CLIENT_ID` | Ẩn nút đăng nhập Google (phải trùng với `NEXT_PUBLIC_GOOGLE_CLIENT_ID` của frontend) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Không có Web Push, nhắc nhở chỉ hiện trong app. Tạo khoá: `uv run python -m scripts.gen_vapid` |

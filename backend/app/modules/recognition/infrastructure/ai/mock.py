@@ -10,7 +10,7 @@ class MockVisionInference:
     model = "mock"
     task_type = "vision_llm"
 
-    async def analyse(self, image: bytes, mime_type: str) -> list[DetectedFood]:
+    async def analyse(self, image: bytes) -> list[DetectedFood]:
         await asyncio.sleep(1.5)  # long enough for the frontend to show its analysing state
         return [
             DetectedFood("Basil", "Vegetables", Box(0.042, 0.196, 0.183, 0.322), 0.62, 0.62, "Semi-Fresh", 0.58, "vision_llm"),

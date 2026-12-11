@@ -76,7 +76,7 @@ class GeminiCookWriter:
         self._client = gemini.client()
 
     async def dishes(self, prompt: str, shown: list[Stock], servings: int) -> list[Dish]:
-        found = await gemini.ask_json(self._client, self.model, prompt, None, "", DishList)
+        found = await gemini.ask_json(self._client, self.model, prompt, None, DishList)
 
         def entry(n: int) -> uuid.UUID | None:
             return shown[n - 1].entry_id if 1 <= n <= len(shown) else None

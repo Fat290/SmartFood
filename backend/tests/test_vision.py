@@ -7,13 +7,14 @@ from pathlib import Path
 import httpx
 import numpy as np
 import pytest
+from google.genai import types
 from PIL import Image
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core import gemini as core_gemini
 from app.core.db import SessionLocal
-from app.core.exceptions import InvalidInput
+from app.core.exceptions import InvalidInput, NotFound
 from app.main import app
 from app.modules.recognition.domain import rules
 from app.modules.recognition.domain.entities import Box, DetectedFood, Freshness
@@ -255,7 +256,7 @@ async def test_a_failed_cross_check_keeps_only_the_surer_boxes() -> None:
             raise TimeoutError
 
     tiered = TieredVisionInference(Detector(), "test", {}, {}, Failing(), 1)  # type: ignore[arg-type]
-    assert [d.name for d in await tiered.analyse(b"", "image/jpeg")] == ["Beef"]
+    assert [d.name for d in await tiered.analyse(b"")] == ["Beef"]
 
 
 async def test_tiered_on_the_real_models() -> None:
@@ -266,7 +267,7 @@ async def test_tiered_on_the_real_models() -> None:
         pytest.skip("No ONNX models on this machine")
     inference = load_tiered(models, None, 10)
     assert inference is not None
-    found = await inference.analyse(clean_image(photo.read_bytes())[0], "image/jpeg")
+    found = await inference.analyse(clean_image(photo.read_bytes())[0])
     assert found and all(0 <= d.box.x <= 1 and 0 < d.box.width <= 1 and rules.needs_confirmation(d) for d in found)
 
 
@@ -282,36 +283,44 @@ def _gemini_with(errors: list[Exception]) -> tuple[GeminiVisionInference, list[i
     """GeminiVisionInference whose client raises `errors` one by one, then answers an empty scan."""
     calls: list[int] = []
 
-    async def create(**_: object) -> object:
+    async def create(*, contents: types.UserContent, **_: object) -> object:
+        assert contents.parts and contents.parts[0].inline_data and contents.parts[1].text  # the photo goes first
         calls.append(1)
         if errors:
             raise errors.pop(0)
-        return type("Interaction", (), {"output_text": '{"items": []}'})()
+        return type("Reply", (), {"text": '{"items": []}'})()
 
     g = GeminiVisionInference.__new__(GeminiVisionInference)
     g.model = "test"
-    g._client = type("C", (), {"aio": type("A", (), {"interactions": type("I", (), {"create": staticmethod(create)})})})()
+    g._client = type("C", (), {"aio": type("A", (), {"models": type("M", (), {"generate_content": staticmethod(create)})})})()
     return g, calls
 
 
 async def test_gemini_retries_only_when_overloaded(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(core_gemini, "RETRY_DELAYS", (0.0, 0.0))
     g, calls = _gemini_with([_Overloaded(), _Overloaded()])
-    assert await g.analyse(b"x", "image/jpeg") == [] and len(calls) == 3  # two 503s, then the answer
+    assert await g.analyse(jpeg_with_gps()) == [] and len(calls) == 3  # two 503s, then the answer
     g, calls = _gemini_with([_Overloaded(), _Overloaded(), _Overloaded()])
     with pytest.raises(_Overloaded):
-        await g.analyse(b"x", "image/jpeg")
+        await g.analyse(jpeg_with_gps())
     assert len(calls) == 3  # gives up after the last delay
     g, calls = _gemini_with([_RateLimited()])
     with pytest.raises(_RateLimited):
-        await g.analyse(b"x", "image/jpeg")
+        await g.analyse(jpeg_with_gps())
     assert len(calls) == 1  # quota: never retried
+
+
+def test_gemini_gets_a_small_photo() -> None:
+    buf = io.BytesIO()
+    Image.new("RGB", (1920, 1440), "green").save(buf, "JPEG")
+    with Image.open(io.BytesIO(core_gemini.shrink(buf.getvalue()))) as small:
+        assert small.format == "JPEG" and small.size == (1024, 768)
 
 
 class InstantMock(MockVisionInference):
     """The mock without its delay, two items only."""
 
-    async def analyse(self, image: bytes, mime_type: str) -> list[DetectedFood]:
+    async def analyse(self, image: bytes) -> list[DetectedFood]:
         return [
             DetectedFood("Basil", "Vegetables", Box(0.04, 0.2, 0.18, 0.32), 0.62, 0.62, "Semi-Fresh", 0.58, "vision_llm"),
             DetectedFood("Lemon", "Fruit", Box(0.4, 0.3, 0.09, 0.12), 0.94, 0.94, "Fresh", 0.9, "vision_llm"),
@@ -330,6 +339,37 @@ async def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AsyncIterat
     monkeypatch.setattr(storage, "get_storage", lambda: storage.LocalImageStorage(str(tmp_path), "http://test"))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1") as c:
         yield c
+
+
+async def test_the_analysis_does_not_wait_for_the_upload(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    started, cancelled = asyncio.Event(), asyncio.Event()
+
+    class Slow(InstantMock):
+        async def analyse(self, image: bytes) -> list[DetectedFood]:
+            started.set()
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+            return []
+
+    class BrokenStorage:
+        async def save(self, *_: object, **__: object) -> str:
+            await asyncio.wait_for(started.wait(), 5)  # the analysis is already running
+            raise NotFound("no storage")
+
+    monkeypatch.setattr(ai, "get_inference", Slow)
+    monkeypatch.setattr(storage, "get_storage", BrokenStorage)
+    email = f"scan-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await client.post("/auth/register", json={"full_name": "Scan", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        r = await client.post("/vision/scans", headers=auth, files={"file": ("f.jpg", jpeg_with_gps(), "image/jpeg")})
+        assert r.status_code == 404
+        await asyncio.wait_for(cancelled.wait(), 5)  # no Gemini call left running for a photo that was not stored
+    finally:
+        await delete_accounts(email)
 
 
 async def test_scan_review_confirm(client: httpx.AsyncClient) -> None:
@@ -422,5 +462,5 @@ async def test_a_hanging_cross_check_is_asked_again() -> None:
             return _check(_answer(0, True, "Beef", "Fresh", "Meat"))
 
     tiered = TieredVisionInference(Detector(), "test", {}, {}, HangsOnce(), 0.2)  # type: ignore[arg-type]
-    found = await tiered.analyse(b"", "image/jpeg")
+    found = await tiered.analyse(b"")
     assert len(calls) == 2 and found[0].llm is not None and found[0].llm.name == "Beef"

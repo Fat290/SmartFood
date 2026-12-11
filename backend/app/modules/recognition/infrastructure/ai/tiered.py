@@ -141,27 +141,27 @@ class TieredVisionInference:
             items.append(OnnxItem(box, label, conf, branch, clf.classify(crop(image, box)) if clf else None))
         return items
 
-    async def analyse(self, image: bytes, mime_type: str) -> list[DetectedFood]:
+    async def analyse(self, image: bytes) -> list[DetectedFood]:
         found = await asyncio.to_thread(self._onnx, image)
         check = None
         if self._checker is not None:
             try:
-                check = await self._cross_check(self._checker, image, mime_type, found)
+                check = await self._cross_check(self._checker, image, found)
             except Exception:  # quota, overload, timeout, bad JSON: keep the ONNX result, the user confirms it all
                 log.warning("Gemini cross-check failed; ONNX result only", exc_info=True)
                 # the low box threshold counted on Gemini to drop the wrong boxes: without it, keep only the surer ones
                 found = [o for o in found if o.confidence >= DETECT_CONF_ALONE]
         return await asyncio.to_thread(merge, found, check, lambda name, box: self._judge(image, name, box))
 
-    async def _cross_check(self, checker: GeminiVisionInference, image: bytes, mime_type: str, found: list[OnnxItem]) -> CrossCheck:
+    async def _cross_check(self, checker: GeminiVisionInference, image: bytes, found: list[OnnxItem]) -> CrossCheck:
         # Free-tier Gemini sometimes leaves a request hanging for the whole client timeout (2026-12-04: 1 call in 4 hung
         # 90 s, the others answered in 3-15 s): give up on a slow try at half the budget and ask once more
         boxes = [(o.label, o.box) for o in found]
         try:
-            return await asyncio.wait_for(checker.cross_check(image, mime_type, boxes), self._check_timeout / 2)
+            return await asyncio.wait_for(checker.cross_check(image, boxes), self._check_timeout / 2)
         except TimeoutError:
             log.warning("Gemini cross-check slow, asking again")
-            return await asyncio.wait_for(checker.cross_check(image, mime_type, boxes), self._check_timeout / 2)
+            return await asyncio.wait_for(checker.cross_check(image, boxes), self._check_timeout / 2)
 
     def _judge(self, image: bytes, name: str, box: Box) -> State | None:
         food = name.strip().lower()

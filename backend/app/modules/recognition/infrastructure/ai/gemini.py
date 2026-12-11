@@ -59,16 +59,16 @@ class GeminiVisionInference:
         self.model = model
         self._client = gemini.client()  # key, timeout and no-retry from app.core.gemini
 
-    async def analyse(self, image: bytes, mime_type: str) -> list[DetectedFood]:
-        return to_detections(await self._ask(PROMPT, image, mime_type, GeminiScan))
+    async def analyse(self, image: bytes) -> list[DetectedFood]:
+        return to_detections(await self._ask(PROMPT, image, GeminiScan))
 
-    async def cross_check(self, image: bytes, mime_type: str, boxes: list[tuple[str, Box]]) -> CrossCheck:
+    async def cross_check(self, image: bytes, boxes: list[tuple[str, Box]]) -> CrossCheck:
         """Second opinion on the ONNX boxes (id = index in `boxes`), plus the foods they missed."""
         listed = [
             {"id": i, "label": label, "box_2d": [round(v * 1000) for v in (b.y, b.x, b.y + b.height, b.x + b.width)]}
             for i, (label, b) in enumerate(boxes)
         ]
-        return await self._ask(CHECK_PROMPT + json.dumps(listed), image, mime_type, CrossCheck)
+        return await self._ask(CHECK_PROMPT + json.dumps(listed), image, CrossCheck)
 
-    async def _ask[T: BaseModel](self, prompt: str, image: bytes, mime_type: str, schema: type[T]) -> T:
-        return await gemini.ask_json(self._client, self.model, prompt, image, mime_type, schema)  # run_scan maps errors
+    async def _ask[T: BaseModel](self, prompt: str, image: bytes, schema: type[T]) -> T:
+        return await gemini.ask_json(self._client, self.model, prompt, image, schema)  # run_scan maps errors

@@ -37,8 +37,8 @@ class GeminiDishReader:
         self.model = model
         self._client = gemini.client()
 
-    async def read(self, image: bytes, mime_type: str) -> DishGuess:
-        return await gemini.ask_json(self._client, self.model, PROMPT, image, mime_type, DishGuess)
+    async def read(self, image: bytes) -> DishGuess:
+        return await gemini.ask_json(self._client, self.model, PROMPT, image, DishGuess)
 
 
 @cache  # one client for the process

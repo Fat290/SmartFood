@@ -84,9 +84,9 @@ async def analyze_meal(
     data = await file.read(settings.scan_max_bytes + 1)
     if len(data) > settings.scan_max_bytes:
         raise PayloadTooLarge("The photo is larger than 10 MB")
-    image, mime_type = await asyncio.to_thread(clean_image, data)  # EXIF out before the photo leaves the server
+    image, _ = await asyncio.to_thread(clean_image, data)  # EXIF out before the photo leaves the server
     try:
-        guess = await asyncio.wait_for(reader.read(image, mime_type), timeout=settings.inference_timeout_seconds)
+        guess = await asyncio.wait_for(reader.read(image), timeout=settings.inference_timeout_seconds)
     except Exception as exc:
         log.exception("Dish photo failed")
         if is_rate_limited(exc):

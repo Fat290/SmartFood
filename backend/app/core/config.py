@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     # Recognition (vision). Empty keys fall back: no GEMINI_API_KEY -> mock inference, no CLOUDINARY_URL -> local files
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.1-flash-lite"  # free tier: 15 requests a minute, 500 a day (4-hydrogen: 5 and 20)
+    gemini_model: str = "gemini-3.5-flash-lite"  # free tier: 15 requests a minute, 500 a day (4-hydrogen: 5 and 20)
     gemini_timeout_seconds: float = 90
     gemini_embedding_model: str = "gemini-embedding-2"  # RAG embeddings at 768 dims (food_knowledge_chunks)
     cloudinary_url: str | None = None  # cloudinary://<api_key>:<api_secret>@<cloud_name>

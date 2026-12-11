@@ -19,7 +19,7 @@ class VisionInference(Protocol):
     model: str
     task_type: str
 
-    async def analyse(self, image: bytes, mime_type: str) -> list[DetectedFood]: ...
+    async def analyse(self, image: bytes) -> list[DetectedFood]: ...
 
 
 class ObjectDetector(Protocol):

@@ -48,7 +48,7 @@ class GeminiIdeaWriter:
 
     async def ideas(self, context: str, people: int, language: str) -> list[Idea]:
         prompt = PROMPT.format(context=context, people=people, language=language)
-        found = await gemini.ask_json(self._client, self.model, prompt, None, "", IdeaList)
+        found = await gemini.ask_json(self._client, self.model, prompt, None, IdeaList)
         return [Idea(g.name, Decimal(str(g.quantity)), g.unit, g.zone, g.category, g.reason) for g in found.ideas]
 
 

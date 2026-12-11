@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import uuid
+from collections.abc import Awaitable
 from datetime import date
 from decimal import Decimal
 
@@ -15,7 +16,13 @@ from app.modules.inventory.domain.repositories import (
     StorageRepository,
 )
 from app.modules.recognition.domain import rules
-from app.modules.recognition.domain.entities import Box, ReviewedItem, Scan, ScanSummary
+from app.modules.recognition.domain.entities import (
+    Box,
+    DetectedFood,
+    ReviewedItem,
+    Scan,
+    ScanSummary,
+)
 from app.modules.recognition.domain.ports import ImageStorage, VisionInference
 from app.modules.recognition.domain.repositories import ScanRepository
 
@@ -27,20 +34,24 @@ _SLOTS = asyncio.Semaphore(settings.inference_concurrency)
 
 
 async def start_scan(scans: ScanRepository, storage: ImageStorage, user_id: uuid.UUID, image: bytes, mime_type: str) -> uuid.UUID:
-    """Store the (already EXIF-stripped) photo and open a pending scan. The analysis runs after the response."""
+    """Store the (already EXIF-stripped) photo and open a pending scan. The analysis (`analyse`) runs meanwhile."""
     url = await storage.save(image, f"{uuid.uuid4().hex}.jpg", mime_type)
     scan_id = await scans.create(user_id, url)
     await scans.commit()
     return scan_id
 
 
-async def run_scan(scans: ScanRepository, inference: VisionInference, scan_id: uuid.UUID, image: bytes, mime_type: str) -> None:
+async def analyse(inference: VisionInference, image: bytes) -> list[DetectedFood]:
+    async with _SLOTS:
+        return await asyncio.wait_for(inference.analyse(image), timeout=settings.inference_timeout_seconds)
+
+
+async def run_scan(scans: ScanRepository, inference: VisionInference, scan_id: uuid.UUID, analysis: Awaitable[list[DetectedFood]]) -> None:
     """Background job: pending -> processing -> done (with detections and assessments) or failed (with a reason)."""
     await scans.set_status(scan_id, "processing")
     await scans.commit()
     try:
-        async with _SLOTS:
-            found = await asyncio.wait_for(inference.analyse(image, mime_type), timeout=settings.inference_timeout_seconds)
+        found = await analysis
     except Exception as exc:  # any model or network failure ends the job as `failed`, never silently
         log.exception("Scan %s failed in %s", scan_id, inference.model)
         reason = (

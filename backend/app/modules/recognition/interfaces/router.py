@@ -28,6 +28,7 @@ from app.modules.advisory.domain.shelf_life import (
 from app.modules.advisory.infrastructure import foodkeeper
 from app.modules.advisory.infrastructure.ai import get_embedder
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
+from app.modules.advisory.infrastructure.scheduler import remind_now
 from app.modules.advisory.interfaces.schemas import ZoneAdviceRead
 from app.modules.identity.infrastructure.models import User
 from app.modules.inventory.application import shopping
@@ -41,7 +42,13 @@ from app.modules.inventory.infrastructure.repository import (
 )
 from app.modules.inventory.interfaces.router import entry_read
 from app.modules.recognition.application import use_cases
-from app.modules.recognition.domain.entities import Box, ReviewedItem, Scan
+from app.modules.recognition.domain.entities import (
+    Box,
+    DetectedFood,
+    ReviewedItem,
+    Scan,
+)
+from app.modules.recognition.domain.ports import VisionInference
 from app.modules.recognition.infrastructure import ai, storage
 from app.modules.recognition.infrastructure.images import clean_image, crop
 from app.modules.recognition.infrastructure.repository import SqlScanRepository
@@ -97,10 +104,10 @@ async def _read(session: SessionDep, scan: Scan) -> ScanRead:
     return ScanRead(**{k: v for k, v in asdict(scan).items() if k != "items"}, items=items)
 
 
-async def _run(scan_id: uuid.UUID, image: bytes, mime_type: str) -> None:
+async def _run(scan_id: uuid.UUID, inference: VisionInference, analysis: asyncio.Task[list[DetectedFood]]) -> None:
     # After the response: a session of its own, the request's one is closed by then
     async with SessionLocal() as session:
-        await use_cases.run_scan(SqlScanRepository(session), ai.get_inference(), scan_id, image, mime_type)
+        await use_cases.run_scan(SqlScanRepository(session), inference, scan_id, analysis)
 
 
 async def _keep_crops(scan_id: uuid.UUID, user_id: uuid.UUID, corrected: list[tuple[uuid.UUID, Box]]) -> None:
@@ -131,8 +138,14 @@ async def create_scan(
         raise PayloadTooLarge("The photo is larger than 10 MB")
     image, mime_type = await asyncio.to_thread(clean_image, data)  # seconds of CPU: off the event loop
     scans = SqlScanRepository(session)
-    scan_id = await use_cases.start_scan(scans, storage.get_storage(), user_id, image, mime_type)
-    background.add_task(_run, scan_id, image, mime_type)
+    inference = ai.get_inference()
+    analysis = asyncio.create_task(use_cases.analyse(inference, image))  # does not wait for the photo's upload
+    try:
+        scan_id = await use_cases.start_scan(scans, storage.get_storage(), user_id, image, mime_type)
+    except BaseException:
+        analysis.cancel()
+        raise
+    background.add_task(_run, scan_id, inference, analysis)
     return await _read(session, await use_cases.get_scan(scans, user_id, scan_id))
 
 
@@ -195,6 +208,7 @@ async def confirm_scan(
         no_date,
         embedder=get_embedder(),
     )
+    background.add_task(remind_now, household_id, user_id, [e.id for e in entries])  # with the dates just worked out
     user = await session.get(User, user_id)
     if corrected and user is not None and user.consent_store_crops:
         background.add_task(_keep_crops, scan_id, user_id, corrected)

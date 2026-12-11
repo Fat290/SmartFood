@@ -50,7 +50,7 @@ def test_streak_counts_days_in_a_row_up_to_today() -> None:
 class FakeReader:
     """Stands in for Gemini: names and grams only, like the real prompt."""
 
-    async def read(self, image: bytes, mime_type: str) -> DishGuess:
+    async def read(self, image: bytes) -> DishGuess:
         return DishGuess.model_validate(
             {"dish": "Cơm gà", "ingredients": [
                 {"name": "Rice, white, short-grain, enriched, cooked", "label": "Cơm", "grams": 200},
