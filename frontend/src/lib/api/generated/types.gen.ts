@@ -1528,7 +1528,7 @@ export type MealCreate = {
     /**
      * Eaten On
      *
-     * Day it was eaten; default today
+     * Today in the client's time zone; default the server's today. Other days are refused
      */
     eaten_on?: string | null;
     /**

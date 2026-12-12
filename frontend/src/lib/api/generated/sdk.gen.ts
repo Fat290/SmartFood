@@ -773,7 +773,8 @@ export const mealsMealDay = <ThrowOnError extends boolean = false>(options?: Opt
 /**
  * Create Meal
  *
- * Log a meal. The figures are computed here from the USDA foods and grams sent, never taken from the client.
+ * Log a meal eaten today; earlier days are for looking back only. The figures are computed here from the USDA
+ * foods and grams sent, never taken from the client.
  */
 export const mealsCreateMeal = <ThrowOnError extends boolean = false>(options: Options<MealsCreateMealData, ThrowOnError>): RequestResult<MealsCreateMealResponses, MealsCreateMealErrors, ThrowOnError> => (options.client ?? client).post<MealsCreateMealResponses, MealsCreateMealErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -788,7 +789,7 @@ export const mealsCreateMeal = <ThrowOnError extends boolean = false>(options: O
 /**
  * Upload Meal Photo
  *
- * Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had.
+ * Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had. Today's meals only.
  */
 export const mealsUploadMealPhoto = <ThrowOnError extends boolean = false>(options: Options<MealsUploadMealPhotoData, ThrowOnError>): RequestResult<MealsUploadMealPhotoResponses, MealsUploadMealPhotoErrors, ThrowOnError> => (options.client ?? client).post<MealsUploadMealPhotoResponses, MealsUploadMealPhotoErrors, ThrowOnError>({
     ...formDataBodySerializer,

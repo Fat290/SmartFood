@@ -165,7 +165,7 @@ export function CookIdeas() {
             <span className="h-1 overflow-hidden rounded-full bg-ink/8">
               <span className="step-fill block h-full origin-left rounded-full bg-ink" style={{ transform: `scaleX(${i <= step ? 1 : 0})` }} />
             </span>
-            <span className={`text-[12px] leading-4 ${i === step ? "font-medium text-ink" : i < step ? "text-ink" : "text-muted"}`}>
+            <span className={`text-[12px] leading-4 ${i === step ? "font-medium text-ink" : "text-ink"}`}>
               {i + 1}&nbsp;&nbsp;{t(`step.${label}`)}
             </span>
           </li>
@@ -177,7 +177,7 @@ export function CookIdeas() {
           <fieldset className="step-in flex flex-col gap-2">
             <legend className="flex w-full flex-wrap justify-between gap-x-3 gap-y-0.5 px-1 pb-2 text-[12px] leading-4">
               <span className="font-medium text-body">{t("whichTools")}</span>
-              <span className="text-muted">{t("picked", { count: tools.size, total: TOOL_OPTIONS.length })}</span>
+              <span>{t("picked", { count: tools.size, total: TOOL_OPTIONS.length })}</span>
             </legend>
             <div className="grid grid-cols-2 gap-1.5 @lg:grid-cols-3">
               {TOOL_OPTIONS.map(([id, Icon]) => (
@@ -187,7 +187,7 @@ export function CookIdeas() {
                 </button>
               ))}
             </div>
-            <p className="px-1 text-[12px] leading-4 text-muted">{t("toolsNote")}</p>
+            <p className="px-1 text-[12px] leading-4">{t("toolsNote")}</p>
           </fieldset>
           <div className="step-in flex items-center justify-end gap-2">
             {all.length ? (
@@ -208,7 +208,7 @@ export function CookIdeas() {
           <fieldset className="step-in flex flex-col gap-2">
             <legend className="flex w-full flex-wrap justify-between gap-x-3 gap-y-0.5 px-1 pb-2 text-[12px] leading-4">
               <span className="font-medium text-body">{t("whichMeal")}</span>
-              <span className="text-muted">{t("pickUpTo", { count: MAX_STYLES })}</span>
+              <span>{t("pickUpTo", { count: MAX_STYLES })}</span>
             </legend>
             <div className="grid grid-cols-2 gap-1.5 @lg:grid-cols-3">
               {STYLE_OPTIONS.map(([id, Icon]) => (
@@ -334,7 +334,7 @@ export function CookIdeas() {
           ) : null}
         </>
       ) : null}
-      <p className="px-1 text-[12px] leading-4 text-muted">{t("note")}</p>
+      <p className="px-1 text-[12px] leading-4">{t("note")}</p>
     </div>
   );
 }

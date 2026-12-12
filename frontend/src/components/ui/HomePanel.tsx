@@ -12,7 +12,7 @@ import { quietly } from "@/lib/notices";
 import { toast } from "@/lib/toast";
 import { useIsSmall } from "@/lib/useIsMobile";
 import { foodIcon, useShelfLife } from "@/components/ui/FridgeInventory";
-import { daysUntil, useFoodStore, type FoodItem } from "@/store/useFoodStore";
+import { daysUntil, showsDays, useFoodStore, type FoodItem } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 import { InstallCard } from "@/components/ui/InstallApp";
 import { HealthCard } from "@/components/fridge/HealthCard";
@@ -22,6 +22,7 @@ import { ConsumptionChart } from "@/components/ui/OverviewBento";
 // Dry goods stay unchecked on purpose and never show up as a task
 const FRESH_GROUPS = new Set(["Vegetables", "Fruit", "Meat", "Seafood"]);
 const MAX_TASKS = 2;
+const toCheck = (i: FoodItem) => i.freshness === "Unchecked" && FRESH_GROUPS.has(i.category);
 
 export const PRIMARY =
   "flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-medium text-white transition-[transform,background-color] hover:bg-ink/85 active:scale-[0.98]";
@@ -34,19 +35,23 @@ const ACT_KIND = {
 
 type Task = { item: FoodItem; detail: string; tone: string; act: "check" | "used" };
 
-/** What only the user can settle, most urgent first: fresh food near or past its date, then fresh-food groups nobody
- * has checked. Use-soon and spoiled food have their own cards above (user decision 2026-12-08). Advice and order are
+/** What only the user can settle, most urgent first: food near or past its date, checked or not, as the bell reminds
+ * (2026-12-12: milk past its date was missing here), then fresh-food groups nobody has checked. Use-soon and spoiled food have their own cards above (user decision 2026-12-08). Advice and order are
  * fixed rules (CLAUDE.md rule 1), never the LLM. */
 function useTasks(): Task[] {
   const t = useTranslations("home");
   const shelfLife = useShelfLife();
   const items = useFoodStore((s) => s.items);
   const dated = items
-    .filter((i) => i.freshness === "Fresh" && i.bestBefore && daysUntil(i.bestBefore) <= 2)
+    .filter((i) => showsDays(i.freshness) && i.bestBefore && daysUntil(i.bestBefore) <= 2)
     .sort((a, b) => a.bestBefore!.localeCompare(b.bestBefore!))
-    .map((item): Task => ({ item, detail: t("task.date", { when: shelfLife(item).text }), tone: "text-soon-ink", act: daysUntil(item.bestBefore!) < 0 ? "check" : "used" }));
+    .map((item): Task => {
+      const { text, tone } = shelfLife(item);
+      const look = daysUntil(item.bestBefore!) < 0 || toCheck(item);
+      return { item, detail: item.freshness === "Fresh" ? t("task.date", { when: text }) : text, tone, act: look ? "check" : "used" };
+    });
   const unchecked = items
-    .filter((i) => i.freshness === "Unchecked" && FRESH_GROUPS.has(i.category))
+    .filter((i) => toCheck(i) && !dated.some((d) => d.item === i))
     .map((item): Task => ({ item, detail: t("task.Unchecked"), tone: "text-body", act: "check" }));
   return [...dated, ...unchecked].slice(0, MAX_TASKS);
 }

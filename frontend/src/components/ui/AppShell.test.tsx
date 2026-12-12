@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +10,7 @@ import { panelWidth, useSceneStore } from "@/store/useSceneStore";
 import { useToasts } from "@/lib/toast";
 
 const reset = () =>
-  useSceneStore.setState({ tab: "overview", angle: "front", sheet: "peek", fridgeOpen: [], explore: false, recentered: 0, compartment: null, inspected: null, tour: null, cookDish: null, mealDraft: null });
+  useSceneStore.setState({ tab: "overview", angle: "front", sheet: "peek", explore: false, recentered: 0, compartment: null, inspected: null, tour: null, cookDish: null, mealDraft: null });
 
 const phone = (on: boolean) =>
   vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({ matches: on && q.includes("max-width"), media: q, addEventListener() {}, removeEventListener() {} }) as never);
@@ -83,6 +84,21 @@ describe("AppShell", () => {
     expect(useSceneStore.getState().tab).toBe("calendar");
   });
 
+  it("starts the sheet on a fresh wrapper when a wide window becomes narrow", async () => {
+    let narrow = false;
+    const changed = new Set<() => void>();
+    vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({ get matches() { return narrow && q.includes("max-width"); }, media: q, addEventListener: (_: string, f: () => void) => changed.add(f), removeEventListener: (_: string, f: () => void) => changed.delete(f) }) as never);
+    mockApi(readRoutes());
+    renderApp(<AppShell />);
+    await screen.findByText(/Demo User/);
+    const opening = [...document.querySelectorAll(".shell-in")]; // GSAP leaves its shift on these
+    narrow = true;
+    act(() => changed.forEach((f) => f()));
+    const handle = await screen.findByRole("button", { name: /Drag to resize/ });
+    expect(opening.filter((e) => e.contains(handle))).toEqual([]);
+    expect(opening.filter((e) => e.isConnected && !e.classList.contains("shell-in"))).toEqual([]);
+  });
+
   it("walks the room in explore mode and comes back", async () => {
     mockApi(readRoutes());
     const user = userEvent.setup();
@@ -140,5 +156,12 @@ describe("AppShell", () => {
       await user.click(screen.getAllByRole("button", { name })[0]);
     }
     expect(useSceneStore.getState().tab).toBe("overview");
+  });
+
+  it("draws the nav bars milkier than the other glass, by day and by night", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const fill = (rule: RegExp) => Number(css.match(rule)?.[1]);
+    expect(fill(/nav \.glass \{\s*background: rgb\(255 255 255 \/ ([\d.]+)/)).toBeGreaterThan(fill(/@utility glass \{\s*background: rgb\(255 255 255 \/ ([\d.]+)/));
+    expect(fill(/\.dark :is\(nav\.glass, nav \.glass\) \{\s*background: rgb\(30 28 26 \/ ([\d.]+)/)).toBeGreaterThan(0.6);
   });
 });

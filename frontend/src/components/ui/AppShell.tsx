@@ -1,7 +1,7 @@
 "use client";
 
 import { API_URL } from "@/lib/api/client-config";
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   advisoryListNotificationsOptions,
@@ -720,17 +720,19 @@ export function AppShell() {
         </span>
       </header>
 
+      {/* Keyed: without it React reuses the nav's wrapper, with the shift GSAP wrote on it, for the sheet's, and a window
+          made narrow drew the sheet half off screen (2026-12-12) */}
       {mobile ? (
-        <>
+        <Fragment key="phone">
           {/* Explore mode fades the HUD out (inert: no focus, no clicks); the room and the tab bar stay */}
           <div inert={explore} className={`transition-opacity duration-300 ${explore ? "opacity-0" : ""}`}>
             <BottomSheet>{content}</BottomSheet>
             {tab === "overview" ? <PeekExplore /> : null}
           </div>
           <BottomBar />
-        </>
+        </Fragment>
       ) : (
-        <>
+        <Fragment key="desk">
           {/* The nav centred at the top, between the brand chip and the tools (v6); below 1280 px it follows the logo,
               where centred it covered the chip (2026-12-11) */}
           {short ? (
@@ -753,7 +755,7 @@ export function AppShell() {
               </aside>
             ) : null}
           </div>
-        </>
+        </Fragment>
       )}
 
       {explore ? <ExploreBar mobile={small} /> : null}

@@ -7,9 +7,10 @@ import Link from "next/link";
 import Script from "next/script";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Leaf } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { authGoogleLoginMutation, authLoginMutation, authRegisterMutation } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { setSignedIn, useSignedIn } from "@/lib/auth";
+import { useDark } from "@/lib/theme";
 
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 // The seeded dev account (backend/scripts/seed_data.py); the button only exists in `pnpm dev`
@@ -38,6 +39,8 @@ let onCredential: ((idToken: string) => void) | null = null;
 function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(() => typeof window !== "undefined" && "google" in window);
+  const dark = useDark();
+  const locale = useLocale();
   const latest = useRef(onToken);
   useEffect(() => {
     latest.current = onToken;
@@ -56,12 +59,14 @@ function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
       google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => onCredential?.(r.credential) });
       gsiInitialized = true;
     }
-    google.accounts.id.renderButton(box.current, { theme: "outline", shape: "pill", size: "large", text: "continue_with", width: box.current.offsetWidth });
-  }, [ready]);
+    box.current.replaceChildren(); // drawn again when the mode or the language changes
+    google.accounts.id.renderButton(box.current, { theme: dark ? "filled_black" : "outline", locale, shape: "pill", size: "large", text: "continue_with", width: box.current.offsetWidth });
+  }, [ready, dark, locale]);
   return (
     <>
       <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onReady={() => setReady(true)} />
-      <div ref={box} className="flex h-11 w-full justify-center" />
+      {/* Google's frame is a light page: inside a dark one the browser puts white behind it, unless its scheme matches */}
+      <div ref={box} className="flex h-11 w-full justify-center scheme-light" />
     </>
   );
 }

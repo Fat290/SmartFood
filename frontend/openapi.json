@@ -2943,7 +2943,7 @@
           "meals"
         ],
         "summary": "Create Meal",
-        "description": "Log a meal. The figures are computed here from the USDA foods and grams sent, never taken from the client.",
+        "description": "Log a meal eaten today; earlier days are for looking back only. The figures are computed here from the USDA\nfoods and grams sent, never taken from the client.",
         "operationId": "meals_create_meal",
         "security": [
           {
@@ -3046,7 +3046,7 @@
           "meals"
         ],
         "summary": "Upload Meal Photo",
-        "description": "Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had.",
+        "description": "Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had. Today's meals only.",
         "operationId": "meals_upload_meal_photo",
         "security": [
           {
@@ -6139,7 +6139,7 @@
               }
             ],
             "title": "Eaten On",
-            "description": "Day it was eaten; default today"
+            "description": "Today in the client's time zone; default the server's today. Other days are refused"
           },
           "meal_type": {
             "anyOf": [

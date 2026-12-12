@@ -1389,7 +1389,8 @@ export const mealsMealDayOptions = (options?: Options<MealsMealDayData>) => quer
 /**
  * Create Meal
  *
- * Log a meal. The figures are computed here from the USDA foods and grams sent, never taken from the client.
+ * Log a meal eaten today; earlier days are for looking back only. The figures are computed here from the USDA
+ * foods and grams sent, never taken from the client.
  */
 export const mealsCreateMealMutation = (options?: Partial<Options<MealsCreateMealData>>): UseMutationOptions<MealsCreateMealResponse, MealsCreateMealError, Options<MealsCreateMealData>> => {
     const mutationOptions: UseMutationOptions<MealsCreateMealResponse, MealsCreateMealError, Options<MealsCreateMealData>> = {
@@ -1408,7 +1409,7 @@ export const mealsCreateMealMutation = (options?: Partial<Options<MealsCreateMea
 /**
  * Upload Meal Photo
  *
- * Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had.
+ * Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had. Today's meals only.
  */
 export const mealsUploadMealPhotoMutation = (options?: Partial<Options<MealsUploadMealPhotoData>>): UseMutationOptions<MealsUploadMealPhotoResponse, MealsUploadMealPhotoError, Options<MealsUploadMealPhotoData>> => {
     const mutationOptions: UseMutationOptions<MealsUploadMealPhotoResponse, MealsUploadMealPhotoError, Options<MealsUploadMealPhotoData>> = {

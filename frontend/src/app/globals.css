@@ -467,6 +467,16 @@ body {
     0 12px 32px -12px rgb(16 16 20 / 0.28);
 }
 
+/* The nav bars alone are a little milkier (user decision 2026-12-12): over the dark spice shelf (Cook, Scan) a tab's
+   name stood at 3.0-3.8:1. Unlayered, so it wins over the layered dark glass above */
+nav.glass,
+nav .glass {
+  background: rgb(255 255 255 / 0.48);
+}
+.dark :is(nav.glass, nav .glass) {
+  background: rgb(30 28 26 / 0.7);
+}
+
 /* Loading placeholders (Skeleton.tsx): a block one step darker than a tile, with a soft light sweeping across it. The
    blocks start --i × 90 ms apart, so the sweep runs over the screen as a wave instead of every block flashing at once.
    Only transform moves (compositor); under reduced motion the blocks stay still and role="status" still says loading */

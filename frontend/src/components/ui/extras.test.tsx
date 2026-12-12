@@ -180,6 +180,36 @@ describe("AuthGate", () => {
   });
 });
 
+describe("Sign in with Google", () => {
+  afterEach(() => {
+    delete (window as { google?: unknown }).google;
+    localStorage.removeItem("sfg.theme");
+    document.documentElement.classList.remove("dark");
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("draws Google's button for the mode and language on screen, on a light scheme, and signs in with its token", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_CLIENT_ID", "client-1");
+    vi.resetModules(); // the client id is read when the module loads
+    const [{ AuthGate: Gate }, { setTheme }] = await Promise.all([import("@/components/ui/SignIn"), import("@/lib/theme")]);
+    let give: (r: { credential: string }) => void = () => {};
+    const renderButton = vi.fn((el: HTMLElement) => void el.append(document.createElement("iframe")));
+    (window as { google?: unknown }).google = { accounts: { id: { initialize: (o: { callback: typeof give }) => (give = o.callback), renderButton } } };
+    const calls = mockApi(allRoutes());
+    localStorage.removeItem("sfg.signedIn");
+    const { container } = renderApp(<Gate>app</Gate>);
+    await waitFor(() => expect(renderButton).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ theme: "outline", locale: "en" })));
+    act(() => setTheme("dark"));
+    await waitFor(() => expect(renderButton).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ theme: "filled_black" })));
+    const frames = container.querySelectorAll("iframe");
+    expect(frames).toHaveLength(1); // drawn again, not beside the old one
+    expect(frames[0].parentElement!.className).toContain("scheme-light"); // else the browser paints white behind it
+    act(() => give({ credential: "token-1" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/auth/google")).toBe(true));
+  });
+});
+
 describe("PushToggle", () => {
   afterEach(() => void delete (navigator as { serviceWorker?: unknown }).serviceWorker);
   const supportPush = (existing: PushSubscription | null, permission = "granted") => {

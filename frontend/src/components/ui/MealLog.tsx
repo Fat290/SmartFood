@@ -3,7 +3,7 @@
 import { RowsSkeleton } from "@/components/ui/Skeleton";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Check, ChevronLeft, ChevronRight, PenLine, Plus, Search, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { CalendarCheck, Camera, Check, ChevronLeft, ChevronRight, PenLine, Plus, Search, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
   mealsAnalyzeMealMutation,
@@ -60,7 +60,8 @@ function sum(all: Nutrients[]): Nutrients {
 
 /** Meals tab, one day (redesign 2026-12-05): the week strip, kcal ring and macros of the day; photograph or type a
  * dish, correct what the model saw, file it under breakfast / lunch / dinner / snack; the day's meals by meal. The
- * photo is uploaded once the meal is saved (a cancelled draft keeps nothing). */
+ * photo is uploaded once the meal is saved (a cancelled draft keeps nothing). Meals are logged for today only (user
+ * decision 2026-12-11): a past day is for looking back, its one button leads back to today. */
 export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => void }) {
   const t = useTranslations("meals");
   const format = useFormatter();
@@ -73,6 +74,7 @@ export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => v
   const [parts, setParts] = useState<Part[]>(() => (arrived?.draft.ingredients ?? []).map((i) => ({ id: newId(), label: i.label, grams: i.grams, food: i.food ?? null })));
   const [slot, setSlot] = useState<Slot>(() => slotAt(new Date()));
   const [photo, setPhoto] = useState<File | null>(arrived?.photo ?? null); // the analysed photo, kept until the meal is saved
+  const [shot, setShot] = useState<string | null>(null); // blob URL of the photo being read, shown until the draft opens
   const [pickError, setPickError] = useState<string | null>(null);
   const [photoFailed, setPhotoFailed] = useState(false);
 
@@ -84,11 +86,14 @@ export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => v
   };
   const analyze = useMutation({
     ...mealsAnalyzeMealMutation(),
-    onSuccess: (d) => {
+    onSuccess: (d, sent) => {
+      setPhoto(sent.body.file as File);
       open(d.dish);
       setParts(d.ingredients.map((i) => ({ id: newId(), label: i.label, grams: i.grams, food: i.food ?? null })));
     },
+    onSettled: () => setShot(null),
   });
+  useEffect(() => (shot ? () => URL.revokeObjectURL(shot) : undefined), [shot]);
   const upload = useMutation(mealsUploadMealPhotoMutation());
   const close = () => {
     setDish(null);
@@ -112,6 +117,17 @@ export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => v
   // The draft pops up part by part when it opens; added or removed parts slide the others into place
   useGSAP(() => void (dish !== null && popIn(".draft-in", { stagger: 0.04 })), { dependencies: [dish !== null], scope: draft });
   useListMotion(draft, parts.map((p) => p.id).join());
+  // The photo being read springs in and a light line sweeps down it, as in the scanner (endless: never under reduced motion)
+  useGSAP(
+    () => {
+      if (!shot) return;
+      // On a phone the camera button may sit at the bottom edge: bring the photo into view
+      logBox.current?.querySelector(".shot")?.scrollIntoView({ block: "center", behavior: motionDuration(1) ? "smooth" : "auto" });
+      popIn(".shot");
+      if (motionDuration(1)) gsap.fromTo(".shot-sweep", { yPercent: -100 }, { yPercent: 100, duration: 1.8, ease: "power1.inOut", repeat: -1 });
+    },
+    { dependencies: [shot], scope: logBox, revertOnUpdate: true },
+  );
   // Another day: its meals pop in; added or removed meals slide the rest
   useGSAP(() => void (log.isSuccess && popIn(".meal-row", { stagger: 0.04 })), { dependencies: [day, log.isSuccess], scope: logBox });
   useListMotion(logBox, (log.data?.meals ?? []).map((m) => m.id).join());
@@ -124,12 +140,14 @@ export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => v
 
   async function pick(file: File) {
     setPickError(null);
+    analyze.reset();
+    setShot(URL.createObjectURL(file)); // at once: shrinking a large photo takes a moment on a phone
     const ready = await preparePhoto(file);
     if (typeof ready === "string") {
+      setShot(null);
       setPickError(t(ready === "type" ? "photoType" : "photoSize"));
       return;
     }
-    setPhoto(ready);
     analyze.mutate({ body: { file: ready } });
   }
 
@@ -144,40 +162,58 @@ export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => v
 
       {/* Right: log a dish, then the day's meals by meal */}
       <section ref={logBox} aria-label={t("logTitle")} className="flex flex-col gap-3">
-        <div className="grid grid-cols-2 gap-2">
-          <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-white transition-[transform,background-color] hover:bg-ink/85 active:scale-[0.97] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              capture="environment"
-              className="sr-only"
-              disabled={analyze.isPending}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = ""; // the same file can be picked again
-                if (file) pick(file);
+        {day === today ? (
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-white transition-[transform,background-color,opacity] hover:bg-ink/85 active:scale-[0.97] has-disabled:cursor-not-allowed has-disabled:opacity-40 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                className="sr-only"
+                disabled={shot !== null}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = ""; // the same file can be picked again
+                  if (file) pick(file);
+                }}
+              />
+              <Camera size={16} strokeWidth={1.5} aria-hidden />
+              {t("photo")}
+            </label>
+            <button
+              type="button"
+              disabled={shot !== null}
+              onClick={() => {
+                setPhoto(null);
+                setParts([{ id: newId(), label: "", grams: 100, food: null, searching: true }]);
+                open("");
               }}
-            />
-            <Camera size={16} strokeWidth={1.5} aria-hidden />
-            {t("photo")}
-          </label>
+              className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-white/70 px-4 text-[14px] font-medium ring-1 ring-inset ring-ink/8 transition-[transform,background-color,opacity] hover:bg-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <PenLine size={16} strokeWidth={1.5} aria-hidden />
+              {t("byHand")}
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
-            onClick={() => {
-              setPhoto(null);
-              setParts([{ id: newId(), label: "", grams: 100, food: null, searching: true }]);
-              open("");
-            }}
-            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-white/70 px-4 text-[14px] font-medium ring-1 ring-inset ring-ink/8 transition-[transform,background-color] hover:bg-white active:scale-[0.97]"
+            onClick={() => onDay(today)}
+            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-white transition-[transform,background-color] hover:bg-ink/85 active:scale-[0.97]"
           >
-            <PenLine size={16} strokeWidth={1.5} aria-hidden />
-            {t("byHand")}
+            <CalendarCheck size={16} strokeWidth={1.5} aria-hidden />
+            {t("logToday")}
           </button>
-        </div>
-        {analyze.isPending ? (
-          <p role="status" className="animate-pulse rounded-2xl bg-tile p-4 text-[13px] leading-5 text-body">
-            {t("reading")}
-          </p>
+        )}
+        {shot ? (
+          <div className="shot relative aspect-4/3 shrink-0 overflow-hidden rounded-2xl bg-tile">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a local blob, nothing to optimise */}
+            <img src={shot} alt={t("yourPhoto")} className="absolute inset-0 size-full object-cover" />
+            <span aria-hidden className="shot-sweep pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,transparent_70%,rgb(255_255_255/0.35)_97%,white_100%)]" />
+            <span role="status" className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink/80 px-3 py-1.5 text-[12px] leading-4 whitespace-nowrap text-white">
+              <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-fresh" />
+              {t("reading")}
+            </span>
+          </div>
         ) : null}
         {pickError || analyze.error ? (
           <p role="alert" className="rounded-2xl bg-tile p-4 text-[13px] leading-5 text-rotten-ink">
@@ -248,7 +284,7 @@ export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => v
                   save.mutate({
                     body: {
                       dish_name: dish!.trim(),
-                      eaten_on: day,
+                      eaten_on: today, // whichever day is open by now
                       meal_type: slot,
                       ingredients: parts.map((p) => ({ label: p.label.trim(), grams: p.grams, fdc_id: p.food?.fdc_id ?? null })),
                     },
@@ -257,7 +293,7 @@ export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => v
                 className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-ink px-5 text-[14px] font-medium text-white transition-[transform,background-color,opacity] hover:bg-ink/85 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Check size={16} strokeWidth={1.5} aria-hidden />
-                {save.isPending || upload.isPending ? t("saving") : t("save", { day: day === today ? t("today") : format.dateTime(new Date(`${day}T00:00`), { day: "numeric", month: "short" }) })}
+                {save.isPending || upload.isPending ? t("saving") : t("save", { day: t("today") })}
               </button>
             </div>
           </div>

@@ -4,9 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AIScanner } from "@/components/ui/AIScanner";
 import { BarcodeAdd } from "@/components/ui/BarcodeAdd";
 import { CookIdeas } from "@/components/ui/CookIdeas";
+import { HomePanel } from "@/components/ui/HomePanel";
 import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
 import { MealJourney } from "@/components/ui/MealJourney";
-import { MealLog } from "@/components/ui/MealLog";
+import { isoDay, MealLog, shiftDay } from "@/components/ui/MealLog";
 import { MealPlan } from "@/components/ui/MealPlan";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
 import { ShoppingReceipt } from "@/components/ui/ShoppingReceipt";
@@ -112,15 +113,53 @@ describe("Meals", () => {
     const calls = mockApi(allRoutes());
     const user = userEvent.setup();
     const onDay = vi.fn();
-    const { container } = renderApp(<MealLog day="2026-12-09" onDay={onDay} />);
+    const { container } = renderApp(<MealLog day={isoDay(new Date())} onDay={onDay} />);
     await screen.findAllByText(/kcal/i);
-    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
-    if (input) await user.upload(input, photo("pho.jpg"));
+    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo("pho.jpg"));
     await waitFor(() => expect(calls.some((c) => c.path === "/meals/analyze")).toBe(true));
     await screen.findByDisplayValue(/Phở bò/);
+    expect(screen.queryByAltText("The dish photo you just took")).toBeNull(); // gone once the draft is open
     for (const g of container.querySelectorAll('input[type="number"]')) fireEvent.change(g, { target: { value: "150" } });
     await user.click(screen.getByRole("button", { name: /^Save to/ }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/meals")).toBe(true));
+  });
+
+  it("shows the photo while it is read, and lets the buttons go again when reading fails", async () => {
+    let answer: (value: unknown) => void = () => {};
+    mockApi({ ...allRoutes(), "POST /meals/analyze": () => new Promise((done) => (answer = done)) });
+    const user = userEvent.setup();
+    const { container } = renderApp(<MealLog day={isoDay(new Date())} onDay={vi.fn()} />);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input, photo("pho.jpg"));
+    await screen.findByAltText("The dish photo you just took");
+    expect(input.disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Type it in" }).disabled).toBe(true);
+    await act(async () => answer(status(503, { detail: "The AI model is busy right now" })));
+    await screen.findByRole("alert");
+    expect(screen.queryByAltText("The dish photo you just took")).toBeNull();
+    expect(input.disabled).toBe(false);
+  });
+
+  it("logs nothing on a past day, only leads back to today", async () => {
+    mockApi(allRoutes());
+    const user = userEvent.setup();
+    const onDay = vi.fn();
+    const today = isoDay(new Date());
+    const { container } = renderApp(<MealLog day={shiftDay(today, -9)} onDay={onDay} />);
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: "Type it in" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Go to today to log a meal" }));
+    expect(onDay).toHaveBeenCalledWith(today);
+  });
+
+  it("files an open draft under today even when a past day is open", async () => {
+    const calls = mockApi(allRoutes());
+    const user = userEvent.setup();
+    useSceneStore.setState({ mealDraft: { draft: dishDraft, photo: photo() } as never });
+    const today = isoDay(new Date());
+    renderApp(<MealLog day={shiftDay(today, -3)} onDay={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "Save to Today" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/meals")?.body).toMatchObject({ eaten_on: today }));
   });
 
   it("opens a dish handed over from Cook and walks the days", async () => {
@@ -142,8 +181,7 @@ describe("Cook", () => {
     const user = userEvent.setup();
     const dish = fx.cookIdeas.dishes[0];
     const { container } = renderApp(<CookIdeas />);
-    await screen.findByText(dish.name);
-    const named = screen.getAllByRole("button", { name: new RegExp(dish.name) });
+    const named = await screen.findAllByRole("button", { name: new RegExp(dish.name) }); // once it has faded in
     await user.click(named.find((b) => b.hasAttribute("aria-pressed"))!);
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH" && c.path === `/cook/ideas/${dish.id}`)).toBe(true));
     await user.click(named.find((b) => !b.hasAttribute("aria-pressed"))!);
@@ -159,6 +197,27 @@ describe("Cook", () => {
     await act(async () => {});
     await waitFor(() => expect(container.textContent?.length).toBeGreaterThan(20));
     await sweep(container);
+  });
+});
+
+describe("Home", () => {
+  it("lists what the bell reminds of: food past or near its date, checked or not, oldest date first", async () => {
+    const food = (id: string, name: string, category: string, state: EntryRead["freshness_state"], days: number | null) =>
+      ({ ...fx.entries[0], id, name, category, freshness_state: state, expiry_date: days === null ? null : shiftDay(isoDay(new Date()), days) }) as EntryRead;
+    const shown = async (entries: EntryRead[]) => {
+      mockApi({ ...allRoutes(), "GET /inventory/entries": entries });
+      const { unmount } = renderApp(<HomePanel />);
+      const list = within(await screen.findByRole("region", { name: "To do today" }));
+      await list.findByText(entries[0].name);
+      const rows = list.getAllByRole("listitem").map((li) => li.textContent);
+      unmount();
+      return rows;
+    };
+    const rows = await shown([food("1", "Milk", "Dairy & Eggs", null, 1), food("2", "Tofu", "Other", null, -1), food("3", "Rice", "Dry Goods", null, 90), food("4", "Pork", "Meat", null, null)]);
+    expect(rows).toEqual([expect.stringMatching(/^Tofu.*Check$/), expect.stringMatching(/^Milk.*Used$/)]);
+    expect(rows.join()).not.toContain("Fresh ·"); // nobody has judged them
+    // An unchecked fresh food near its date is one row, to be looked at
+    expect(await shown([food("5", "Pork", "Meat", null, 0)])).toEqual([expect.stringMatching(/^Pork.*Check$/)]);
   });
 });
 
