@@ -118,11 +118,12 @@ async def search_foods(
 
 @router.post("", response_model=MealRead, status_code=status.HTTP_201_CREATED)
 async def create_meal(body: MealCreate, session: SessionDep, user_id: CurrentUserId) -> MealRead:
-    """Log a meal. The figures are computed here from the USDA foods and grams sent, never taken from the client."""
+    """Log a meal eaten today; earlier days are for looking back only. The figures are computed here from the USDA
+    foods and grams sent, never taken from the client."""
     today = date.today()
     eaten_on = body.eaten_on or today
-    if eaten_on > today + timedelta(days=1):  # one day of slack for a client in another zone
-        raise InvalidInput("A meal cannot be logged for a future day")
+    if abs((eaten_on - today).days) > 1:  # one day of slack: a client in another zone, a save around midnight
+        raise InvalidInput("A meal can only be logged for today")
     repo = SqlMealRepository(session)
     foods = await repo.foods([i.fdc_id for i in body.ingredients if i.fdc_id is not None])
     rows: list[dict[str, Any]] = []
@@ -152,11 +153,13 @@ async def upload_meal_photo(
     session: SessionDep,
     user_id: CurrentUserId,
 ) -> MealRead:
-    """Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had."""
+    """Keep the dish photo of a saved meal (EXIF stripped), replacing the one it had. Today's meals only."""
     repo = SqlMealRepository(session)
     meal = await repo.get(user_id, meal_id)
     if meal is None:
         raise NotFound("Meal not found")
+    if meal.eaten_on < date.today() - timedelta(days=1):  # one day of slack: other time zones, a save around midnight
+        raise InvalidInput("Only a meal eaten today can have a photo")
     data = await file.read(settings.scan_max_bytes + 1)
     if len(data) > settings.scan_max_bytes:
         raise PayloadTooLarge("The photo is larger than 10 MB")

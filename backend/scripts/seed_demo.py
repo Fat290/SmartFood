@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 import httpx
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import SessionLocal, engine
@@ -325,8 +325,12 @@ async def through_api(user_id: uuid.UUID, ai: bool) -> None:
             # Today is still going (no dinner yet); a snack two days out of three
             for kind in ("breakfast", "lunch", *(["dinner"] if ago else []), *(["snack"] if ago % 3 else [])):
                 dish, grams = MEALS[kind][ago % len(MEALS[kind])]
-                body = {"dish_name": dish, "eaten_on": str(today - timedelta(days=ago)), "meal_type": kind}
-                await call("POST", "/meals", json={**body, "ingredients": [{"label": k, "grams": g, "fdc_id": USDA[k]} for k, g in grams.items()]})
+                parts = [{"label": k, "grams": g, "fdc_id": USDA[k]} for k, g in grams.items()]
+                meal = await call("POST", "/meals", json={"dish_name": dish, "meal_type": kind, "ingredients": parts})
+                if ago:  # the app logs meals for today only, so the demo's history is moved back in the database
+                    async with SessionLocal() as db, db.begin():
+                        day = today - timedelta(days=ago)
+                        await db.execute(update(advisory.MealLog).where(advisory.MealLog.id == uuid.UUID(meal["id"])).values(eaten_on=day))
         await call("POST", "/advisory/predictions/calculate", json={"entry_ids": None})
 
         if ai:

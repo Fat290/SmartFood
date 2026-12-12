@@ -37,7 +37,7 @@ class MealIngredientIn(BaseModel):
 
 class MealCreate(BaseModel):
     dish_name: str = Field(..., min_length=1, max_length=120, description="Dish name")
-    eaten_on: date | None = Field(None, description="Day it was eaten; default today")
+    eaten_on: date | None = Field(None, description="Today in the client's time zone; default the server's today. Other days are refused")
     meal_type: MealType | None = Field(None, description="Meal of the day; the app guesses it from the local hour")
     ingredients: list[MealIngredientIn] = Field(..., min_length=1, max_length=30, description="What was in it")
 

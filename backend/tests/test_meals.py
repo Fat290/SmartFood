@@ -5,7 +5,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.db import SessionLocal
@@ -13,7 +13,7 @@ from app.main import app
 from app.modules.advisory.domain import meals
 from app.modules.advisory.infrastructure import meal_ai
 from app.modules.advisory.infrastructure.meal_ai import DishGuess
-from app.modules.advisory.infrastructure.models import NutritionFood
+from app.modules.advisory.infrastructure.models import MealLog, NutritionFood
 from app.modules.recognition.infrastructure import storage
 from tests.accounts import delete_accounts
 from tests.test_vision import jpeg_with_gps
@@ -108,8 +108,9 @@ async def test_meal_photo_to_daily_log(client: httpx.AsyncClient) -> None:
         bad = {**body, "ingredients": [{"label": "X", "grams": 10, "fdc_id": 999999999}]}
         assert (await client.post("/meals", headers=auth, json=bad)).status_code == 404
         assert (await client.post("/meals", headers=auth, json={**body, "ingredients": [{"label": "X", "grams": 0}]})).status_code == 422
-        future = (date.today() + timedelta(days=3)).isoformat()
-        assert (await client.post("/meals", headers=auth, json={**body, "eaten_on": future})).status_code == 422
+        for days in (3, -2, -9):  # today only, with a day of slack for time zones
+            other = (date.today() + timedelta(days=days)).isoformat()
+            assert (await client.post("/meals", headers=auth, json={**body, "eaten_on": other})).status_code == 422, days
 
         assert (await client.patch("/users/me/kitchen-profile", headers=auth, json={"daily_kcal_target": 2000})).status_code == 200
         day = (await client.get("/meals", headers=auth)).json()
@@ -140,6 +141,13 @@ async def test_meal_type_photo_and_summary(client: httpx.AsyncClient, monkeypatc
         assert url.startswith("http://test/media/meals/")
         saved = tmp_path / url.removeprefix("http://test/media/")
         assert saved.exists()
+
+        # A meal of an earlier day takes no new photo
+        old = (await client.post("/meals", headers=auth, json=body)).json()
+        async with SessionLocal() as s, s.begin():
+            await s.execute(update(MealLog).where(MealLog.id == uuid.UUID(old["id"])).values(eaten_on=date.today() - timedelta(days=9)))
+        r = await client.post(f"/meals/{old['id']}/photo", headers=auth, files={"file": ("dish.jpg", jpeg_with_gps(), "image/jpeg")})
+        assert r.status_code == 422, r.text
 
         today = date.today()
         week = (await client.get("/meals/summary", headers=auth, params={"start": (today - timedelta(days=6)).isoformat(), "end": today.isoformat()})).json()
