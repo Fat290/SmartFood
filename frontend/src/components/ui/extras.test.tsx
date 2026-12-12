@@ -85,6 +85,13 @@ describe("PillMark", () => {
     grew(); // the dialog opens: the track gets its size
     expect(mark.style.visibility).toBe("visible");
   });
+
+  it("watches the nav's list, not the box-less item it sits in, so a new language moves it", () => {
+    const watched: Element[] = [];
+    vi.stubGlobal("ResizeObserver", class { observe(el: Element) { watched.push(el); } disconnect() {} });
+    const { container } = render(<ul><li className="contents"><PillMark active="a" /></li><li><button aria-current="page">A</button></li></ul>);
+    expect(watched).toContain(container.querySelector("ul"));
+  });
 });
 
 describe("DeleteAccount", () => {
