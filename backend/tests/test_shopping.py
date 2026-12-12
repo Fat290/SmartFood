@@ -121,6 +121,13 @@ async def test_shopping_flow_report_and_barcode(client: httpx.AsyncClient, monke
         sec = (await client.get("/storage/locations", headers=auth)).json()[0]["sections"][0]["id"]
         made = await client.post("/inventory/entries", headers=auth, json={"storage_section_id": sec, "custom_name": "Dumplings", "quantity": 2, "unit": "pack"})
         assert made.status_code == 201, made.text
+        # Stocked by hand or barcode: what was bought leaves the list, also when the stocked name says more
+        assert [i["name"] for i in (await client.get("/shopping/items", headers=auth)).json() if i["is_done"]] == []
+        await client.patch(f"/shopping/items/{milk['id']}", headers=auth, json={"is_done": True})
+        await client.post("/inventory/entries", headers=auth, json={"storage_section_id": sec, "custom_name": "Milkfish", "quantity": 1, "unit": "pcs"})
+        assert milk["id"] in [i["id"] for i in (await client.get("/shopping/items", headers=auth)).json()]
+        await client.post("/inventory/entries", headers=auth, json={"storage_section_id": sec, "custom_name": "Milk Vinamilk 1 l", "quantity": 1, "unit": "l"})
+        assert [i["id"] for i in (await client.get("/shopping/items", headers=auth)).json()] == [other["id"]]  # still to buy: it stays
         entry = made.json()
         await client.post(f"/inventory/entries/{entry['id']}/discard", headers=auth, json={"quantity_used": 2, "reason": "freezer burn"})
         sug = (await client.get("/shopping/suggestions", headers=auth)).json()

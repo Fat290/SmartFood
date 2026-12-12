@@ -7,6 +7,7 @@ from typing import Protocol
 
 from app.core.exceptions import NotFound
 from app.modules.advisory.domain import notifications as notify
+from app.modules.advisory.domain.plan import Meal
 from app.modules.advisory.domain.rag import Embedder, Source
 from app.modules.advisory.domain.recipes import (
     Recipe,
@@ -181,9 +182,11 @@ async def generate_notifications(
     remind_days: int = notify.REMIND_DAYS,
     only: set[uuid.UUID] | None = None,
     reached_today: bool = False,
+    planned: dict[uuid.UUID, Meal] | None = None,
 ) -> list[notify.Due]:
     """UC4: one reminder per user, entry and type per day at most; each household member gets their own. `only`: just
     these entries (they were added or changed this moment). `reached_today`: just food whose day has come today.
+    `planned`: the coming meal that uses each food, named in its reminder.
     Returns what was created; all of it goes out as one push."""
     start = datetime.combine(today, datetime.min.time()).astimezone()
     created: list[notify.Due] = []
@@ -201,6 +204,8 @@ async def generate_notifications(
             remind_days,
         )
         if d and (e.id, d.type) not in done:
+            if planned and (meal := planned.get(e.id)):
+                d = notify.with_meal(d, meal.day, meal.slot, meal.dish.name, today)
             await advisory.add_notification(user_id, e.id, d.type, d.message, datetime.now().astimezone())
             created.append(d)
     await advisory.commit()

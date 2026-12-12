@@ -119,7 +119,7 @@ async def suggestions(
 
 
 async def clear_bought(shopping: ShoppingRepository, household_id: uuid.UUID, names: set[str]) -> None:
-    """A scan of the shopping stocked these foods: their bought items leave the list."""
+    """These foods were stocked (a scan, a barcode, typed in): their bought items leave the list."""
     await shopping.clear_bought(household_id, {n.strip().lower() for n in names if n.strip()})
     await shopping.commit()
 

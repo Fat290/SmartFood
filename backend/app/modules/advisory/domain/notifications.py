@@ -1,6 +1,7 @@
 """Which reminders an entry deserves today (UC4). Messages are hard-coded from the state, never generated (rule 1)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date
 from typing import Literal
 
 NotificationType = Literal["expiry_reminder", "spoilage_alert", "recheck_reminder", "system"]
@@ -18,6 +19,21 @@ class Due:
     vi: str
     name: str
     kind: Kind
+    planned: bool = False  # a meal of the week menu already uses it
+
+
+_MEAL = {"breakfast": ("breakfast", "sáng"), "lunch": ("lunch", "trưa"), "dinner": ("dinner", "tối")}
+
+
+def with_meal(d: Due, day: date, slot: str, dish: str, today: date) -> Due:
+    """The reminder of a food the week menu already uses says which meal (2026-12-13). Not for spoiled food, nor for
+    food past its date, which is to be looked at first."""
+    if d.kind not in ("use_soon", "expiring"):
+        return d
+    en, vi = _MEAL[slot]
+    when = f"today's {en}" if day == today else f"{en} on {day:%d/%m}"
+    khi = f"{vi} nay" if day == today else f"{vi} {day:%d/%m}"
+    return replace(d, message=f"{d.message}. Planned for {when}: {dish}", vi=f"{d.vi}. Đã có bữa {khi}: {dish}", planned=True)
 
 
 def due(
@@ -64,6 +80,7 @@ _DIGEST: dict[str, dict[Kind, str]] = {
     "en": {"spoiled": "Spoiled, throw away", "use_soon": "Use soon", "past": "Past best-before, check first", "expiring": "Best-before date is near"},
     "vi": {"spoiled": "Đã hỏng, nên bỏ", "use_soon": "Nên dùng sớm", "past": "Đã quá hạn, hãy kiểm tra", "expiring": "Sắp hết hạn"},
 }
+_PLANNED = {"en": " (has a meal)", "vi": " (đã có bữa)"}
 _NAMES = 3  # foods named per group; a phone shows about two lines
 
 
@@ -76,7 +93,7 @@ def digest(dues: list[Due]) -> dict[str, str]:
     for lang, labels in _DIGEST.items():
         groups = []
         for kind, label in labels.items():
-            names = [d.name for d in dues if d.kind == kind]
+            names = [d.name + (_PLANNED[lang] if d.planned else "") for d in dues if d.kind == kind]
             if names:
                 more = f" +{len(names) - _NAMES}" if len(names) > _NAMES else ""
                 groups.append(f"{label}: {', '.join(names[:_NAMES])}{more}")

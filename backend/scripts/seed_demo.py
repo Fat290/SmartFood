@@ -217,6 +217,7 @@ async def wipe(db: AsyncSession, households: list[uuid.UUID], users: list[uuid.U
     await db.execute(delete(inventory.ShoppingItem).where(inventory.ShoppingItem.household_id.in_(households)))
     await db.execute(delete(advisory.MealLog).where(advisory.MealLog.user_id.in_(users)))
     await db.execute(delete(advisory.CookIdea).where(advisory.CookIdea.user_id.in_(users)))
+    await db.execute(delete(advisory.PlannedMeal).where(advisory.PlannedMeal.household_id.in_(households)))
     await db.execute(delete(advisory.ShoppingIdea).where(advisory.ShoppingIdea.user_id.in_(users)))
     await db.execute(delete(notification.Notification).where(notification.Notification.user_id.in_(users)))
 
@@ -333,11 +334,14 @@ async def through_api(user_id: uuid.UUID, ai: bool) -> None:
                         await db.execute(update(advisory.MealLog).where(advisory.MealLog.id == uuid.UUID(meal["id"])).values(eaten_on=day))
         await call("POST", "/advisory/predictions/calculate", json={"entry_ids": None})
 
+        # The week menu: a meal out, and tonight's dish once the AI has thought of some
+        await call("PUT", f"/cook/plan/{today + timedelta(days=1)}/dinner", json={"name": "Ăn ngoài", "servings": 4})
         if ai:
             try:
                 dishes = (await call("POST", "/cook/ideas", json={"servings": PROFILE["household_size"]}))["dishes"]
                 for d in dishes[:2]:
                     await call("PATCH", f"/cook/ideas/{d['id']}", json={"saved": True})  # two hearted dishes
+                await call("PUT", f"/cook/plan/{today}/dinner", json={"idea_id": dishes[0]["id"], "servings": 4})
                 ideas = (await call("POST", "/shopping/ideas"))["ideas"]
                 print(f"AI: {len(dishes)} cook ideas, {len(ideas)} shopping ideas")
             except RuntimeError as e:  # no key, no quota: the rest of the demo does not depend on it

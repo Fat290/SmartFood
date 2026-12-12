@@ -1,11 +1,11 @@
 """Cook tab (user decision 2026-12-05): dishes the AI proposes from the kitchen, food to use soon first and spoiled food
-never (domain/cook.py), each user's own; a heart keeps one across batches; a week of dinners laid out by code."""
+never (domain/cook.py), each user's own; a heart keeps one across batches. The week menu is in plan_router.py."""
 
 import asyncio
 import logging
 import uuid
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Header, UploadFile
@@ -20,6 +20,7 @@ from app.modules.advisory.domain import cook, meals
 from app.modules.advisory.domain.recipes import Stock
 from app.modules.advisory.infrastructure.cook_ai import (
     PROMPT,
+    TONIGHT,
     get_cook_writer,
     kitchen_text,
 )
@@ -56,6 +57,8 @@ class CookIngredientRead(BaseModel):
     staple: bool = Field(..., description="Seasoning or staple assumed at home: never to buy")
     entry_id: uuid.UUID | None = Field(..., description="Kitchen entry it is taken from now; null: not at home")
     quantity_left: float | None = Field(..., description="How much that entry still holds, in its unit")
+    take: float | None = Field(..., description="What the dish takes of that entry, in its unit; null: the units do not convert, the user says")
+    entry_unit: Unit | None = Field(..., description="Unit of quantity_left and take")
     use_soon: bool = Field(..., description="That entry should be used soon")
     grams: float = Field(..., description="Edible grams in one serving (for logging the meal)")
     fdc_id: int | None = Field(..., description="USDA FoodData Central food it counts as when the meal is logged")
@@ -91,22 +94,6 @@ class CookSave(BaseModel):
     saved: bool
 
 
-class PlannedDinnerRead(BaseModel):
-    day: date
-    dish: CookDishRead | None = Field(..., description="null: no dish fits that day")
-
-
-class LeftoverRead(BaseModel):
-    entry_id: uuid.UUID
-    name: str
-    freshness: str | None
-
-
-class CookWeekRead(BaseModel):
-    days: list[PlannedDinnerRead]
-    leftovers: list[LeftoverRead] = Field(..., description="Food to use soon that no dinner uses")
-
-
 async def _kitchen(session: SessionDep, household_id: uuid.UUID) -> cook.Kitchen:
     today = date.today()
     active = await SqlEntryRepository(session).list(household_id, None, "active", None)
@@ -116,20 +103,21 @@ async def _kitchen(session: SessionDep, household_id: uuid.UUID) -> cook.Kitchen
     )
 
 
+def ingredient_read(c: cook.Checked) -> CookIngredientRead:
+    i = c.ingredient
+    return CookIngredientRead(
+        label=i.label, quantity=float(i.quantity) if i.quantity is not None else None, unit=i.unit, staple=i.staple, entry_id=c.entry_id,  # type: ignore[arg-type]
+        quantity_left=float(c.quantity_left) if c.quantity_left is not None else None, take=float(c.take) if c.take is not None else None,
+        entry_unit=c.entry_unit, use_soon=c.use_soon, grams=i.grams, fdc_id=i.fdc_id,  # type: ignore[arg-type]
+    )  # fmt: skip
+
+
 def _read(d: cook.Dish, kitchen: cook.Kitchen) -> CookDishRead:
     assert d.id is not None
     return CookDishRead(
         id=d.id, name=d.name, style=d.style, minutes=d.minutes, servings=d.servings, summary=d.summary, steps=d.steps,  # type: ignore[arg-type]
         saved=d.saved, photo_url=d.photo_url,
-        ingredients=[
-            CookIngredientRead(
-                label=c.ingredient.label, quantity=float(c.ingredient.quantity) if c.ingredient.quantity is not None else None,
-                unit=c.ingredient.unit, staple=c.ingredient.staple, entry_id=c.entry_id,  # type: ignore[arg-type]
-                quantity_left=float(c.quantity_left) if c.quantity_left is not None else None, use_soon=c.use_soon,
-                grams=c.ingredient.grams, fdc_id=c.ingredient.fdc_id,
-            )
-            for c in cook.check(d, kitchen)
-        ],
+        ingredients=[ingredient_read(c) for c in cook.check(d, kitchen)],
     )  # fmt: skip
 
 
@@ -150,35 +138,25 @@ async def list_cook_ideas(session: SessionDep, household_id: CurrentHouseholdId,
     return await _ideas(session, user_id, await _kitchen(session, household_id))
 
 
-@router.post("/ideas", response_model=CookIdeasRead)
-async def ask_cook_ideas(
-    body: CookAsk, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId, accept_language: str | None = Header(None)
-) -> CookIdeasRead:
-    """New dishes in place of those not saved: food to use soon first, spoiled food never, the user's tools, diet,
-    tastes and allergies (allergens are also filtered out by code). Each ingredient is matched to a USDA food so a
-    cooked dish can be logged with figures from USDA, never from the model."""
+async def ask_ai(
+    session: SessionDep, user_id: uuid.UUID, task: str, kitchen: cook.Kitchen, servings: int, minutes: int, avoid: list[str], language: str | None,
+    profile: dict[str, list[str]], allergies: list[str],
+) -> tuple[list[cook.Dish], list[Stock]]:
+    """The model's raw dishes for `task` and the numbered food it was shown (spoiled food never). Counts against the
+    user's daily asks; every failure becomes an error the app can show. The caller cleans the dishes (cook.clean)."""
     writer = get_cook_writer()
     if writer is None:
         raise Unavailable("AI dishes are not set up on this server")
     ASKS.hit(str(user_id))
-    kitchen = await _kitchen(session, household_id)
-    user = await session.get(User, user_id)
-    profile = KitchenProfile.model_validate(user.kitchen_profile if user else {})
-    repo = SqlCookRepository(session)
-    current = await repo.all(user_id)
     shown = cook.usable(kitchen.stock)[:60]
-    language = "Vietnamese" if (accept_language or "").lower().startswith("vi") else "English"
     prompt = PROMPT.format(
-        servings=body.servings, minutes=body.max_minutes or 120, avoid=", ".join(d.name for d in current) or "none", language=language,
-        profile="\n".join(f"- {k}: {', '.join(v) or 'none'}" for k, v in (
-            ("Tools for this meal (use no other)", body.equipment if body.equipment is not None else profile.equipment),
-            ("Kind of dish wanted this time", [WANTED[s] for s in body.styles]), ("Diet rules", profile.diet), ("Usual tastes", profile.tastes),
-            ("Allergies (never use)", profile.allergies),
-        )),
+        task=task, minutes=minutes, avoid=", ".join(avoid) or "none",
+        language="Vietnamese" if (language or "").lower().startswith("vi") else "English",
+        profile="\n".join(f"- {k}: {', '.join(v) or 'none'}" for k, v in {**profile, "Allergies (never use)": allergies}.items()),
         kitchen=kitchen_text(shown, kitchen.quantities),
     )  # fmt: skip
     try:
-        raw = await asyncio.wait_for(writer.dishes(prompt, shown, body.servings), timeout=settings.inference_timeout_seconds * 2)
+        return await asyncio.wait_for(writer.dishes(prompt, shown, servings), timeout=settings.inference_timeout_seconds * 2), shown
     except Exception as exc:
         log.exception("Cook ideas failed")
         if is_rate_limited(exc):
@@ -186,18 +164,45 @@ async def ask_cook_ideas(
         if is_overloaded(exc) or isinstance(exc, TimeoutError):
             raise Unavailable("The AI is busy right now; try again in a moment") from exc
         raise Unavailable("The AI could not suggest dishes now; try again") from exc
-    dishes = cook.clean(raw, shown, list(profile.allergies), {d.name for d in current if d.saved})
-    limit = min(body.max_minutes or 240, 15 if "quick" in body.styles and len(body.styles) == 1 else 240)
-    dishes = [d for d in dishes if d.minutes <= limit]  # the time the user picked is a limit, not a hint
-    meal_repo = SqlMealRepository(session)
+
+
+async def with_usda(session: SessionDep, dishes: list[cook.Dish]) -> list[cook.Dish]:
+    """Each ingredient matched to a USDA food, so a cooked dish is logged with figures from USDA, never the model's."""
+    repo = SqlMealRepository(session)
     matched = []
     for d in dishes:
         ings = []
         for i in d.ingredients:
-            row = next((f for f in await meal_repo.closest(i.usda_name, 5, MIN_MATCH) if meals.same_food(i.usda_name, f.description)), None) if i.usda_name else None
+            row = next((f for f in await repo.closest(i.usda_name, 5, MIN_MATCH) if meals.same_food(i.usda_name, f.description)), None) if i.usda_name else None
             ings.append(replace(i, fdc_id=row.fdc_id if row else None))
         matched.append(replace(d, ingredients=ings))
-    dropped = await repo.replace_unsaved(user_id, matched, cook.stock_key(kitchen.stock))
+    return matched
+
+
+@router.post("/ideas", response_model=CookIdeasRead)
+async def ask_cook_ideas(
+    body: CookAsk, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId, accept_language: str | None = Header(None)
+) -> CookIdeasRead:
+    """New dishes in place of those not saved: food to use soon first, spoiled food never, the user's tools, diet,
+    tastes and allergies (allergens are also filtered out by code). Each ingredient is matched to a USDA food so a
+    cooked dish can be logged with figures from USDA, never from the model."""
+    kitchen = await _kitchen(session, household_id)
+    user = await session.get(User, user_id)
+    profile = KitchenProfile.model_validate(user.kitchen_profile if user else {})
+    repo = SqlCookRepository(session)
+    current = await repo.all(user_id)
+    raw, shown = await ask_ai(
+        session, user_id, TONIGHT.format(servings=body.servings), kitchen, body.servings, body.max_minutes or 120, [d.name for d in current], accept_language,
+        {
+            "Tools for this meal (use no other)": list(body.equipment if body.equipment is not None else profile.equipment),
+            "Kind of dish wanted this time": [WANTED[s] for s in body.styles], "Diet rules": profile.diet, "Usual tastes": profile.tastes,
+        },
+        profile.allergies,
+    )  # fmt: skip
+    dishes = cook.clean(raw, shown, list(profile.allergies), {d.name for d in current if d.saved})
+    limit = min(body.max_minutes or 240, 15 if "quick" in body.styles and len(body.styles) == 1 else 240)
+    dishes = [d for d in dishes if d.minutes <= limit]  # the time the user picked is a limit, not a hint
+    dropped = await repo.replace_unsaved(user_id, await with_usda(session, dishes), cook.stock_key(kitchen.stock))
     await repo.commit()
     for url in dropped:
         await _drop_photo(url)
@@ -270,16 +275,3 @@ async def cook_meal_draft(idea_id: uuid.UUID, session: SessionDep, user_id: Curr
             if i.grams > 0
         ],
     )  # fmt: skip
-
-
-@router.get("/week", response_model=CookWeekRead)
-async def cook_week(session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId) -> CookWeekRead:
-    """The user's dishes laid over the next seven dinners so food that spoils first is eaten first (Semi-Fresh food only
-    today, spoiled food never); the food to use soon that no dinner uses is listed apart."""
-    kitchen = await _kitchen(session, household_id)
-    planned, left = cook.week(await SqlCookRepository(session).all(user_id), kitchen)
-    today = date.today()
-    return CookWeekRead(
-        days=[PlannedDinnerRead(day=today + timedelta(days=n), dish=_read(d, kitchen) if d else None) for n, d in enumerate(planned)],
-        leftovers=[LeftoverRead(entry_id=s.entry_id, name=s.name, freshness=s.freshness) for s in left],
-    )

@@ -1,7 +1,7 @@
 import re
 import uuid
 from dataclasses import asdict
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Query
@@ -21,6 +21,7 @@ from app.modules.advisory.infrastructure.ai import get_embedder
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.advisory.interfaces.schemas import (
     CalendarDay,
+    CalendarOutcomeRead,
     CalendarRead,
     IngredientRead,
     MealPlanRead,
@@ -39,6 +40,7 @@ from app.modules.inventory.domain.rules import ADVICE
 from app.modules.inventory.infrastructure.repository import (
     SqlCatalogRepository,
     SqlEntryRepository,
+    SqlRecordRepository,
 )
 from app.modules.inventory.interfaces.router import entry_read
 
@@ -110,11 +112,11 @@ async def get_calendar(
     month: Annotated[str, Query(description="YYYY-MM", examples=["2026-11"])],
 ) -> CalendarRead:
     """Active entries grouped by the day they reach their best-before (or predicted use-by) date; Use soon and
-    Spoiled entries sit on today (rule 1: no day count for them)."""
+    Spoiled entries sit on today (rule 1: no day count for them). Also what was used and thrown away each day."""
     if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
         raise InvalidInput("month must look like 2026-11")
     year, mon = (int(x) for x in month.split("-"))
-    days = await use_cases.calendar(
+    due = await use_cases.calendar(
         SqlAdvisoryRepository(session),
         SqlEntryRepository(session),
         household_id,
@@ -122,10 +124,26 @@ async def get_calendar(
         mon,
         date.today(),
     )
+    # The records are in UTC in the database; the day is the user's, so a day more is read on each side
+    first = date(year, mon, 1)
+    gone: dict[tuple[date, str], list[CalendarOutcomeRead]] = {}
+    for r in await SqlRecordRepository(session).outcome_rows(household_id, first - timedelta(days=1), first + timedelta(days=33)):
+        day = r.at.astimezone().date()
+        if (day.year, day.month) != (year, mon):
+            continue
+        seen = gone.setdefault((day, r.kind), [])
+        if not any(o.name == r.name for o in seen):
+            seen.append(CalendarOutcomeRead(name=r.name, reason=r.reason))
     return CalendarRead(
         month=month,
-        days=[CalendarDay(day=d, entries=[entry_read(e) for e in es]) for d, es in days.items()],
-    )
+        days=[
+            CalendarDay(
+                day=d, entries=[entry_read(e) for e in due.get(d, [])],
+                used=gone.get((d, "consumed"), []), discarded=gone.get((d, "discarded"), []),
+            )
+            for d in sorted({*due, *(day for day, _ in gone)})
+        ],
+    )  # fmt: skip
 
 
 @router.get("/notifications", response_model=list[NotificationRead])

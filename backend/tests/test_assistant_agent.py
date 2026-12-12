@@ -48,6 +48,13 @@ class Recorder:
         return f"{previous}|{len(turns)}"
 
 
+def test_week_menu_is_part_of_the_kitchen_source() -> None:
+    box = toolbox()
+    box.menu = ["today, dinner: Soup (to buy: Beef)"]
+    text = asyncio.run(box.call("get_kitchen", {}))
+    assert "Source [1] Your kitchen" in text and "- week menu, today, dinner: Soup (to buy: Beef)" in text and "no food in stock" in text
+
+
 def test_kitchen_and_summary_reach_the_prompt_before_the_question() -> None:
     model = Recorder()
 

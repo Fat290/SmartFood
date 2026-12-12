@@ -3,6 +3,7 @@ from datetime import date
 from typing import Any
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.advisory.infrastructure.models import MealLog, NutritionFood
@@ -44,6 +45,13 @@ class SqlMealRepository:
         rows = await self.session.scalars(
             select(MealLog).where(MealLog.user_id == user_id, MealLog.eaten_on >= start, MealLog.eaten_on <= end).order_by(MealLog.eaten_on, MealLog.created_at)
         )
+        return list(rows)
+
+    async def eaten(self, user_id: uuid.UUID, limit: int) -> list[MealLog]:
+        """The user's dishes, each name once as last eaten, newest first."""
+        name = func.lower(MealLog.dish_name)
+        last = select(MealLog.id).where(MealLog.user_id == user_id).ext(distinct_on(name)).order_by(name, MealLog.created_at.desc())
+        rows = await self.session.scalars(select(MealLog).where(MealLog.id.in_(last)).order_by(MealLog.created_at.desc()).limit(limit))
         return list(rows)
 
     async def logged_days(self, user_id: uuid.UUID, since: date) -> set[date]:

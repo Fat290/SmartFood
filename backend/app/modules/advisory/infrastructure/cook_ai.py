@@ -31,14 +31,22 @@ class DishGuess(BaseModel):
     summary: str = Field(description="One short line on what it is, without numbers, calories, nutrients or health claims")
     ingredients: list[IngredientGuess]
     steps: list[str] = Field(description="Short steps in order, in the user's language")
+    breakfast: bool = Field(description="True only when this dish was asked for as a breakfast")
 
 
 class DishList(BaseModel):
-    dishes: list[DishGuess] = Field(description="Six dishes, the one using the most food to use soon first")
+    dishes: list[DishGuess] = Field(description="As many dishes as asked for, the one using the most food to use soon first")
 
 
-PROMPT = """You help one person decide what to cook tonight from what is in their kitchen. Propose six different home
-dishes for {servings} people.
+TONIGHT = "what to cook tonight from what is in their kitchen. Propose six different home dishes for {servings} people."
+WEEK = (
+    "the meals of the coming days from what is in their kitchen. Propose {count} different home dishes for {servings} people: "
+    "{breakfasts} for breakfast (breakfast true) and {mains} for lunch or dinner (breakfast false). Each is a whole meal by itself, "
+    "never only plain rice or a side. Spread the kitchen food over "
+    "the dishes instead of using the same food in all of them; once the list is used up, the remaining dishes may be bought for."
+)
+ONE = "one meal: {meal}. Propose one home dish for {servings} people that fits that meal{focus}."
+PROMPT = """You help one person decide {task}
 
 Rules:
 - Every dish uses at least one food from the kitchen list below and as much as possible of the food marked USE SOON.
@@ -47,7 +55,7 @@ Rules:
 - A kitchen food is referred to by its number; its quantity is in the unit listed and never more than is there.
 - Every dish is cooked with only the tools under "Tools for this meal" (no pan unless a pan is listed, no oven
   unless an oven is listed); with none listed, a hob and a pan.
-- When "Kind of dish wanted this time" is not none, every one of the six dishes is of that kind (with two kinds,
+- When "Kind of dish wanted this time" is not none, every dish is of that kind (with two kinds,
   mix them).
 - Fit their diet rules and usual tastes below. Never use a food they are allergic to.
 - Each dish takes at most {minutes} minutes in total.
@@ -89,6 +97,7 @@ class GeminiCookWriter:
                     for i in d.ingredients
                 ],
                 d.steps,
+                breakfast=d.breakfast,
             )
             for d in found.dishes
         ]  # fmt: skip

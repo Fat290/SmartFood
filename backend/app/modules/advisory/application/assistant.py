@@ -131,6 +131,7 @@ class Toolbox:
     actions: list[dict[str, Any]] = field(default_factory=list)
     spoiled: dict[str, str] = field(default_factory=dict)  # name -> state, for the fixed notice (rule 1)
     retriever: Retriever | None = None
+    menu: list[str] = field(default_factory=list)  # the week menu's coming meals, one line each
     _stock: list[Entry] | None = None
 
     def cite(self, source: Cited) -> int:
@@ -168,9 +169,10 @@ class Toolbox:
 
     async def _get_kitchen(self, _: dict[str, Any]) -> str:
         stock = (await self.stock())[:KITCHEN_MAX]
-        if not stock:
+        if not stock and not self.menu:
             return "The user's kitchen is empty."
-        lines = [self._line(e) for e in stock]
+        menu = [f"week menu, {line}" for line in self.menu]
+        lines = [*(self._line(e) for e in stock), *menu] if stock else ["no food in stock", *menu]
         n = self.cite(Cited("kitchen", "kitchen", "Your kitchen", "; ".join(lines)))
         out = [f"Source [{n}] Your kitchen:", *(f"- {line}" for line in lines)]
         # The FoodKeeper record of each food, matched by name, so "how do I store what I have" takes one tool call

@@ -170,7 +170,7 @@ async def delete_entry(entries: EntryRepository, household_id: uuid.UUID, entry_
     await entries.commit()
 
 
-async def record_outcome(
+async def take_outcome(
     entries: EntryRepository,
     household_id: uuid.UUID,
     user_id: uuid.UUID,
@@ -181,7 +181,8 @@ async def record_outcome(
 ) -> Entry:
     """UC5 / UC9: take some or all of an entry. The rest stays active; at zero it becomes consumed or discarded.
     The row is locked while it is read and written: two members (or a double tap) taking from the same entry at once
-    queue up instead of both reading the old quantity and logging the food twice."""
+    queue up instead of both reading the old quantity and logging the food twice. Not committed, so a cooked meal can
+    take several foods in one go; returns the entry as it was."""
     entry = await entries.get(household_id, entry_id, lock=True)
     if entry is None:
         raise NotFound("Inventory entry not found")
@@ -190,6 +191,20 @@ async def record_outcome(
     left = rules.take(entry.quantity, quantity_used)
     await entries.add_outcome(kind, user_id, entry_id, quantity_used, entry.unit, reason)
     await entries.update(entry_id, {"quantity": left, **({"status": kind} if left == 0 else {})})
+    return entry
+
+
+async def record_outcome(
+    entries: EntryRepository,
+    household_id: uuid.UUID,
+    user_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    kind: Outcome,
+    quantity_used: Decimal,
+    reason: str | None,
+) -> Entry:
+    """take_outcome for one food on its own."""
+    await take_outcome(entries, household_id, user_id, entry_id, kind, quantity_used, reason)
     await entries.commit()
     return await _owned_entry(entries, household_id, entry_id)
 

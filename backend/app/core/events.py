@@ -13,7 +13,7 @@ from typing import Literal
 
 PING_SECONDS = 25  # a comment line now and then, so proxies do not close an idle stream
 
-Area = Literal["stock", "shopping", "household"]
+Area = Literal["stock", "shopping", "household", "plan"]
 
 _subscribers: dict[uuid.UUID, set[asyncio.Queue[str]]] = defaultdict(set)
 

@@ -14,6 +14,8 @@ from app.core.config import settings
 from app.core.db import SessionLocal
 from app.modules.advisory.application import use_cases
 from app.modules.advisory.domain.notifications import Due
+from app.modules.advisory.domain.plan import Meal
+from app.modules.advisory.infrastructure.plan_repository import meals_of_food
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.inventory.infrastructure.repository import SqlEntryRepository
 from app.modules.notification.infrastructure.push import WebPushSender
@@ -33,10 +35,13 @@ async def raise_reminders() -> int:
             SqlEntryRepository(session),
             WebPushSender(session),
         )
+        planned: dict[uuid.UUID, dict[uuid.UUID, Meal]] = {}  # per kitchen: its members share one menu
         for user_id, household_id, days_before, hour in await advisory.members():
+            if household_id not in planned:
+                planned[household_id] = await meals_of_food(session, household_id)
             total += len(
                 await use_cases.generate_notifications(
-                    advisory, entries, user_id, household_id, now.date(), push, days_before, reached_today=now.hour < hour
+                    advisory, entries, user_id, household_id, now.date(), push, days_before, reached_today=now.hour < hour, planned=planned[household_id]
                 )
             )
     log.info("Raised %d reminders", total)
@@ -53,10 +58,11 @@ async def remind_now(household_id: uuid.UUID, actor: uuid.UUID, entry_ids: list[
             advisory, entries = SqlAdvisoryRepository(session), SqlEntryRepository(session)
             told: list[Due] = []
             raised = False
+            planned = await meals_of_food(session, household_id)
             for user_id, home, days_before, _ in await advisory.members(household_id):
                 push = WebPushSender(session) if user_id == actor else None
                 made = await use_cases.generate_notifications(
-                    advisory, entries, user_id, home, today, push, days_before, only=set(entry_ids)
+                    advisory, entries, user_id, home, today, push, days_before, only=set(entry_ids), planned=planned
                 )
                 raised = raised or bool(made)
                 if user_id == actor:

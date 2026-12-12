@@ -35,6 +35,7 @@ from app.modules.advisory.interfaces.meal_schemas import (
     FoodRead,
     MealCreate,
     MealDayRead,
+    MealIngredientIn,
     MealIngredientRead,
     MealRead,
     MealSummaryDayRead,
@@ -116,19 +117,14 @@ async def search_foods(
     return [_food(r) for r in rows]
 
 
-@router.post("", response_model=MealRead, status_code=status.HTTP_201_CREATED)
-async def create_meal(body: MealCreate, session: SessionDep, user_id: CurrentUserId) -> MealRead:
-    """Log a meal eaten today; earlier days are for looking back only. The figures are computed here from the USDA
-    foods and grams sent, never taken from the client."""
-    today = date.today()
-    eaten_on = body.eaten_on or today
-    if abs((eaten_on - today).days) > 1:  # one day of slack: a client in another zone, a save around midnight
-        raise InvalidInput("A meal can only be logged for today")
-    repo = SqlMealRepository(session)
-    foods = await repo.foods([i.fdc_id for i in body.ingredients if i.fdc_id is not None])
+async def add_meal(
+    repo: SqlMealRepository, user_id: uuid.UUID, eaten_on: date, dish_name: str, meal_type: str | None, ingredients: list[MealIngredientIn]
+) -> MealLog:
+    """A meal with its figures worked out from the USDA foods and grams. Not committed."""
+    foods = await repo.foods([i.fdc_id for i in ingredients if i.fdc_id is not None])
     rows: list[dict[str, Any]] = []
     parts: list[meals.Nutrients] = []
-    for i in body.ingredients:
+    for i in ingredients:
         food = foods.get(i.fdc_id) if i.fdc_id is not None else None
         if i.fdc_id is not None and food is None:
             raise NotFound(f"USDA food {i.fdc_id} not found")
@@ -138,7 +134,19 @@ async def create_meal(body: MealCreate, session: SessionDep, user_id: CurrentUse
             "label": i.label.strip(), "grams": i.grams, "fdc_id": food.fdc_id if food else None,
             "description": food.description if food else None, "nutrients": part,
         })  # fmt: skip
-    meal = await repo.add(user_id, eaten_on, body.dish_name.strip(), rows, meals.total(parts), body.meal_type)
+    return await repo.add(user_id, eaten_on, dish_name.strip(), rows, meals.total(parts), meal_type)
+
+
+@router.post("", response_model=MealRead, status_code=status.HTTP_201_CREATED)
+async def create_meal(body: MealCreate, session: SessionDep, user_id: CurrentUserId) -> MealRead:
+    """Log a meal eaten today; earlier days are for looking back only. The figures are computed here from the USDA
+    foods and grams sent, never taken from the client."""
+    today = date.today()
+    eaten_on = body.eaten_on or today
+    if abs((eaten_on - today).days) > 1:  # one day of slack: a client in another zone, a save around midnight
+        raise InvalidInput("A meal can only be logged for today")
+    repo = SqlMealRepository(session)
+    meal = await add_meal(repo, user_id, eaten_on, body.dish_name, body.meal_type, body.ingredients)
     await repo.commit()
     return _read(meal)
 

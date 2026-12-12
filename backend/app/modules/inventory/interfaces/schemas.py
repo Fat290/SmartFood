@@ -147,7 +147,7 @@ class ShoppingItemRead(BaseModel):
     unit: Unit | None = Field(..., description="Unit of quantity")
     zone: Zone = Field(..., description="Where it goes once bought")
     source: ShoppingSource = Field(..., description="manual, used_up, discarded or recipe")
-    is_done: bool = Field(..., description="Bought (ticked off); it stays until a scan stocks it or it is removed")
+    is_done: bool = Field(..., description="Bought (ticked off); it stays until it is stocked or removed")
     done_at: datetime | None = Field(..., description="When it was ticked off")
     created_at: datetime = Field(..., description="When it was added")
     category: str = Field(..., description="Aisle it is grouped under: the catalogue category, or Other")
@@ -170,7 +170,7 @@ class ShoppingItemUpdate(BaseModel):
     quantity: float | None = Field(None, gt=0, le=MAX_QUANTITY, description="How much")
     unit: Unit | None = Field(None, description="Unit of quantity")
     zone: Zone | None = Field(None, description="Where it goes once bought")
-    is_done: bool | None = Field(None, description="Mark bought (or not); stocking it is a scan")
+    is_done: bool | None = Field(None, description="Mark bought (or not); it leaves the list once stocked")
 
 
 class SuggestionRead(BaseModel):

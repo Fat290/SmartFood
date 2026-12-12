@@ -11,6 +11,13 @@ def _base(quantity: Decimal, unit: str) -> tuple[Decimal, str]:
     return quantity * factor, base
 
 
+def converted(quantity: Decimal, unit: str | None, to: str) -> Decimal | None:
+    """`quantity unit` in the unit `to`; None when they do not convert (300 g of eggs counted in pcs)."""
+    amount, base = _base(quantity, unit or to)
+    factor = _BASE.get(to, (to, Decimal(1)))
+    return amount / factor[1] if base == factor[0] else None
+
+
 def merged(open_qty: Decimal | None, open_unit: str | None, qty: Decimal | None, unit: str | None) -> Decimal | None:
     """The open item's new amount, in its own unit, after adding `qty unit` to it; None when the units do not convert
     (500 g and 2 packs stay two rows). A missing unit takes the open item's; a missing amount counts as one."""

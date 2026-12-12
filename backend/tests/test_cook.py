@@ -48,16 +48,7 @@ def test_spoiled_food_is_never_an_ingredient() -> None:
     assert cook.stock_key(STOCK) != cook.stock_key([replace(STOCK[0], freshness="Rotten"), *STOCK[1:]])
 
 
-def test_week_puts_use_soon_food_today() -> None:
-    eggs_only = replace(dish("Trứng chiên", ("Trứng", EGGS)), id=uuid.uuid4())
-    with_tomato = replace(dish("Trứng xào cà chua", ("Trứng", EGGS), ("Cà chua", TOMATO)), id=uuid.uuid4())
-    days, left = cook.week([eggs_only, with_tomato], cook.Kitchen(STOCK))
-    assert days[0] is not None and days[0].name == "Trứng xào cà chua"  # the Semi-Fresh tomato goes today
-    assert all(d is None for d in days[1:])  # the eggs fed today's dinner; a second dish has nothing left
-    assert left == []
-
-
-async def test_ideas_saved_and_week(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+async def test_ideas_and_saved(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     email = f"c-{uuid.uuid4().hex[:10]}@example.com"
     prompts: list[str] = []
 
@@ -92,6 +83,7 @@ async def test_ideas_saved_and_week(client: httpx.AsyncClient, monkeypatch: pyte
         first = got["dishes"][0]
         assert first["servings"] == 3 and first["ingredients"][0]["entry_id"] == tomato and first["ingredients"][0]["use_soon"]
         assert first["ingredients"][0]["quantity_left"] == 3
+        assert first["ingredients"][0]["take"] == 1 and first["ingredients"][0]["entry_unit"] == "pcs"
 
         saved = await client.patch(f"/cook/ideas/{first['id']}", headers=auth, json={"saved": True})
         assert saved.status_code == 200 and saved.json()["saved"] is True
@@ -101,8 +93,6 @@ async def test_ideas_saved_and_week(client: httpx.AsyncClient, monkeypatch: pyte
         assert [d["name"] for d in again["dishes"]] == ["Món 1a", "Món 2a", "Món 2c"]  # the saved dish stays, saved first
         assert "Món 1a" in prompts[1]  # and the model is told not to propose it again
 
-        week = (await client.get("/cook/week", headers=auth)).json()
-        assert len(week["days"]) == 7 and week["days"][0]["dish"]["name"] in ("Món 1a", "Món 2a")
         draft = (await client.get(f"/cook/ideas/{first['id']}/meal", headers=auth)).json()
         assert draft["dish"] == "Món 1a" and draft["ingredients"][0]["grams"] == 120  # one portion, edited in Meals
         assert (await client.patch(f"/cook/ideas/{uuid.uuid4()}", headers=auth, json={"saved": True})).status_code == 404

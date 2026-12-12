@@ -7,6 +7,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
     Date,
+    DateTime,
     ForeignKey,
     Index,
     Numeric,
@@ -215,4 +216,32 @@ class CookIdea(UUIDPk, Base):
     photo_url: Mapped[str | None] = mapped_column(String(500))  # the user's own photo once cooked
     stock_key: Mapped[str] = mapped_column(String(32))
     position: Mapped[int] = mapped_column(server_default=text("0"))  # the model's order within its batch
+    created_at: Mapped[datetime] = created_at()
+
+
+PLAN_SLOTS = ("breakfast", "lunch", "dinner")
+
+
+class PlannedMeal(UUIDPk, Base):
+    """One meal of the kitchen's shared week menu (2026-12-12, domain/plan.py): a copy of the dish, so it stays when
+    the person who added it asks for new ideas, or only a name ("Eating out"), then without ingredients."""
+
+    __tablename__ = "planned_meals"
+    __table_args__ = (
+        CheckConstraint(one_of("slot", PLAN_SLOTS), name="slot"),
+        UniqueConstraint("household_id", "day", "slot", name="uq_planned_meals_household_day_slot"),
+    )
+
+    household_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    added_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    day: Mapped[date]
+    slot: Mapped[str] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(120))
+    style: Mapped[str] = mapped_column(String(20), server_default=text("'other'"))
+    minutes: Mapped[int] = mapped_column(server_default=text("0"))
+    servings: Mapped[int]  # the quantities are for this many people
+    summary: Mapped[str] = mapped_column(Text, server_default=text("''"))
+    ingredients: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))  # as in cook_ideas
+    steps: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    cooked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at()

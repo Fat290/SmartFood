@@ -29,6 +29,7 @@ from app.modules.advisory.infrastructure.assistant_repository import (
 )
 from app.modules.advisory.infrastructure.foodkeeper_retriever import FoodKeeperRetriever
 from app.modules.advisory.infrastructure.models import ChatMessage
+from app.modules.advisory.infrastructure.plan_repository import menu_of
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.advisory.interfaces.assistant_schemas import (
     ChatEvent,
@@ -154,6 +155,7 @@ async def send_message(
             entries=entries, advisory=advisory, nutrition_search=chats, shopping_list=shopping_names,
             records=foodkeeper.records(), embedder=embedder, household_id=household_id, today=today, profile=profile,
             retriever=FoodKeeperRetriever(advisory=advisory, embedder=embedder) if embedder else None,
+            menu=await menu_of(session, household_id),
         )  # fmt: skip
         # The last RECENT messages verbatim, the older ones as their summary
         history = assistant.history_of(await chats.messages(conversation_id, assistant.RECENT))

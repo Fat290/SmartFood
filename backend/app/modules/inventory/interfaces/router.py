@@ -9,12 +9,13 @@ from fastapi import APIRouter, BackgroundTasks, Query, Response, status
 from app.core import events
 from app.core.deps import CurrentHouseholdId, CurrentUserId, PageOffset, SessionDep
 from app.modules.advisory.infrastructure.scheduler import remind_now
-from app.modules.inventory.application import use_cases
+from app.modules.inventory.application import shopping, use_cases
 from app.modules.inventory.domain import rules
 from app.modules.inventory.domain.entities import Entry, EntryStatus, Outcome
 from app.modules.inventory.infrastructure.repository import (
     SqlCatalogRepository,
     SqlEntryRepository,
+    SqlShoppingRepository,
     SqlStorageRepository,
 )
 from app.modules.inventory.interfaces.schemas import (
@@ -94,6 +95,7 @@ async def create_entry(
     entry = await use_cases.create_entry(
         SqlEntryRepository(session), SqlStorageRepository(session), SqlCatalogRepository(session), household_id, user_id, new
     )
+    await shopping.clear_bought(SqlShoppingRepository(session), household_id, {entry.name})  # as a scan of the shopping does
     events.publish(household_id, user_id, "stock", "added", entry.name)
     background.add_task(remind_now, household_id, user_id, [entry.id])
     return entry_read(entry)

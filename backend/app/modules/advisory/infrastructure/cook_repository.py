@@ -10,19 +10,22 @@ from app.modules.advisory.domain.cook import CookIngredient, Dish
 from app.modules.advisory.infrastructure.models import CookIdea
 
 
-def _dish(r: CookIdea) -> Dish:
-    ings = [
+def ingredients_of(rows: list[dict[str, Any]]) -> list[CookIngredient]:
+    return [
         CookIngredient(
             i["label"], Decimal(i["quantity"]) if i.get("quantity") is not None else None, i.get("unit"),
             uuid.UUID(i["entry_id"]) if i.get("entry_id") else None, bool(i.get("staple")), i.get("usda_name", ""),
             float(i.get("grams") or 0), i.get("fdc_id"),
         )
-        for i in r.ingredients
+        for i in rows
     ]  # fmt: skip
-    return Dish(r.name, r.style, r.minutes, r.servings, r.summary, ings, list(r.steps), r.id, r.saved, r.photo_url)
 
 
-def _json(i: CookIngredient) -> dict[str, Any]:
+def _dish(r: CookIdea) -> Dish:
+    return Dish(r.name, r.style, r.minutes, r.servings, r.summary, ingredients_of(r.ingredients), list(r.steps), r.id, r.saved, r.photo_url)
+
+
+def ingredient_json(i: CookIngredient) -> dict[str, Any]:
     d = asdict(i)
     return {**d, "quantity": str(i.quantity) if i.quantity is not None else None, "entry_id": str(i.entry_id) if i.entry_id else None}
 
@@ -55,7 +58,7 @@ class SqlCookRepository:
         self.session.add_all(
             CookIdea(
                 user_id=user_id, name=d.name, style=d.style, minutes=d.minutes, servings=d.servings, summary=d.summary,
-                ingredients=[_json(i) for i in d.ingredients], steps=d.steps, stock_key=key, position=n,
+                ingredients=[ingredient_json(i) for i in d.ingredients], steps=d.steps, stock_key=key, position=n,
             )
             for n, d in enumerate(dishes)
         )  # fmt: skip

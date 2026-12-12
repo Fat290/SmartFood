@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Date, Select, cast, delete, func, select, update
+from sqlalchemy import Date, Select, cast, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -349,10 +349,10 @@ class SqlShoppingRepository:
         return {r.id: r.full_name for r in rows}
 
     async def clear_bought(self, household_id: uuid.UUID, names: set[str]) -> None:
+        """Also when the food stocked says more than the list did: "Sữa tươi Vinamilk" (a barcode) for "Sữa tươi"."""
         if names:
-            await self.session.execute(
-                delete(ShoppingRow).where(ShoppingRow.household_id == household_id, ShoppingRow.is_done.is_(True), func.lower(ShoppingRow.name).in_(names))
-            )
+            starts = [func.starts_with(f"{n} ", func.lower(ShoppingRow.name) + " ") for n in names]
+            await self.session.execute(delete(ShoppingRow).where(ShoppingRow.household_id == household_id, ShoppingRow.is_done.is_(True), or_(*starts)))
 
     async def add(self, household_id: uuid.UUID, user_id: uuid.UUID, values: dict[str, Any]) -> uuid.UUID:
         row = ShoppingRow(household_id=household_id, user_id=user_id, **values)

@@ -45,14 +45,21 @@ class PredictionRead(BaseModel):
     source: str | None = Field(..., description="FoodKeeper record used, e.g. 'Tomatoes (record 123), 1-2 Weeks'")
 
 
+class CalendarOutcomeRead(BaseModel):
+    name: str = Field(..., description="Food name")
+    reason: str | None = Field(..., description="Why it was thrown away, or the planned dish it went into")
+
+
 class CalendarDay(BaseModel):
     day: date = Field(..., description="Calendar day")
     entries: list[EntryRead] = Field(..., description="Active entries reaching their date that day, most urgent first")
+    used: list[CalendarOutcomeRead] = Field(..., description="Food used that day, each name once")
+    discarded: list[CalendarOutcomeRead] = Field(..., description="Food thrown away that day, each name once")
 
 
 class CalendarRead(BaseModel):
     month: str = Field(..., description="YYYY-MM")
-    days: list[CalendarDay] = Field(..., description="Only days with something due")
+    days: list[CalendarDay] = Field(..., description="Only days with something due, used or thrown away")
 
 
 class NotificationRead(BaseModel):

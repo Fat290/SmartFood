@@ -25,6 +25,7 @@ from app.modules.advisory.interfaces.assistant_router import router as assistant
 from app.modules.advisory.interfaces.cook_router import router as cook_router
 from app.modules.advisory.interfaces.ideas_router import router as ideas_router
 from app.modules.advisory.interfaces.meals_router import router as meals_router
+from app.modules.advisory.interfaces.plan_router import router as plan_router
 from app.modules.advisory.interfaces.router import recipes_router
 from app.modules.advisory.interfaces.router import router as advisory_router
 from app.modules.identity.interfaces.router import (
@@ -116,6 +117,7 @@ for router in (
     assistant_router,
     meals_router,
     cook_router,
+    plan_router,
     notifications_router,
 ):
     api.include_router(router)
