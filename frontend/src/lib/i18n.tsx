@@ -5,7 +5,7 @@ import { NextIntlClientProvider, useTranslations } from "next-intl";
 import en from "@/i18n/en.json";
 import vi from "@/i18n/vi.json";
 import type { Freshness, FoodLocation, ItemState } from "@/store/useFoodStore";
-import type { Angle, Compartment, FridgePart, Hotspot, Tab } from "@/store/useSceneStore";
+import type { Angle, Compartment, Hotspot, Tab } from "@/store/useSceneStore";
 
 // VI / EN without i18n routing: the whole app renders on the client (AuthGate), so the locale lives in localStorage
 // and both message files ship in the bundle (a few KB). Server text (notification messages, API errors) stays English.
@@ -62,7 +62,6 @@ export function useLabels() {
     zone: (z: FoodLocation) => t(`zone.${z}`),
     tab: (id: Tab) => t(`tab.${id}`),
     angle: (a: Angle) => t(`angle.${a}`),
-    part: (p: FridgePart) => t(`part.${p}`),
     hotspot: (h: Hotspot) => t(`hotspot.${h}`),
     compartment: (c: Compartment) => t(`compartment.${c}`),
     compartmentShort: (c: Compartment) => t(`compartmentShort.${c}`), // the 3D pins

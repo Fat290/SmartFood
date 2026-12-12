@@ -29,10 +29,6 @@
       "iso": "3/4",
       "top": "Từ trên"
     },
-    "part": {
-      "Fridge_Door_Top": "Cửa ngăn đông",
-      "Fridge_Door_Bottom": "Cửa ngăn mát"
-    },
     "hotspot": {
       "fridge": "Tủ lạnh",
       "cooking": "Bếp nấu",
@@ -623,7 +619,7 @@
     "more": "+{count} món",
     "addedBy": "{name} cất vào · {date}",
     "filtersOn": "Bộ lọc, đang bật {count}",
-    "doorHint": "Bấm vào cửa tủ lạnh trong bếp để mở và xem từng ngăn.",
+    "doorHint": "Chạm vào món trong tủ 3D để xem chi tiết. Chạm cửa hoặc hộc rau để mở, đóng.",
     "zoneAll": "Tất cả",
     "status": "Trạng thái"
   },
@@ -641,6 +637,8 @@
   "meals": {
     "logTitle": "Nhật ký ăn uống",
     "photo": "Chụp món ăn",
+    "logToday": "Về hôm nay để ghi bữa",
+    "yourPhoto": "Ảnh món ăn bạn vừa chụp",
     "byHand": "Nhập tay",
     "privacy": "Ảnh được xoá dữ liệu vị trí rồi gửi cho Google Gemini để đoán món và nguyên liệu. Khi bạn lưu bữa, ảnh được giữ cho hành trình và bị xoá cùng bữa đó. Số liệu dinh dưỡng tính từ USDA FoodData Central.",
     "reading": "Đang xem món ăn…",

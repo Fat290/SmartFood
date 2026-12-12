@@ -29,10 +29,6 @@
       "iso": "3/4",
       "top": "Top"
     },
-    "part": {
-      "Fridge_Door_Top": "Freezer door",
-      "Fridge_Door_Bottom": "Fridge door"
-    },
     "hotspot": {
       "fridge": "Fridge",
       "cooking": "Stove",
@@ -623,7 +619,7 @@
     "more": "+{count} more",
     "addedBy": "Put in by {name} · {date}",
     "filtersOn": "Filters, {count} on",
-    "doorHint": "Click a fridge door in the kitchen to open it and see each shelf.",
+    "doorHint": "Tap a food in the 3D fridge to see its details. Tap a door or a drawer to open or close it.",
     "zoneAll": "All",
     "status": "Status"
   },
@@ -641,6 +637,8 @@
   "meals": {
     "logTitle": "Food log",
     "photo": "Take a photo",
+    "logToday": "Go to today to log a meal",
+    "yourPhoto": "The dish photo you just took",
     "byHand": "Type it in",
     "privacy": "Location data is removed from the photo, then Google Gemini guesses the dish and its ingredients. Once you save the meal its photo is kept for your journey, and deleted with the meal. Figures come from USDA FoodData Central.",
     "reading": "Looking at the dish…",

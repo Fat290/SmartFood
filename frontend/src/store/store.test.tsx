@@ -91,7 +91,7 @@ describe("useFoodStore", () => {
 });
 
 describe("useSceneStore", () => {
-  beforeEach(() => useSceneStore.setState({ tab: "overview", angle: "front", sheet: "peek", fridgeOpen: [], explore: false, recentered: 0, compartment: null }));
+  beforeEach(() => useSceneStore.setState({ tab: "overview", angle: "front", sheet: "peek", explore: false, recentered: 0, compartment: null }));
   const s = () => useSceneStore.getState();
 
   it("opens a tab's sheet halfway, re-centres on a second tap and ends explore mode", () => {
@@ -107,18 +107,15 @@ describe("useSceneStore", () => {
     expect(s().recentered).toBe(2);
   });
 
-  it("frames each station and shuts the fridge when the camera leaves it", () => {
+  it("frames each station, the pantry on its own", () => {
     s().select("fridge");
-    s().toggleFridge("Fridge_Door_Top");
-    expect([viewOf(s()), s().fridgeOpen]).toEqual(["fridge", ["Fridge_Door_Top"]]);
+    expect(viewOf(s())).toBe("fridge");
     s().select("pantry");
-    expect([s().compartment, viewOf(s()), s().fridgeOpen]).toEqual(["pantry", "pantry", []]);
+    expect([s().compartment, viewOf(s())]).toEqual(["pantry", "pantry"]);
     s().select("fridge");
     expect(s().compartment).toBeNull();
     s().selectCompartment("freezer");
-    s().toggleFridge("Fridge_Door_Bottom");
-    s().toggleFridge("Fridge_Door_Bottom");
-    expect(s().fridgeOpen).toEqual([]);
+    expect([s().compartment, viewOf(s())]).toEqual(["freezer", "freezer"]);
     s().select("cooking");
     expect(viewOf(s())).toBe("cooking");
     s().setTab("overview");

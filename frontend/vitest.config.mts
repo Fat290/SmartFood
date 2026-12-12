@@ -20,6 +20,7 @@ export default defineConfig({
         "src/lib/api/generated/**",
         "src/components/canvas/KitchenScene.tsx",
         "src/components/canvas/KitchenCanvas.tsx",
+        "src/components/canvas/FridgeFoods.tsx",
       ],
       thresholds: { lines: 80 },
     },

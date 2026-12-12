@@ -32,18 +32,11 @@ export const HOTSPOT_IDS = Object.keys(HOTSPOTS) as Hotspot[];
 export const ANGLES = { front: "Front", iso: "3/4", top: "Top" } as const;
 export type Angle = keyof typeof ANGLES;
 
-/** The fridge doors that open one at a time: GLB object name -> label. The freezer door sits over the fridge door. */
-export const FRIDGE_PARTS = {
-  Fridge_Door_Top: "Freezer door",
-  Fridge_Door_Bottom: "Fridge door",
-} as const;
-export type FridgePart = keyof typeof FRIDGE_PARTS;
-
 /** Fridge Preservation Studio (the Fridge tab, 2026-11-21): the freezer and the fridge (user decision 2026-11-27:
  * the shelf, crisper and door shelf are all in the fridge), and the pantry cabinet over it (2026-11-27). `sections` are
  * the storage sections they stand for (backend inventory DEFAULT_STORAGE), the first the main one (its temperature,
- * "Move to"). Picking the freezer or fridge only filters the food (the doors open on their own click in the room);
- * picking the pantry also flies the camera to it, and its door lifts. */
+ * "Move to"). Picking one filters the food and opens its door in the room (2026-12-11); the freezer and the pantry also have a
+ * camera station of their own. */
 export const COMPARTMENTS = {
   freezer: { n: "01", sections: ["Freezer"] },
   chiller: { n: "02", sections: ["Upper Shelf", "Crisper Drawer", "Door Shelf"] },
@@ -53,7 +46,7 @@ export type Compartment = keyof typeof COMPARTMENTS;
 export const COMPARTMENT_IDS = Object.keys(COMPARTMENTS) as Compartment[];
 
 /** Camera stations: the three Home angles and one per object (the island for Meals). */
-export type View = Angle | Hotspot | "meals";
+export type View = Angle | Hotspot | "freezer" | "meals";
 
 /** Phone bottom sheet snaps (DESIGN.md v5, Mobile): a strip over the tab bar, half the screen, or nearly all of it. */
 export type Sheet = "peek" | "half" | "full";
@@ -62,7 +55,6 @@ type SceneStore = {
   tab: Tab;
   angle: Angle;
   sheet: Sheet;
-  fridgeOpen: FridgePart[];
   /** Explore mode (Home, 2026-12-05): the HUD steps aside and the user walks the room (drag to look, scroll to walk,
    * click the floor to go there). Any tab change ends it. */
   explore: boolean;
@@ -85,7 +77,6 @@ type SceneStore = {
   /** A pin or a click on its object: open the tab of that object. */
   select: (hotspot: Hotspot) => void;
   setAngle: (angle: Angle) => void;
-  toggleFridge: (part: FridgePart) => void;
   /** A cooked dish handed from Cook to Meals (2026-12-05): its one-portion draft and the photo taken, opened in the
    * meal editor on arrival, then cleared. */
   mealDraft: { draft: DishDraftRead; photo: File | null } | null;
@@ -98,14 +89,10 @@ type SceneStore = {
 // Scan has no station: the camera stays where it was (CameraRig skips it)
 const TAB_VIEW: Partial<Record<Tab, View>> = { inventory: "fridge", calendar: "calendar", recipes: "cooking", meals: "meals" };
 
-/** Where the camera is for a state: each feature tab has its station (Fridge: the pantry when it is the compartment
- * picked), Home uses the angle. */
+/** Where the camera is for a state: each feature tab has its station (Fridge: the freezer or the pantry
+ * when it is the compartment picked), Home uses the angle. */
 export const viewOf = (s: Pick<SceneStore, "tab" | "angle" | "compartment">): View =>
-  s.tab === "inventory" && s.compartment === "pantry" ? "pantry" : (TAB_VIEW[s.tab] ?? s.angle);
-
-// Walking away from the fridge shuts it
-const closeUnlessFridge = (s: SceneStore, next: Partial<SceneStore>) =>
-  viewOf({ ...s, ...next }) === "fridge" ? next : { ...next, fridgeOpen: [] };
+  s.tab === "inventory" && (s.compartment === "pantry" || s.compartment === "freezer") ? s.compartment : (TAB_VIEW[s.tab] ?? s.angle);
 
 // A new tab on a phone: Home leaves the room in view, the others open their sheet halfway
 const sheetFor = (tab: Tab): Sheet => (tab === "overview" ? "peek" : "half");
@@ -115,7 +102,6 @@ export const useSceneStore = create<SceneStore>((set) => ({
   tab: "overview",
   angle: "front",
   sheet: "peek",
-  fridgeOpen: [],
   explore: false,
   recentered: 0,
   setExplore: (explore) => set({ explore, sheet: "peek" }),
@@ -127,21 +113,19 @@ export const useSceneStore = create<SceneStore>((set) => ({
   inspect: (inspected) => set({ inspected }),
   // A second tap on the open tab flies the camera back to its station (after a Home orbit)
   setTab: (tab) =>
-    set((s) => closeUnlessFridge(s, { tab, explore: false, sheet: tab === s.tab ? s.sheet : sheetFor(tab), recentered: s.recentered + (tab === s.tab ? 1 : 0) })),
+    set((s) => ({ tab, explore: false, sheet: tab === s.tab ? s.sheet : sheetFor(tab), recentered: s.recentered + (tab === s.tab ? 1 : 0) })),
   setSheet: (sheet) => set({ sheet }),
-  selectCompartment: (compartment) => set((s) => closeUnlessFridge(s, { compartment, tab: "inventory", explore: false, sheet: s.tab === "inventory" ? s.sheet : "half" })),
+  selectCompartment: (compartment) => set((s) => ({ compartment, tab: "inventory", explore: false, sheet: s.tab === "inventory" ? s.sheet : "half" })),
   // The pantry pin picks the pantry compartment; the fridge pin leaves it (its view is the fridge again)
   select: (hotspot) =>
     set((s) => {
       const compartment = hotspot === "pantry" ? "pantry" : hotspot === "fridge" && s.compartment === "pantry" ? null : s.compartment;
       const tab = HOTSPOTS[hotspot].tab;
-      return closeUnlessFridge(s, { tab, compartment, explore: false, sheet: tab === s.tab ? s.sheet : sheetFor(tab) });
+      return { tab, compartment, explore: false, sheet: tab === s.tab ? s.sheet : sheetFor(tab) };
     }),
-  setAngle: (angle) => set((s) => closeUnlessFridge(s, { angle })),
+  setAngle: (angle) => set({ angle }),
   mealDraft: null,
   setMealDraft: (mealDraft) => set({ mealDraft }),
   cookDish: null,
   openDish: (cookDish) => set({ cookDish }),
-  toggleFridge: (part) =>
-    set((s) => ({ fridgeOpen: s.fridgeOpen.includes(part) ? s.fridgeOpen.filter((p) => p !== part) : [...s.fridgeOpen, part] })),
 }));
