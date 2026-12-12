@@ -339,15 +339,12 @@
     "scanMode": "Scan mode",
     "photo": "Photo",
     "calendarTitle": "Expiry Calendar",
-    "calendarLead": "What reaches its date, day by day",
     "recipesTitle": "Cook",
-    "recipesLead": "AI dishes from what is in your kitchen, food to use soon first",
     "tools": "Tools",
     "settings": "Settings",
     "recipesView": "View",
     "recipesToday": "Dishes",
     "weekTitle": "Week menu",
-    "weekLead": "One of the suggested dishes each evening, laid out so what spoils first is eaten first",
     "mealsTitle": "Meals",
     "mealsLead": "Photograph a cooked dish to estimate its calories and nutrients, kept in a daily log",
     "explore": "Explore",
@@ -528,20 +525,32 @@
     "undoConfirm": "Undo confirm ({count})"
   },
   "calendar": {
+    "title": "Expiry Calendar",
+    "lead": "What reaches its date, and what was used or thrown away",
     "month": "Month",
     "prev": "Previous month",
     "next": "Next month",
-    "items": "{count, plural, one {# item} other {# items}}",
-    "bestBefore": "Best before",
-    "today": "Today",
+    "items": "{count, plural, one {# item} other {# items}} due",
+    "usedCount": "{count} used",
+    "discardedCount": "{count} thrown away",
+    "looseShort": "{count, plural, one {# food} other {# foods}} without a meal",
+    "loose": "{count, plural, one {# food} other {# foods}} without a meal this week",
+    "arrange": "Plan meals",
+    "bestBefore": "Due",
+    "thrown": "Thrown away",
     "selectedDay": "Selected day",
-    "nothingDue": "Nothing due",
+    "toUse": "{count, plural, one {# food} other {# foods}} to use",
+    "nothingDue": "nothing due",
     "bestBeforeWhen": "Best before {when}",
-    "discard": "Discard",
-    "cookNow": "Cook now",
+    "lookBack": "Past day, only to look back on",
+    "emptyDay": "Nothing happened in the kitchen that day",
+    "discard": "Throw away",
     "used": "Used",
-    "pickDay": "Pick a day with a dot to see what reaches its date",
-    "note": "Dates are the best-before you entered, or purchase day plus USDA FoodKeeper shelf life. Use soon and Spoiled come from the photo, so they sit on today"
+    "findMeal": "Find a meal",
+    "mealsToday": "Today's meals",
+    "mealsDay": "Meals that day",
+    "noMeal": "No dish yet",
+    "openWeek": "Open week menu"
   },
   "notifications": {
     "title": "Notifications",
@@ -573,7 +582,8 @@
     "used": "Used it",
     "show": "Show",
     "markRead": "Mark read",
-    "handledLine": "No longer in your kitchen: used, thrown away or removed."
+    "handledLine": "No longer in your kitchen: used, thrown away or removed.",
+    "planned": "{when}: {name}"
   },
   "fridge": {
     "compartments": "Compartments",
@@ -623,16 +633,107 @@
     "zoneAll": "All",
     "status": "Status"
   },
-  "mealPlan": {
-    "planning": "Planning 7 days of dinners…",
-    "today": "Today",
-    "unplanned": "Not in any meal yet, use soon",
-    "noMeal": "No dish fits what is left that day",
-    "showSteps": "Show the steps",
-    "addMissing": "Add {count} items to buy to the cart",
-    "note": "Laid out by code from the dishes the AI suggested, again whenever the kitchen changes. Use-soon food only today, dated food only up to its date, spoiled food never",
-    "toBuy": "to buy",
-    "noDishes": "No suggested dishes to plan yet. Open Dishes so the AI can think of some first"
+  "week": {
+    "title": "Week menu",
+    "close": "Close",
+    "less": "Less: {name}",
+    "more": "More: {name}",
+    "slot": {
+      "breakfast": "Breakfast",
+      "lunch": "Lunch",
+      "dinner": "Dinner"
+    },
+    "slotToday": {
+      "breakfast": "This morning",
+      "lunch": "Today's lunch",
+      "dinner": "Tonight"
+    },
+    "slotOn": "{slot}, {day}",
+    "addTitle": "Add a dish",
+    "addNamed": "Add {name}",
+    "addTo": "Add a dish: {slot}, {day}",
+    "addSelf": "Add a dish myself",
+    "forFood": "Uses {name}",
+    "typeName": "Name of the dish",
+    "typeHint": "Type a name, or Eating out",
+    "source": "Where the dish comes from",
+    "from": {
+      "dishes": "Dishes",
+      "eaten": "Eaten before",
+      "ai": "Ask AI"
+    },
+    "hearted": "Saved",
+    "rescues": "Uses {count, plural, one {# food} other {# foods}} without a meal",
+    "toBuy": "{count} to buy",
+    "allHome": "All at home",
+    "noDishes": "No dishes yet. Type a name above, or ask the AI for one",
+    "eatenOn": "Eaten on {day}",
+    "noEaten": "Dishes you log in Meals will show here",
+    "aiForFood": "The AI writes one dish that uses {name} and what else is at home",
+    "aiLead": "The AI writes one dish from what is at home that day",
+    "aiAsk": "Make a dish",
+    "freeMeals": "{count, plural, =0 {none free} other {# free}}",
+    "people": "People",
+    "arrangeTitle": "Arrange for me",
+    "arrangeLead": "Until the end of {day}. Meals you already chose stay",
+    "arrangeNote": "Your own dishes come first. The AI only writes what is missing",
+    "todayFull": "{names} should be used today, but no meal is free today. Swap one of them yourself",
+    "stillFree": "{count, plural, one {# meal is} other {# meals are}} still free.",
+    "aiFailed": "The AI did not answer. Try again in a moment",
+    "aiOff": "The AI is off, so only your own dishes were used",
+    "arranging": "Arranging",
+    "arrangeDo": "Arrange {count, plural, one {# meal} other {# meals}}",
+    "nothingFree": "No free meal",
+    "noteOnly": "Only a note: nothing to cook or to buy",
+    "useSoon": "Use soon",
+    "atHome": "At home",
+    "buy": "To buy",
+    "staples": "Also: {names}",
+    "markCooked": "Cooked",
+    "cooked": "Cooked",
+    "notCooked": "Not cooked",
+    "note": "Note",
+    "swap": "Swap dish",
+    "move": "Move",
+    "remove": "Take off the menu",
+    "swapWith": "Swaps with",
+    "cookedTitle": "What did you use?",
+    "takeOut": "Taken from the fridge",
+    "left": "{amount} at home",
+    "logMine": "Add to my Meals",
+    "logNote": "Only your own portion, others add theirs",
+    "portions": "Portions I ate",
+    "save": "Save",
+    "noMealLeft": "No meal is free before its date. Swap a dish in the menu yourself",
+    "swapTitle": "Swap the dish",
+    "instead": "in place of {name}",
+    "moveTitle": "Move {name}",
+    "hasMeal": "Has a meal",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "arrange": "Arrange for me",
+    "shared": "Shared with your kitchen",
+    "failed": "The menu could not be opened. Check the connection and try again",
+    "blankTitle": "Nothing planned for this week yet",
+    "blankLead": "{count, plural, one {# food} other {# foods}} at home, {soon} to use soon",
+    "days": "Days of the week",
+    "due": "Due",
+    "meal": "Meal",
+    "moreFoods": "+{count} more",
+    "unplanned": "No meal yet",
+    "weekBuy": "{count, plural, one {# food} other {# foods}} to buy",
+    "inCart": "In the cart",
+    "addToCart": "Add to cart",
+    "nothingHere": "Nothing planned",
+    "slotYesterday": {
+      "breakfast": "Yesterday's breakfast",
+      "lunch": "Yesterday's lunch",
+      "dinner": "Last night"
+    },
+    "unmarked": "Not confirmed",
+    "placeTitle": "For which meal?",
+    "placeLead": "A meal that already has a dish gets this one instead",
+    "replaces": "Replaces"
   },
   "meals": {
     "logTitle": "Food log",
@@ -735,6 +836,13 @@
       "joined": "{who} joined the kitchen",
       "left": "{who} left the kitchen",
       "removed": "The kitchen's members changed"
+    },
+    "plan": {
+      "planned": "{who} put {name} on the week menu",
+      "moved": "{who} moved {name} in the week menu",
+      "removed": "{who} took {name} off the week menu",
+      "arranged": "{who} planned meals for the week",
+      "cooked": "{who} cooked {name}"
     }
   },
   "toast": {
@@ -765,7 +873,12 @@
     "rebuy": "Buy again",
     "newVersion": "A new version of the app is ready",
     "reload": "Reload",
-    "accountDeleted": "Your account and data are deleted"
+    "accountDeleted": "Your account and data are deleted",
+    "planned": "Put it on the week menu",
+    "planMoved": "Moved the meal",
+    "planRemoved": "Took it off the menu",
+    "arranged": "Planned {count, plural, one {# meal} other {# meals}}",
+    "cooked": "Marked as cooked"
   },
   "home": {
     "hello": "{part, select, morning {Good morning} afternoon {Good afternoon} other {Good evening}}{name, select, none {} other {, {name}}}",
@@ -790,7 +903,7 @@
     },
     "rescue": {
       "title": "{count} foods to use soon",
-      "dish": "Suggested dish · uses {count} use-soon foods",
+      "dish": "Suggested dish · uses {count, plural, one {# use-soon food} other {# use-soon foods}}",
       "cook": "Cook now"
     },
     "clear": {
@@ -815,7 +928,12 @@
       "s3": "Get reminders",
       "d3": "Before a food reaches its date or should be used"
     },
-    "explore": "Explore the kitchen"
+    "explore": "Explore the kitchen",
+    "meals": {
+      "title": "Today's meals",
+      "open": "Week menu",
+      "ask": "{when}: did you cook it?"
+    }
   },
   "tour": {
     "step": "Step {n} of 3",
@@ -904,7 +1022,10 @@
     "prev": "Back",
     "generate": "Suggest dishes",
     "staleNote": "Your kitchen changed since these dishes; there may be better ones",
-    "again": "Suggest again"
+    "again": "Suggest again",
+    "toMenu": "Add to week menu",
+    "placed": "On the menu: {when}",
+    "menuDone": "This meal of the week menu is marked as cooked too."
   },
   "kitchen": {
     "title": "Shared kitchen",
@@ -930,7 +1051,7 @@
   },
   "privacy": {
     "title": "Privacy policy",
-    "updated": "Updated 11 December 2026",
+    "updated": "Updated 12 December 2026",
     "intro": "Smart Food Guardian helps a household keep track of the food in its fridge. It is a student graduation project: it sells nothing and shows no ads. This page says what the app stores, who receives data and how to delete it.",
     "back": "Back to the app",
     "contactAction": "Email us",
@@ -940,7 +1061,7 @@
         "lines": [
           "Your account: name, email and a one-way hash of your password. Nobody can read your password, not even the people who run the app.",
           "If you sign in with Google: your name, email and Google account id. The app does not read your Gmail, contacts or Drive.",
-          "Your kitchen: food, shopping list, what was used or thrown away, and scan results.",
+          "Your kitchen: food, shopping list, week menu, what was used or thrown away, and scan results.",
           "What you type in: allergies, diet, eating goals, daily kcal target, meal log and messages to the assistant.",
           "Photos you take of food and dishes. Location and other hidden details in a photo are removed as soon as it is uploaded.",
           "If you turn on reminders: the notification address your browser gives the app."
@@ -956,7 +1077,7 @@
       {
         "title": "Who receives data",
         "lines": [
-          "People in your kitchen see your name and email, the food, the shopping list and the kitchen's activity. They do not see your meals or your messages to the assistant.",
+          "People in your kitchen see your name and email, the food, the shopping list, the week menu and the kitchen's activity. They do not see your meals or your messages to the assistant.",
           "Google Gemini receives the photos of food and dishes you send, your questions to the assistant, your allergies, diet, tastes and goals, the food in your kitchen, what was lately used up or thrown away and what you lately ate, in order to answer and make suggestions. The app does not send your name or email. Under Google's terms, content sent through the free tier may be used to improve Google's services and be read by human reviewers, so do not photograph or type anything sensitive.",
           "Cloudinary stores the photos. Anyone who has a photo's exact link can open it.",
           "Open Food Facts receives the barcodes you scan.",

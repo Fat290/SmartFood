@@ -7,7 +7,7 @@ import { householdsReadHouseholdOptions, usersReadMeOptions } from "@/lib/api/ge
 import { toast } from "@/lib/toast";
 
 // One line of GET /households/me/events (server-sent, so no OpenAPI schema for the body): what changed and who did it
-type Change = { area: "stock" | "shopping" | "household"; action: string; name: string | null; count: number | null; by: string };
+type Change = { area: "stock" | "shopping" | "household" | "plan"; action: string; name: string | null; count: number | null; by: string };
 
 /** Keeps every member's app live (2026-11-27): a change anyone in the kitchen makes reloads the data at once, and a
  * change by someone else shows as a note at the top right. The browser's EventSource

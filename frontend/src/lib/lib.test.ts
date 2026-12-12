@@ -130,6 +130,13 @@ describe("notices", () => {
     expect(n("POST", "/shopping/ideas", null, { ideas: [1] })).toMatchObject({ tone: "info", values: { count: 1 } });
     expect(n("POST", "/meals/analyze", null, { dish_name: "Pho" })?.values).toEqual({ name: "Pho" });
     expect(n("POST", "/meals")?.key).toBe("toast.mealSaved");
+    expect(n("PUT", "/cook/plan/2026-12-09/dinner")?.key).toBe("toast.planned");
+    expect(n("POST", "/cook/plan/2026-12-09/dinner/ai")?.key).toBe("toast.planned");
+    expect(n("PATCH", "/cook/plan/1")?.key).toBe("toast.planMoved");
+    expect(n("DELETE", "/cook/plan/1")?.key).toBe("toast.planRemoved");
+    expect(n("POST", "/cook/plan/1/cooked")?.key).toBe("toast.cooked");
+    expect(n("POST", "/cook/plan/arrange", null, { filled: 3 })?.values).toEqual({ count: 3 });
+    expect(n("POST", "/cook/plan/arrange", null, { filled: 0 })).toBeNull();
     expect(n("POST", "/households/join")?.key).toBe("toast.joined");
     expect(n("POST", "/households/me/leave")?.key).toBe("toast.left");
     expect(n("DELETE", "/households/me/members/2")?.key).toBe("toast.memberRemoved");

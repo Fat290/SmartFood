@@ -339,15 +339,12 @@
     "scanMode": "Cách quét",
     "photo": "Ảnh",
     "calendarTitle": "Lịch hạn dùng",
-    "calendarLead": "Món nào đến hạn, theo từng ngày",
     "recipesTitle": "Nấu ăn",
-    "recipesLead": "AI nghĩ món từ đồ trong tủ, ưu tiên đồ sắp hỏng",
     "tools": "Công cụ",
     "settings": "Cài đặt",
     "recipesView": "Kiểu xem",
     "recipesToday": "Món gợi ý",
     "weekTitle": "Thực đơn tuần",
-    "weekLead": "Mỗi tối một món trong các món gợi ý, xếp sao cho đồ sắp hỏng được ăn trước",
     "mealsTitle": "Bữa ăn",
     "mealsLead": "Chụp món đã nấu để ước tính calo và chất dinh dưỡng, ghi vào nhật ký theo ngày",
     "explore": "Khám phá",
@@ -528,20 +525,32 @@
     "undoConfirm": "Hoàn tác xác nhận ({count})"
   },
   "calendar": {
+    "title": "Lịch hạn dùng",
+    "lead": "Món nào đến hạn, món nào đã dùng hoặc bỏ đi",
     "month": "Tháng",
     "prev": "Tháng trước",
     "next": "Tháng sau",
-    "items": "{count} món",
-    "bestBefore": "Hạn dùng",
-    "today": "Hôm nay",
+    "items": "{count} món đến hạn",
+    "usedCount": "Đã dùng {count}",
+    "discardedCount": "Đã bỏ {count}",
+    "looseShort": "{count} món chưa có bữa dùng",
+    "loose": "Tuần này còn {count} món chưa có bữa dùng",
+    "arrange": "Xếp bữa",
+    "bestBefore": "Tới hạn",
+    "thrown": "Đã bỏ",
     "selectedDay": "Ngày đã chọn",
-    "nothingDue": "Không có món đến hạn",
+    "toUse": "{count} món cần dùng",
+    "nothingDue": "không có món đến hạn",
     "bestBeforeWhen": "Hết hạn {when}",
+    "lookBack": "Đã qua, chỉ xem lại",
+    "emptyDay": "Hôm đó bếp không có gì thay đổi",
     "discard": "Bỏ đi",
-    "cookNow": "Nấu ngay",
     "used": "Đã dùng",
-    "pickDay": "Chọn một ngày có chấm để xem món nào đến hạn",
-    "note": "Ngày là hạn dùng bạn nhập, hoặc ngày mua cộng thời gian bảo quản theo USDA FoodKeeper. Dùng sớm và Đã hỏng lấy từ ảnh nên nằm ở hôm nay"
+    "findMeal": "Tìm bữa",
+    "mealsToday": "Bữa hôm nay",
+    "mealsDay": "Bữa trong ngày",
+    "noMeal": "Chưa có món",
+    "openWeek": "Mở thực đơn tuần"
   },
   "notifications": {
     "title": "Thông báo",
@@ -573,7 +582,8 @@
     "used": "Đã dùng",
     "show": "Xem",
     "markRead": "Đã xem",
-    "handledLine": "Không còn trong kho: đã dùng, đã bỏ hoặc đã xoá."
+    "handledLine": "Không còn trong kho: đã dùng, đã bỏ hoặc đã xoá.",
+    "planned": "{when}: {name}"
   },
   "fridge": {
     "compartments": "Các ngăn",
@@ -623,16 +633,107 @@
     "zoneAll": "Tất cả",
     "status": "Trạng thái"
   },
-  "mealPlan": {
-    "planning": "Đang lập thực đơn cho 7 ngày…",
-    "today": "Hôm nay",
-    "unplanned": "Chưa xếp được vào bữa nào, nên dùng sớm",
-    "noMeal": "Chưa có món hợp với đồ còn lại hôm đó",
-    "showSteps": "Xem cách nấu",
-    "addMissing": "Thêm {count} món cần mua vào giỏ",
-    "note": "Xếp bằng code từ các món AI đã gợi ý và tính lại khi tủ thay đổi. Đồ nên dùng sớm chỉ xếp vào hôm nay, đồ có hạn chỉ xếp tới hạn của nó, không bao giờ dùng đồ đã hỏng",
-    "toBuy": "cần mua",
-    "noDishes": "Chưa có món gợi ý nào để xếp. Mở Món gợi ý để AI nghĩ món trước"
+  "week": {
+    "title": "Thực đơn tuần",
+    "close": "Đóng",
+    "less": "Bớt: {name}",
+    "more": "Thêm: {name}",
+    "slot": {
+      "breakfast": "Sáng",
+      "lunch": "Trưa",
+      "dinner": "Tối"
+    },
+    "slotToday": {
+      "breakfast": "Sáng nay",
+      "lunch": "Trưa nay",
+      "dinner": "Tối nay"
+    },
+    "slotOn": "{slot}, {day}",
+    "addTitle": "Thêm món",
+    "addNamed": "Thêm {name}",
+    "addTo": "Thêm món: {slot}, {day}",
+    "addSelf": "Tự thêm món",
+    "forFood": "Dùng {name}",
+    "typeName": "Tên món",
+    "typeHint": "Gõ tên món, hoặc Ăn ngoài",
+    "source": "Lấy món từ đâu",
+    "from": {
+      "dishes": "Món gợi ý",
+      "eaten": "Từng ăn",
+      "ai": "Nhờ AI"
+    },
+    "hearted": "Đã lưu",
+    "rescues": "Dùng {count} món chưa có bữa",
+    "toBuy": "Cần mua {count}",
+    "allHome": "Đủ đồ ở nhà",
+    "noDishes": "Chưa có món nào. Gõ tên món ở trên, hoặc nhờ AI nghĩ một món",
+    "eatenOn": "Ăn ngày {day}",
+    "noEaten": "Món bạn ghi ở tab Bữa ăn sẽ hiện ở đây",
+    "aiForFood": "AI nghĩ một món dùng {name} và đồ còn lại ở nhà",
+    "aiLead": "AI nghĩ một món từ đồ còn ở nhà hôm đó",
+    "aiAsk": "Nghĩ một món",
+    "freeMeals": "{count, plural, =0 {hết bữa trống} other {còn # bữa trống}}",
+    "people": "Số người ăn",
+    "arrangeTitle": "Xếp giúp tôi",
+    "arrangeLead": "Đến hết {day}. Bữa bạn đã chọn được giữ nguyên",
+    "arrangeNote": "Dùng món bạn đã có trước. AI chỉ nghĩ thêm phần còn thiếu",
+    "todayFull": "{names} nên dùng hôm nay nhưng hôm nay không còn bữa trống. Bạn tự đổi một bữa nhé",
+    "stillFree": "Còn {count} bữa trống.",
+    "aiFailed": "AI chưa trả lời, bạn thử lại sau ít phút",
+    "aiOff": "AI đang tắt nên chỉ dùng món bạn đã có",
+    "arranging": "Đang xếp",
+    "arrangeDo": "Xếp {count} bữa",
+    "nothingFree": "Không còn bữa trống",
+    "noteOnly": "Chỉ là ghi chú: không có gì để nấu hay mua",
+    "useSoon": "Nên dùng sớm",
+    "atHome": "Có ở nhà",
+    "buy": "Cần mua",
+    "staples": "Thêm: {names}",
+    "markCooked": "Nấu xong",
+    "cooked": "Đã nấu",
+    "notCooked": "Không nấu",
+    "note": "Ghi chú",
+    "swap": "Đổi món",
+    "move": "Dời bữa",
+    "remove": "Bỏ khỏi thực đơn",
+    "swapWith": "Đổi chỗ với",
+    "cookedTitle": "Đã dùng những gì?",
+    "takeOut": "Trừ khỏi tủ lạnh",
+    "left": "Còn {amount}",
+    "logMine": "Ghi vào Bữa ăn của tôi",
+    "logNote": "Chỉ phần của bạn, người khác tự ghi phần của họ",
+    "portions": "Số phần tôi ăn",
+    "save": "Lưu",
+    "noMealLeft": "Không còn bữa nào trước hạn của món này. Bạn tự đổi một món trong thực đơn nhé",
+    "swapTitle": "Đổi món",
+    "instead": "thay cho {name}",
+    "moveTitle": "Dời {name}",
+    "hasMeal": "Đã có bữa dùng",
+    "prevWeek": "Tuần trước",
+    "nextWeek": "Tuần sau",
+    "arrange": "Xếp giúp tôi",
+    "shared": "Chung cả bếp",
+    "failed": "Chưa mở được thực đơn. Bạn kiểm tra kết nối rồi thử lại",
+    "blankTitle": "Chưa xếp món nào cho tuần",
+    "blankLead": "Ở nhà có {count} món, {soon} món nên dùng sớm",
+    "days": "Các ngày trong tuần",
+    "due": "Tới hạn",
+    "meal": "Bữa",
+    "moreFoods": "+{count} món",
+    "unplanned": "Chưa có bữa dùng",
+    "weekBuy": "Cần mua {count} món",
+    "inCart": "Đã vào giỏ",
+    "addToCart": "Thêm vào giỏ",
+    "nothingHere": "Không có món",
+    "slotYesterday": {
+      "breakfast": "Sáng qua",
+      "lunch": "Trưa qua",
+      "dinner": "Tối qua"
+    },
+    "unmarked": "Chưa xác nhận",
+    "placeTitle": "Nấu vào bữa nào?",
+    "placeLead": "Bữa đã có món thì món này sẽ thay vào",
+    "replaces": "Thay cho"
   },
   "meals": {
     "logTitle": "Nhật ký ăn uống",
@@ -735,6 +836,13 @@
       "joined": "{who} vừa vào bếp",
       "left": "{who} vừa rời bếp",
       "removed": "Bếp vừa có thay đổi thành viên"
+    },
+    "plan": {
+      "planned": "{who} vừa đưa {name} vào thực đơn tuần",
+      "moved": "{who} vừa dời {name} trong thực đơn tuần",
+      "removed": "{who} vừa bỏ {name} khỏi thực đơn tuần",
+      "arranged": "{who} vừa xếp bữa cho tuần này",
+      "cooked": "{who} vừa nấu xong {name}"
     }
   },
   "toast": {
@@ -765,7 +873,12 @@
     "rebuy": "Mua lại",
     "newVersion": "Đã có bản mới của ứng dụng",
     "reload": "Tải lại",
-    "accountDeleted": "Đã xoá tài khoản và dữ liệu của bạn"
+    "accountDeleted": "Đã xoá tài khoản và dữ liệu của bạn",
+    "planned": "Đã đưa món vào thực đơn",
+    "planMoved": "Đã dời bữa",
+    "planRemoved": "Đã bỏ món khỏi thực đơn",
+    "arranged": "Đã xếp {count} bữa",
+    "cooked": "Đã ghi là nấu xong"
   },
   "home": {
     "hello": "{part, select, morning {Chào buổi sáng} afternoon {Chào buổi chiều} other {Chào buổi tối}}{name, select, none {} other {, {name}}}",
@@ -815,7 +928,12 @@
       "s3": "Nhận nhắc nhở",
       "d3": "Báo trước khi món sắp hết hạn hoặc cần dùng sớm"
     },
-    "explore": "Khám phá căn bếp"
+    "explore": "Khám phá căn bếp",
+    "meals": {
+      "title": "Bữa hôm nay",
+      "open": "Thực đơn tuần",
+      "ask": "{when} có nấu món này không?"
+    }
   },
   "tour": {
     "step": "Bước {n} / 3",
@@ -904,7 +1022,10 @@
     "prev": "Quay lại",
     "generate": "AI gợi ý món",
     "staleNote": "Tủ đã thay đổi từ lần gợi ý trước, có thể có món hợp hơn",
-    "again": "Gợi ý lại"
+    "again": "Gợi ý lại",
+    "toMenu": "Đưa vào thực đơn",
+    "placed": "Đã vào thực đơn: {when}",
+    "menuDone": "Bữa này trong thực đơn tuần cũng đã được đánh dấu nấu xong."
   },
   "kitchen": {
     "title": "Bếp chung",
@@ -930,7 +1051,7 @@
   },
   "privacy": {
     "title": "Chính sách quyền riêng tư",
-    "updated": "Cập nhật ngày 11/12/2026",
+    "updated": "Cập nhật ngày 12/12/2026",
     "intro": "Smart Food Guardian giúp gia đình theo dõi thực phẩm trong tủ lạnh. Đây là đồ án tốt nghiệp của sinh viên, không bán hàng và không có quảng cáo. Trang này nói app lưu gì, gửi dữ liệu cho ai và bạn xoá bằng cách nào.",
     "back": "Về ứng dụng",
     "contactAction": "Gửi email liên hệ",
@@ -940,7 +1061,7 @@
         "lines": [
           "Tài khoản: tên, email và mật khẩu đã mã hoá một chiều. Không ai đọc được mật khẩu của bạn, kể cả người quản lý app.",
           "Nếu bạn đăng nhập bằng Google: tên, email và mã tài khoản Google. App không đọc Gmail, danh bạ hay Drive của bạn.",
-          "Nhà bếp: thực phẩm, danh sách mua sắm, lịch sử dùng và bỏ đi, kết quả quét.",
+          "Nhà bếp: thực phẩm, danh sách mua sắm, thực đơn tuần, lịch sử dùng và bỏ đi, kết quả quét.",
           "Những gì bạn tự nhập: dị ứng, chế độ ăn, mục tiêu ăn uống, mức kcal mỗi ngày, nhật ký bữa ăn và tin nhắn với trợ lý.",
           "Ảnh thực phẩm và món ăn bạn chụp. Vị trí và các thông tin ẩn khác trong ảnh bị xoá ngay khi tải lên.",
           "Nếu bạn bật nhắc nhở: địa chỉ nhận thông báo do trình duyệt cấp."
@@ -956,7 +1077,7 @@
       {
         "title": "Ai nhận được dữ liệu",
         "lines": [
-          "Thành viên cùng bếp: thấy tên, email của bạn, thực phẩm, danh sách mua sắm và hoạt động trong bếp. Họ không thấy bữa ăn và tin nhắn với trợ lý của bạn.",
+          "Thành viên cùng bếp: thấy tên, email của bạn, thực phẩm, danh sách mua sắm, thực đơn tuần và hoạt động trong bếp. Họ không thấy bữa ăn và tin nhắn với trợ lý của bạn.",
           "Google Gemini: nhận ảnh thực phẩm và món ăn bạn gửi, câu hỏi cho trợ lý, dị ứng, chế độ ăn, sở thích, mục tiêu, thực phẩm trong bếp, món vừa dùng hết hoặc bỏ đi và món vừa ăn để trả lời và gợi ý. App không gửi tên hay email của bạn. Theo điều khoản của Google, nội dung gửi qua gói miễn phí có thể được dùng để cải thiện dịch vụ và được người của Google xem, nên đừng chụp hoặc nhập thông tin nhạy cảm.",
           "Cloudinary: lưu ảnh. Ai có đúng đường dẫn của ảnh thì xem được ảnh đó.",
           "Open Food Facts: nhận mã vạch bạn quét.",

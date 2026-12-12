@@ -38,7 +38,7 @@ import { ExpiryCalendar } from "@/components/ui/ExpiryCalendar";
 import { CardHead, ConsumptionChart, LiquidBackdrop } from "@/components/ui/OverviewBento";
 import { HomePanel } from "@/components/ui/HomePanel";
 import { Tour } from "@/components/ui/Tour";
-import { MealPlan } from "@/components/ui/MealPlan";
+import { WeekMenu } from "@/components/ui/WeekMenu";
 import { CookIdeas } from "@/components/ui/CookIdeas";
 import { ScanHistory } from "@/components/ui/ScanHistory";
 import { FridgeStudio } from "@/components/fridge/FridgeStudio";
@@ -53,7 +53,7 @@ import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
 import { PillMark } from "@/components/ui/PillMark";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { useFoodStore } from "@/store/useFoodStore";
-import { TABS, TAB_IDS, useSceneStore, type Sheet, type Tab } from "@/store/useSceneStore";
+import { panelOf, TAB_IDS, useSceneStore, type Sheet, type Tab } from "@/store/useSceneStore";
 
 // Segmented control and pill nav share the reference look: a grey track, the chosen segment a lifted white pill (one
 // PillMark that slides between the segments)
@@ -345,13 +345,16 @@ function BottomBar() {
 }
 
 /** The panel's content for a tab: a head, then the part that scrolls under masked edges. `fill`: the child scrolls
- * its own parts instead (the scanner keeps its photo and save button in view). */
-function Panel({ title, lead, fill, children }: { title: string; lead: string; fill?: boolean; children: ReactNode }) {
+ * its own parts instead (the scanner keeps its photo and save button in view). Without a `lead` the child draws its own
+ * head (the calendar, the Cook tab). */
+function Panel({ title, lead, fill, children }: { title: string; lead?: string; fill?: boolean; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex min-h-0 flex-1 flex-col">
-      <div className="px-5 pt-5">
-        <CardHead title={title} lead={lead} />
-      </div>
+      {lead ? (
+        <div className="px-5 pt-5">
+          <CardHead title={title} lead={lead} />
+        </div>
+      ) : null}
       <div className={fill ? "flex min-h-0 flex-1 flex-col px-5 pb-5 pt-4" : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 masked-edges"}>
         {children}
       </div>
@@ -380,11 +383,20 @@ function Switch<T extends string>({ label, value, options, onChange }: { label: 
 
 function RecipesPanel() {
   const t = useTranslations("shell");
-  const [view, setView] = useState<"today" | "week">("today");
+  const view = useSceneStore((s) => s.cookView); // in the store: the calendar opens the week, and it widens the panel
+  const setView = useSceneStore((s) => s.setCookView);
+  // The switch stands in the same place over both views (no title above it)
+  const views = <Switch label={t("recipesView")} value={view} onChange={setView} options={[["today", t("recipesToday")], ["week", t("weekTitle")]]} />;
   return (
-    <Panel title={view === "today" ? t("recipesTitle") : t("weekTitle")} lead={view === "today" ? t("recipesLead") : t("weekLead")}>
-      <Switch label={t("recipesView")} value={view} onChange={setView} options={[["today", t("recipesToday")], ["week", t("weekTitle")]]} />
-      {view === "today" ? <CookIdeas /> : <MealPlan />}
+    <Panel title={view === "today" ? t("recipesTitle") : t("weekTitle")}>
+      {view === "today" ? (
+        <>
+          {views}
+          <CookIdeas />
+        </>
+      ) : (
+        <WeekMenu lead={views} />
+      )}
     </Panel>
   );
 }
@@ -447,7 +459,7 @@ function TabContent({ mobile, short }: { mobile: boolean; short: boolean }) {
       );
     case "calendar":
       return (
-        <Panel title={t("calendarTitle")} lead={t("calendarLead")}>
+        <Panel title={t("calendarTitle")}>
           <ExpiryCalendar />
         </Panel>
       );
@@ -627,6 +639,7 @@ export function AppShell() {
   const panel = useRef<HTMLDivElement>(null);
   const tab = useSceneStore((s) => s.tab);
   const explore = useSceneStore((s) => s.explore);
+  const cookView = useSceneStore((s) => s.cookView);
   const stocked = useFoodStore((s) => s.items.length > 0); // an empty kitchen shows how to begin, not a chart
   const prevTab = useRef(tab);
   const [settings, setSettings] = useState(false);
@@ -691,7 +704,7 @@ export function AppShell() {
 
   return (
     // --panel: the right panel's width for this tab; the nav, the bento and the room's framing (KitchenScene) follow it
-    <div ref={root} style={{ "--panel": short ? "min(26rem, 52vw)" : `${TABS[tab].panel}px` } as CSSProperties} className="fixed inset-0 overflow-hidden">
+    <div ref={root} style={{ "--panel": short ? "min(26rem, 52vw)" : `${panelOf(tab, cookView)}px` } as CSSProperties} className="fixed inset-0 overflow-hidden">
       {/* A small blurred still of the room lies under the canvas: the glass has something to frost while the 3D
           room loads (on a flat canvas every pane read as plain white), and the drawn room then covers it */}
       <div className="absolute inset-0 bg-[url(/models/kitchen_poster.webp)] bg-cover bg-center">
@@ -761,7 +774,7 @@ export function AppShell() {
       {explore ? <ExploreBar mobile={small} /> : null}
 
       {/* Over the room, clear of the panel's head */}
-      <div className="pointer-events-none fixed left-1/2 top-20 z-30 w-[min(32rem,calc(100vw-1.5rem))] -translate-x-1/2 short:left-3 short:w-[calc(100vw-var(--panel)-2.25rem)] short:translate-x-0 lg:left-6 lg:top-24 lg:w-[min(28rem,calc(100vw-var(--panel)-10rem))] lg:translate-x-0">
+      <div className="pointer-events-none fixed left-1/2 top-20 z-30 w-[min(32rem,calc(100vw-1.5rem))] -translate-x-1/2 short:left-3 short:w-[calc(100vw-var(--panel)-2.25rem)] short:translate-x-0 lg:left-6 lg:top-24 lg:w-[min(28rem,max(20rem,calc(100vw-var(--panel)-10rem)))] lg:translate-x-0">
         <ApiStatus />
       </div>
       <KitchenAssistant open={chat} onOpenChange={setChat} />

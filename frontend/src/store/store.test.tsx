@@ -9,7 +9,7 @@ import type { EntryRead } from "@/lib/api/generated/types.gen";
 import {
   byUrgency, dateKey, daysUntil, freshnessScore, inDays, showsDays, toFoodItem, useFoodStore, useInventorySummary, type FoodItem,
 } from "@/store/useFoodStore";
-import { useSceneStore, viewOf } from "@/store/useSceneStore";
+import { panelOf, useSceneStore, viewOf } from "@/store/useSceneStore";
 
 const item = (over: Partial<FoodItem>): FoodItem => ({ id: "1", name: "Milk", category: "Dairy & Eggs", freshness: "Fresh", location: "Fridge", ...over });
 
@@ -131,5 +131,19 @@ describe("useSceneStore", () => {
     s().setMealDraft({ draft: { dish: "Pho", ingredients: [] }, photo: null });
     s().openDish("d1");
     expect([s().tour, s().inspected, s().mealDraft?.draft.dish, s().cookDish]).toEqual([1, "e1", "Pho", "d1"]);
+  });
+
+  it("opens the week menu from anywhere, and a dish back in the dishes", () => {
+    s().openWeek({ kind: "food", id: "e1" });
+    expect([s().tab, s().cookView, s().weekPane]).toEqual(["recipes", "week", { kind: "food", id: "e1" }]);
+    expect(panelOf(s().tab, s().cookView)).toBe(1240);
+    s().openWeek({ kind: "meal", id: "m1" }, "2026-12-16");
+    expect(s().weekDay).toBe("2026-12-16");
+    s().setTab("overview");
+    expect([s().weekPane, s().weekDay]).toEqual([null, null]); // nothing reopens on another tab
+    s().openWeek();
+    expect(s().weekPane).toBeNull();
+    s().openDish(null);
+    expect(s().cookView).toBe("today"); // "ideas" on Home: the dishes, not the menu left open
   });
 });

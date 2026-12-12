@@ -2248,7 +2248,7 @@
           "advisory"
         ],
         "summary": "Get Calendar",
-        "description": "Active entries grouped by the day they reach their best-before (or predicted use-by) date; Use soon and\nSpoiled entries sit on today (rule 1: no day count for them).",
+        "description": "Active entries grouped by the day they reach their best-before (or predicted use-by) date; Use soon and\nSpoiled entries sit on today (rule 1: no day count for them). Also what was used and thrown away each day.",
         "operationId": "advisory_get_calendar",
         "security": [
           {
@@ -3470,21 +3470,88 @@
         }
       }
     },
-    "/api/v1/cook/week": {
+    "/api/v1/cook/plan": {
       "get": {
         "tags": [
           "cook"
         ],
-        "summary": "Cook Week",
-        "description": "The user's dishes laid over the next seven dinners so food that spoils first is eaten first (Semi-Fresh food only\ntoday, spoiled food never); the food to use soon that no dinner uses is listed apart.",
-        "operationId": "cook_cook_week",
+        "summary": "Get Plan",
+        "description": "The kitchen's menu for some days, each coming meal checked against the food the meals before it leave, and the\nfood to use soon that no meal uses yet.",
+        "operationId": "cook_get_plan",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First day, YYYY-MM-DD",
+              "title": "Start"
+            },
+            "description": "First day, YYYY-MM-DD"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day, at most 42 days",
+              "title": "End"
+            },
+            "description": "Last day, at most 42 days"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CookWeekRead"
+                  "$ref": "#/components/schemas/PlanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/eaten": {
+      "get": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "List Eaten",
+        "description": "Dishes this person logged in Meals, each once, newest first: to plan one again.",
+        "operationId": "cook_list_eaten",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EatenDishRead"
+                  },
+                  "type": "array",
+                  "title": "Response Cook List Eaten"
                 }
               }
             }
@@ -3505,6 +3572,391 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/cook/plan/{day}/{slot}": {
+      "put": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Put Meal",
+        "description": "Put a dish on a meal, in place of the one there. Returns that week.",
+        "operationId": "cook_put_meal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
+            }
+          },
+          {
+            "name": "slot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner"
+              ],
+              "type": "string",
+              "title": "Slot"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanPut"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/plan/{day}/{slot}/ai": {
+      "post": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Ask One Dish",
+        "description": "One AI dish for a meal, from the food still free that day, in place of the one there. Returns that week.",
+        "operationId": "cook_ask_one_dish",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
+            }
+          },
+          {
+            "name": "slot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner"
+              ],
+              "type": "string",
+              "title": "Slot"
+            }
+          },
+          {
+            "name": "accept-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiDishRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/plan/arrange": {
+      "post": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Arrange",
+        "description": "Fill the free meals: the user's own dishes first (food to use soon today, food with a date before it), then one\nAI call for the meals still free. Meals already there are left alone, and a failed AI call keeps what was filled.",
+        "operationId": "cook_arrange",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrangedRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/plan/{meal_id}": {
+      "patch": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Move Meal",
+        "description": "Move a meal to another day or slot; a meal already there takes its place. Returns the week it went to.",
+        "operationId": "cook_move_meal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "meal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Meal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanMove"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Remove Meal",
+        "description": "Take a meal off the menu, also yesterday's that was not cooked after all; a cooked or older one stays as a record.",
+        "operationId": "cook_remove_meal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "meal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Meal Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/plan/{meal_id}/cooked": {
+      "post": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Meal Cooked",
+        "description": "Today's meal, or yesterday's when nobody said so in time, is cooked: the food used leaves the kitchen and, if\nwanted, this person's portion goes to their Meals with figures from USDA. All of it or none.",
+        "operationId": "cook_meal_cooked",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "meal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Meal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CookedRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/notifications/push": {
@@ -3776,6 +4228,128 @@
         ],
         "title": "ActivityRead"
       },
+      "AiDishRequest": {
+        "properties": {
+          "servings": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Servings",
+            "description": "People to cook for",
+            "default": 2
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id",
+            "description": "Kitchen food the dish should use"
+          }
+        },
+        "type": "object",
+        "title": "AiDishRequest"
+      },
+      "ArrangeRequest": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start",
+            "description": "First day to fill; days already past are skipped"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End",
+            "description": "Last day, at most 7 days"
+          },
+          "slots": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "breakfast",
+                "lunch",
+                "dinner"
+              ]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Slots"
+          },
+          "servings": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Servings",
+            "description": "People to cook for",
+            "default": 2
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "slots"
+        ],
+        "title": "ArrangeRequest"
+      },
+      "ArrangedRead": {
+        "properties": {
+          "meals": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedMealRead"
+            },
+            "type": "array",
+            "title": "Meals",
+            "description": "In time order; a day or meal not listed is free"
+          },
+          "unplanned": {
+            "items": {
+              "$ref": "#/components/schemas/UnplannedFoodRead"
+            },
+            "type": "array",
+            "title": "Unplanned",
+            "description": "Food to use soon or reaching its date by the last day asked for that no coming meal uses"
+          },
+          "filled": {
+            "type": "integer",
+            "title": "Filled",
+            "description": "Meals filled"
+          },
+          "empty": {
+            "type": "integer",
+            "title": "Empty",
+            "description": "Meals still free"
+          },
+          "ai": {
+            "type": "string",
+            "enum": [
+              "not_needed",
+              "used",
+              "failed",
+              "unavailable"
+            ],
+            "title": "Ai",
+            "description": "Whether the AI made up for missing dishes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meals",
+          "unplanned",
+          "filled",
+          "empty",
+          "ai"
+        ],
+        "title": "ArrangedRead"
+      },
       "AuthResponse": {
         "properties": {
           "access_token": {
@@ -3993,14 +4567,59 @@
             "type": "array",
             "title": "Entries",
             "description": "Active entries reaching their date that day, most urgent first"
+          },
+          "used": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarOutcomeRead"
+            },
+            "type": "array",
+            "title": "Used",
+            "description": "Food used that day, each name once"
+          },
+          "discarded": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarOutcomeRead"
+            },
+            "type": "array",
+            "title": "Discarded",
+            "description": "Food thrown away that day, each name once"
           }
         },
         "type": "object",
         "required": [
           "day",
-          "entries"
+          "entries",
+          "used",
+          "discarded"
         ],
         "title": "CalendarDay"
+      },
+      "CalendarOutcomeRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Food name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why it was thrown away, or the planned dish it went into"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "CalendarOutcomeRead"
       },
       "CalendarRead": {
         "properties": {
@@ -4015,7 +4634,7 @@
             },
             "type": "array",
             "title": "Days",
-            "description": "Only days with something due"
+            "description": "Only days with something due, used or thrown away"
           }
         },
         "type": "object",
@@ -4735,6 +5354,40 @@
             "title": "Quantity Left",
             "description": "How much that entry still holds, in its unit"
           },
+          "take": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take",
+            "description": "What the dish takes of that entry, in its unit; null: the units do not convert, the user says"
+          },
+          "entry_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Unit",
+            "description": "Unit of quantity_left and take"
+          },
           "use_soon": {
             "type": "boolean",
             "title": "Use Soon",
@@ -4766,6 +5419,8 @@
           "staple",
           "entry_id",
           "quantity_left",
+          "take",
+          "entry_unit",
           "use_soon",
           "grams",
           "fdc_id"
@@ -4785,30 +5440,34 @@
         ],
         "title": "CookSave"
       },
-      "CookWeekRead": {
+      "CookedRequest": {
         "properties": {
-          "days": {
+          "uses": {
             "items": {
-              "$ref": "#/components/schemas/PlannedDinnerRead"
+              "$ref": "#/components/schemas/FoodUse"
             },
             "type": "array",
-            "title": "Days"
+            "maxItems": 15,
+            "title": "Uses",
+            "description": "What was taken from the kitchen, as the user confirmed it"
           },
-          "leftovers": {
-            "items": {
-              "$ref": "#/components/schemas/LeftoverRead"
-            },
-            "type": "array",
-            "title": "Leftovers",
-            "description": "Food to use soon that no dinner uses"
+          "portions": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portions",
+            "description": "Portions this person ate, logged in their Meals; null: not logged"
           }
         },
         "type": "object",
-        "required": [
-          "days",
-          "leftovers"
-        ],
-        "title": "CookWeekRead"
+        "title": "CookedRequest"
       },
       "DayOutcomeRead": {
         "properties": {
@@ -4898,6 +5557,51 @@
           "food"
         ],
         "title": "DraftIngredientRead"
+      },
+      "EatenDishRead": {
+        "properties": {
+          "meal_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Meal Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "eaten_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Eaten On"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          },
+          "ingredients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ingredients"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meal_id",
+          "name",
+          "eaten_on",
+          "photo_url",
+          "ingredients"
+        ],
+        "title": "EatenDishRead"
       },
       "EntryCreate": {
         "properties": {
@@ -5438,6 +6142,27 @@
           "per_100g"
         ],
         "title": "FoodRead"
+      },
+      "FoodUse": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id"
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "description": "In the entry's unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "quantity"
+        ],
+        "title": "FoodUse"
       },
       "FreshnessEventRead": {
         "properties": {
@@ -6063,37 +6788,6 @@
         "type": "object",
         "title": "KitchenProfileUpdate",
         "description": "Partial update: only the fields sent are changed."
-      },
-      "LeftoverRead": {
-        "properties": {
-          "entry_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Entry Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "freshness": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freshness"
-          }
-        },
-        "type": "object",
-        "required": [
-          "entry_id",
-          "name",
-          "freshness"
-        ],
-        "title": "LeftoverRead"
       },
       "LoginRequest": {
         "properties": {
@@ -6887,6 +7581,110 @@
         ],
         "title": "OutcomeRequest"
       },
+      "PlanMove": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner"
+            ],
+            "title": "Slot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "slot"
+        ],
+        "title": "PlanMove"
+      },
+      "PlanPut": {
+        "properties": {
+          "idea_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idea Id",
+            "description": "One of the user's dishes in the Cook tab"
+          },
+          "meal_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meal Id",
+            "description": "A dish from the user's meal log (GET /cook/eaten)"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Only a name, e.g. 'Eating out'"
+          },
+          "servings": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Servings",
+            "description": "People to cook for",
+            "default": 2
+          }
+        },
+        "type": "object",
+        "title": "PlanPut",
+        "description": "Exactly one of the three."
+      },
+      "PlanRead": {
+        "properties": {
+          "meals": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedMealRead"
+            },
+            "type": "array",
+            "title": "Meals",
+            "description": "In time order; a day or meal not listed is free"
+          },
+          "unplanned": {
+            "items": {
+              "$ref": "#/components/schemas/UnplannedFoodRead"
+            },
+            "type": "array",
+            "title": "Unplanned",
+            "description": "Food to use soon or reaching its date by the last day asked for that no coming meal uses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meals",
+          "unplanned"
+        ],
+        "title": "PlanRead"
+      },
       "PlannedDayRead": {
         "properties": {
           "day": {
@@ -6914,31 +7712,94 @@
         ],
         "title": "PlannedDayRead"
       },
-      "PlannedDinnerRead": {
+      "PlannedMealRead": {
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
           "day": {
             "type": "string",
             "format": "date",
             "title": "Day"
           },
-          "dish": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CookDishRead"
-              },
-              {
-                "type": "null"
-              }
+          "slot": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner"
             ],
-            "description": "null: no dish fits that day"
+            "title": "Slot"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "soup",
+              "stirfry",
+              "braise",
+              "steam",
+              "grill",
+              "salad",
+              "rice_noodle",
+              "other"
+            ],
+            "title": "Style",
+            "description": "Picks the card's icon and colour"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes",
+            "description": "Total time; 0: not known"
+          },
+          "servings": {
+            "type": "integer",
+            "title": "Servings"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/CookIngredientRead"
+            },
+            "type": "array",
+            "title": "Ingredients",
+            "description": "Empty: only a name typed in. For a coming meal, checked against what the meals before it leave"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "cooked": {
+            "type": "boolean",
+            "title": "Cooked"
           }
         },
         "type": "object",
         "required": [
+          "id",
           "day",
-          "dish"
+          "slot",
+          "name",
+          "style",
+          "minutes",
+          "servings",
+          "summary",
+          "ingredients",
+          "steps",
+          "cooked"
         ],
-        "title": "PlannedDinnerRead"
+        "title": "PlannedMealRead"
       },
       "PredictRequest": {
         "properties": {
@@ -7803,7 +8664,7 @@
           "is_done": {
             "type": "boolean",
             "title": "Is Done",
-            "description": "Bought (ticked off); it stays until a scan stocks it or it is removed"
+            "description": "Bought (ticked off); it stays until it is stocked or removed"
           },
           "done_at": {
             "anyOf": [
@@ -7934,7 +8795,7 @@
               }
             ],
             "title": "Is Done",
-            "description": "Mark bought (or not); stocking it is a scan"
+            "description": "Mark bought (or not); it leaves the list once stocked"
           }
         },
         "type": "object",
@@ -8373,6 +9234,51 @@
           "last_30_days"
         ],
         "title": "SummaryRead"
+      },
+      "UnplannedFoodRead": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entry Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due",
+            "description": "The day it reaches its date; null: use soon, no day is promised"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "name",
+          "freshness",
+          "due"
+        ],
+        "title": "UnplannedFoodRead"
       },
       "UnplannedRead": {
         "properties": {

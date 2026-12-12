@@ -3,18 +3,21 @@
 import { RowsSkeleton } from "@/components/ui/Skeleton";
 import { createElement, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CheckCheck, X } from "lucide-react";
+import { Check, CheckCheck, ChefHat, X } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import {
   advisoryListNotificationsOptions,
   advisoryMarkAllNotificationsReadMutation,
   advisoryMarkNotificationReadMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
-import type { NotificationRead } from "@/lib/api/generated/types.gen";
+import type { NotificationRead, PlannedMealRead } from "@/lib/api/generated/types.gen";
 import { errorText } from "@/lib/auth";
 import { PillMark } from "@/components/ui/PillMark";
 import { useLabels } from "@/lib/i18n";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
+import { mealsByFood, planAhead } from "@/lib/plan";
+import { isoDay } from "@/components/ui/MealLog";
+import { useWhen } from "@/components/ui/WeekPanes";
 import { foodIcon, useShelfLife } from "@/components/ui/FridgeInventory";
 import { useFoodStore, type FoodItem } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -58,7 +61,8 @@ function cardsOf(notes: NotificationRead[], items: FoodItem[]): Card[] {
  * entry is gone, so the message is all that is left of it. */
 const nameOf = (message: string) => message.split(/:| is | reaches | was /)[0].trim();
 
-function NoteCard({ card, onDone, onLeave }: { card: Card; onDone: (ids: string[]) => Promise<void>; onLeave: () => void }) {
+/** `meal`: the coming meal of the week menu that uses this food. */
+function NoteCard({ card, meal, onDone, onLeave }: { card: Card; meal?: PlannedMealRead; onDone: (ids: string[]) => Promise<void>; onLeave: () => void }) {
   const t = useTranslations("notifications");
   const L = useLabels();
   const format = useFormatter();
@@ -68,6 +72,8 @@ function NoteCard({ card, onDone, onLeave }: { card: Card; onDone: (ids: string[
   const discardFood = useFoodStore((s) => s.discardFood);
   const setFreshness = useFoodStore((s) => s.setFreshness);
   const setTab = useSceneStore((s) => s.setTab);
+  const openWeek = useSceneStore((s) => s.openWeek);
+  const when = useWhen();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { note, item, group } = card;
@@ -112,6 +118,19 @@ function NoteCard({ card, onDone, onLeave }: { card: Card; onDone: (ids: string[
           </p>
         </div>
       </div>
+      {meal ? (
+        <button
+          type="button"
+          onClick={() => {
+            openWeek({ kind: "meal", id: meal.id }, meal.day);
+            onLeave();
+          }}
+          className="-my-1 ml-13 flex min-h-9 w-fit max-w-full cursor-pointer items-center gap-1.5 text-left text-[13px] font-medium leading-4 text-fresh-ink"
+        >
+          <ChefHat size={15} strokeWidth={1.5} aria-hidden className="shrink-0" />
+          <span className="min-w-0">{t("planned", { when: when(meal.day, meal.slot), name: meal.name })}</span>
+        </button>
+      ) : null}
       {item ? (
         <div className="flex flex-wrap justify-end gap-1.5">
           {group === "spoiled" ? (
@@ -157,6 +176,8 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
   const [view, setView] = useState<"todo" | "all">("todo");
   const notes = useQuery({ ...advisoryListNotificationsOptions(), refetchInterval: 5 * 60_000 });
   const items = useFoodStore((s) => s.items);
+  const plan = useQuery({ ...planAhead(), enabled: open });
+  const byFood = mealsByFood(plan.data?.meals ?? [], isoDay(new Date()));
   const markOne = useMutation(advisoryMarkNotificationReadMutation());
   const markAll = useMutation({ ...advisoryMarkAllNotificationsReadMutation(), onSuccess: () => queryClient.invalidateQueries() });
 
@@ -196,7 +217,7 @@ export function NotificationsSheet({ open, onClose }: { open: boolean; onClose: 
           </h3>
           <ul className="flex flex-col gap-1.5">
             {inGroup.map((c) => (
-              <NoteCard key={c.ids[0]} card={c} onDone={done} onLeave={onClose} />
+              <NoteCard key={c.ids[0]} card={c} meal={c.item && byFood.get(c.item.id)} onDone={done} onLeave={onClose} />
             ))}
           </ul>
         </section>

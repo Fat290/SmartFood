@@ -1,6 +1,7 @@
 // Real API answers of the seeded demo account (backend scripts/seed_demo.py), captured on 2026-12-09. Tests that show
 // dates pin the clock to FIXTURE_DAY with pinDay(), so "today" matches the data.
 import { vi } from "vitest";
+import type { CookIngredientRead, PlannedMealRead, PlanRead } from "@/lib/api/generated/types.gen";
 import activity from "./activity.json";
 import calendar from "./calendar.json";
 import catalog from "./catalog.json";
@@ -8,7 +9,6 @@ import categories from "./categories.json";
 import conversation from "./conversation.json";
 import conversations from "./conversations.json";
 import capturedCookIdeas from "./cook_ideas.json";
-import cookWeek from "./cook_week.json";
 import entries from "./entries.json";
 import history from "./history.json";
 import household from "./household.json";
@@ -38,8 +38,8 @@ const cookDish = {
   servings: 2,
   summary: "A light pumpkin soup.",
   ingredients: [
-    { label: entries[0].name, quantity: 300, unit: "g" as const, staple: false, entry_id: entries[0].id, quantity_left: 1, use_soon: true, grams: 300, fdc_id: null },
-    { label: "Salt", quantity: null, unit: null, staple: true, entry_id: null, quantity_left: null, use_soon: false, grams: 2, fdc_id: null },
+    { label: entries[0].name, quantity: 300, unit: "g" as const, staple: false, entry_id: entries[0].id, quantity_left: 1, take: null, entry_unit: "pcs" as const, use_soon: true, grams: 300, fdc_id: null },
+    { label: "Salt", quantity: null, unit: null, staple: true, entry_id: null, quantity_left: null, take: null, entry_unit: null, use_soon: false, grams: 2, fdc_id: null },
   ],
   steps: ["Peel and dice.", "Simmer 20 minutes."],
   saved: false,
@@ -47,8 +47,34 @@ const cookDish = {
 };
 const cookIdeas = { ...capturedCookIdeas, dishes: [cookDish] };
 
+// The week menu around FIXTURE_DAY (Wednesday): cooked, let go, tonight's soup from the kitchen, a note, one to shop for
+const food = (name: string) => entries.find((e) => e.name === name)!;
+const ingredient = (label: string, quantity: number, unit: "g" | "pcs", from?: (typeof entries)[number]): CookIngredientRead => ({
+  label, quantity, unit, staple: false, entry_id: from?.id ?? null, quantity_left: from?.quantity ?? null, entry_unit: (from?.unit as "g") ?? null,
+  take: from ? quantity : null, use_soon: from?.freshness_state === "Semi-Fresh", grams: 0, fdc_id: null,
+});
+const salt: CookIngredientRead = { ...ingredient("Salt", 0, "g"), quantity: null, unit: null, staple: true };
+const meal = (n: number, day: string, slot: PlannedMealRead["slot"], name: string, ingredients: CookIngredientRead[], cooked = false): PlannedMealRead => ({
+  id: `a0000000-0000-4000-8000-00000000000${n}`, day, slot, name, style: ingredients.length ? "stirfry" : "other", minutes: ingredients.length ? 20 : 0,
+  servings: 2, summary: "", ingredients, steps: ingredients.length ? ["Cut.", "Cook."] : [], cooked,
+});
+const cookPlan: PlanRead = {
+  meals: [
+    meal(1, "2026-12-07", "dinner", "Đậu hũ sốt cà", [ingredient("Đậu hũ", 2, "pcs")], true),
+    meal(2, "2026-12-08", "lunch", "Mì Ý", [ingredient("Mì Ý", 200, "g")]),
+    meal(3, "2026-12-09", "dinner", "Gà xào cà tím", [ingredient("Thịt gà", 400, "g", food("Thịt gà")), ingredient("Cà tím", 2, "pcs", food("Cà tím")), salt]),
+    meal(4, "2026-12-10", "lunch", "Ăn ngoài", []),
+    meal(5, "2026-12-11", "dinner", "Canh cá hồi", [ingredient("Cá hồi", 300, "g"), ingredient("Thì là", 50, "g"), salt]),
+  ],
+  unplanned: [
+    { entry_id: food("Đu đủ").id, name: "Đu đủ", freshness: "Semi-Fresh", due: null },
+    { entry_id: food("Cà chua").id, name: "Cà chua", freshness: "Fresh", due: "2026-12-13" },
+  ],
+};
+const eaten = [{ meal_id: "b0000000-0000-4000-8000-000000000001", name: "Phở bò", ingredients: ["Bánh phở", "Thịt bò"], eaten_on: "2026-12-03" }];
+
 export const fx = {
-  activity, calendar, catalog, categories, conversation, conversations, cookIdeas, cookWeek, entries, history, household,
+  activity, calendar, catalog, categories, conversation, conversations, cookIdeas, cookPlan, eaten, entries, history, household,
   kitchenProfile, locations, me, mealFoods, mealSummary, meals, notifications, push, report, scan, scans, shoppingIdeas,
   shoppingItems, shoppingSuggestions, storageAdvice, summary,
 };
@@ -80,7 +106,8 @@ export const readRoutes = () => ({
   "GET /meals/summary": mealSummary,
   "GET /meals/foods": mealFoods,
   "GET /cook/ideas": cookIdeas,
-  "GET /cook/week": cookWeek,
+  "GET /cook/plan": cookPlan,
+  "GET /cook/eaten": eaten,
   "GET /notifications/push": push,
 });
 
@@ -130,6 +157,12 @@ export const writeRoutes = () => ({
   "POST /cook/ideas": cookIdeas,
   "PATCH /cook/ideas/:id": { ...cookDish, saved: true },
   "POST /cook/ideas/:id/photo": cookDish,
+  "PUT /cook/plan/:day/:slot": cookPlan,
+  "POST /cook/plan/:day/:slot/ai": cookPlan,
+  "POST /cook/plan/arrange": { ...cookPlan, filled: 3, empty: 0, ai: "not_needed" },
+  "PATCH /cook/plan/:id": cookPlan,
+  "DELETE /cook/plan/:id": undefined,
+  "POST /cook/plan/:id/cooked": cookPlan,
   "POST /notifications/push/subscriptions": {},
   "POST /notifications/push/unsubscribe": undefined,
 });

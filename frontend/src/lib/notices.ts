@@ -3,7 +3,7 @@ import type { EntryRead } from "@/lib/api/generated";
 import type { Toast } from "@/lib/toast";
 
 type Notice = Omit<Toast, "id">;
-type Data = { name?: string; dish_name?: string; dish?: string; entries?: unknown[]; ideas?: unknown[] } | null;
+type Data = { name?: string; dish_name?: string; dish?: string; entries?: unknown[]; ideas?: unknown[]; filled?: number } | null;
 
 let hush = 0;
 /** Writes that say how they went in one note of their own (Home's "clear out" card): no note per request. */
@@ -50,6 +50,11 @@ export function successNotice(method: string, path: string, body: unknown, data:
   if (is("POST", /^\/shopping\/ideas$/)) return { tone: "info", key: "toast.ideasReady", values: { count: data?.ideas?.length ?? 0 } };
   if (is("POST", /^\/meals\/analyze$/)) return { tone: "info", key: "toast.mealRead", values: { name } };
   if (is("POST", /^\/meals$/)) return ok("mealSaved");
+  if (is("PUT", /^\/cook\/plan\//) || is("POST", /^\/cook\/plan\/.+\/ai$/)) return ok("planned");
+  if (is("PATCH", /^\/cook\/plan\//)) return ok("planMoved");
+  if (is("DELETE", /^\/cook\/plan\//)) return ok("planRemoved");
+  if (is("POST", /^\/cook\/plan\/arrange$/)) return data?.filled ? ok("arranged", { count: data.filled }) : null;
+  if (is("POST", /^\/cook\/plan\/.+\/cooked$/)) return ok("cooked");
   if (is("POST", /^\/households\/join$/)) return ok("joined");
   if (is("POST", /^\/households\/me\/leave$/)) return ok("left");
   if (is("DELETE", /^\/households\/me\/members\//)) return ok("memberRemoved");

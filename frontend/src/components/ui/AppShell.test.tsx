@@ -79,7 +79,9 @@ describe("AppShell", () => {
     expect(container.querySelector<HTMLElement>("[style*='--panel']")!.style.getPropertyValue("--panel")).toBe("min(26rem, 52vw)");
     expect(panelWidth("calendar", true, 844)).toBe(416);
     expect(panelWidth("calendar", true, 667)).toBe(347); // the room keeps nearly half of a small phone
-    expect(panelWidth("calendar", false, 1440)).toBe(800);
+    expect(panelWidth("calendar", false, 1440)).toBe(1240);
+    expect(panelWidth("recipes", false, 1440, "week")).toBe(1240);
+    expect(panelWidth("recipes", false, 1440)).toBeLessThan(1240);
     await user.click(screen.getByRole("button", { name: "Calendar" }));
     expect(useSceneStore.getState().tab).toBe("calendar");
   });

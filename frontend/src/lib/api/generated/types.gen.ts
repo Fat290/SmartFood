@@ -89,6 +89,88 @@ export type ActivityRead = {
 };
 
 /**
+ * AiDishRequest
+ */
+export type AiDishRequest = {
+    /**
+     * Servings
+     *
+     * People to cook for
+     */
+    servings?: number;
+    /**
+     * Entry Id
+     *
+     * Kitchen food the dish should use
+     */
+    entry_id?: string | null;
+};
+
+/**
+ * ArrangeRequest
+ */
+export type ArrangeRequest = {
+    /**
+     * Start
+     *
+     * First day to fill; days already past are skipped
+     */
+    start: string;
+    /**
+     * End
+     *
+     * Last day, at most 7 days
+     */
+    end: string;
+    /**
+     * Slots
+     */
+    slots: Array<'breakfast' | 'lunch' | 'dinner'>;
+    /**
+     * Servings
+     *
+     * People to cook for
+     */
+    servings?: number;
+};
+
+/**
+ * ArrangedRead
+ */
+export type ArrangedRead = {
+    /**
+     * Meals
+     *
+     * In time order; a day or meal not listed is free
+     */
+    meals: Array<PlannedMealRead>;
+    /**
+     * Unplanned
+     *
+     * Food to use soon or reaching its date by the last day asked for that no coming meal uses
+     */
+    unplanned: Array<UnplannedFoodRead>;
+    /**
+     * Filled
+     *
+     * Meals filled
+     */
+    filled: number;
+    /**
+     * Empty
+     *
+     * Meals still free
+     */
+    empty: number;
+    /**
+     * Ai
+     *
+     * Whether the AI made up for missing dishes
+     */
+    ai: 'not_needed' | 'used' | 'failed' | 'unavailable';
+};
+
+/**
  * AuthResponse
  */
 export type AuthResponse = {
@@ -252,6 +334,36 @@ export type CalendarDay = {
      * Active entries reaching their date that day, most urgent first
      */
     entries: Array<EntryRead>;
+    /**
+     * Used
+     *
+     * Food used that day, each name once
+     */
+    used: Array<CalendarOutcomeRead>;
+    /**
+     * Discarded
+     *
+     * Food thrown away that day, each name once
+     */
+    discarded: Array<CalendarOutcomeRead>;
+};
+
+/**
+ * CalendarOutcomeRead
+ */
+export type CalendarOutcomeRead = {
+    /**
+     * Name
+     *
+     * Food name
+     */
+    name: string;
+    /**
+     * Reason
+     *
+     * Why it was thrown away, or the planned dish it went into
+     */
+    reason: string | null;
 };
 
 /**
@@ -267,7 +379,7 @@ export type CalendarRead = {
     /**
      * Days
      *
-     * Only days with something due
+     * Only days with something due, used or thrown away
      */
     days: Array<CalendarDay>;
 };
@@ -714,6 +826,18 @@ export type CookIngredientRead = {
      */
     quantity_left: number | null;
     /**
+     * Take
+     *
+     * What the dish takes of that entry, in its unit; null: the units do not convert, the user says
+     */
+    take: number | null;
+    /**
+     * Entry Unit
+     *
+     * Unit of quantity_left and take
+     */
+    entry_unit: 'pcs' | 'g' | 'kg' | 'ml' | 'l' | 'pack' | 'bunch' | 'bulb' | null;
+    /**
      * Use Soon
      *
      * That entry should be used soon
@@ -744,19 +868,21 @@ export type CookSave = {
 };
 
 /**
- * CookWeekRead
+ * CookedRequest
  */
-export type CookWeekRead = {
+export type CookedRequest = {
     /**
-     * Days
-     */
-    days: Array<PlannedDinnerRead>;
-    /**
-     * Leftovers
+     * Uses
      *
-     * Food to use soon that no dinner uses
+     * What was taken from the kitchen, as the user confirmed it
      */
-    leftovers: Array<LeftoverRead>;
+    uses?: Array<FoodUse>;
+    /**
+     * Portions
+     *
+     * Portions this person ate, logged in their Meals; null: not logged
+     */
+    portions?: number | null;
 };
 
 /**
@@ -829,6 +955,32 @@ export type DraftIngredientRead = {
      * Best USDA match; null when none was found (not counted)
      */
     food: FoodRead | null;
+};
+
+/**
+ * EatenDishRead
+ */
+export type EatenDishRead = {
+    /**
+     * Meal Id
+     */
+    meal_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Eaten On
+     */
+    eaten_on: string;
+    /**
+     * Photo Url
+     */
+    photo_url: string | null;
+    /**
+     * Ingredients
+     */
+    ingredients: Array<string>;
 };
 
 /**
@@ -1115,6 +1267,22 @@ export type FoodRead = {
     per_100g: {
         [key: string]: Array<unknown>;
     };
+};
+
+/**
+ * FoodUse
+ */
+export type FoodUse = {
+    /**
+     * Entry Id
+     */
+    entry_id: string;
+    /**
+     * Quantity
+     *
+     * In the entry's unit
+     */
+    quantity: number;
 };
 
 /**
@@ -1477,24 +1645,6 @@ export type KitchenProfileUpdate = {
      * kcal/day target; null clears it
      */
     daily_kcal_target?: number | null;
-};
-
-/**
- * LeftoverRead
- */
-export type LeftoverRead = {
-    /**
-     * Entry Id
-     */
-    entry_id: string;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Freshness
-     */
-    freshness: string | null;
 };
 
 /**
@@ -2048,6 +2198,70 @@ export type OutcomeRequest = {
 };
 
 /**
+ * PlanMove
+ */
+export type PlanMove = {
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Slot
+     */
+    slot: 'breakfast' | 'lunch' | 'dinner';
+};
+
+/**
+ * PlanPut
+ *
+ * Exactly one of the three.
+ */
+export type PlanPut = {
+    /**
+     * Idea Id
+     *
+     * One of the user's dishes in the Cook tab
+     */
+    idea_id?: string | null;
+    /**
+     * Meal Id
+     *
+     * A dish from the user's meal log (GET /cook/eaten)
+     */
+    meal_id?: string | null;
+    /**
+     * Name
+     *
+     * Only a name, e.g. 'Eating out'
+     */
+    name?: string | null;
+    /**
+     * Servings
+     *
+     * People to cook for
+     */
+    servings?: number;
+};
+
+/**
+ * PlanRead
+ */
+export type PlanRead = {
+    /**
+     * Meals
+     *
+     * In time order; a day or meal not listed is free
+     */
+    meals: Array<PlannedMealRead>;
+    /**
+     * Unplanned
+     *
+     * Food to use soon or reaching its date by the last day asked for that no coming meal uses
+     */
+    unplanned: Array<UnplannedFoodRead>;
+};
+
+/**
  * PlannedDayRead
  */
 export type PlannedDayRead = {
@@ -2064,17 +2278,59 @@ export type PlannedDayRead = {
 };
 
 /**
- * PlannedDinnerRead
+ * PlannedMealRead
  */
-export type PlannedDinnerRead = {
+export type PlannedMealRead = {
+    /**
+     * Id
+     */
+    id: string;
     /**
      * Day
      */
     day: string;
     /**
-     * null: no dish fits that day
+     * Slot
      */
-    dish: CookDishRead | null;
+    slot: 'breakfast' | 'lunch' | 'dinner';
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Style
+     *
+     * Picks the card's icon and colour
+     */
+    style: 'soup' | 'stirfry' | 'braise' | 'steam' | 'grill' | 'salad' | 'rice_noodle' | 'other';
+    /**
+     * Minutes
+     *
+     * Total time; 0: not known
+     */
+    minutes: number;
+    /**
+     * Servings
+     */
+    servings: number;
+    /**
+     * Summary
+     */
+    summary: string;
+    /**
+     * Ingredients
+     *
+     * Empty: only a name typed in. For a coming meal, checked against what the meals before it leave
+     */
+    ingredients: Array<CookIngredientRead>;
+    /**
+     * Steps
+     */
+    steps: Array<string>;
+    /**
+     * Cooked
+     */
+    cooked: boolean;
 };
 
 /**
@@ -2616,7 +2872,7 @@ export type ShoppingItemRead = {
     /**
      * Is Done
      *
-     * Bought (ticked off); it stays until a scan stocks it or it is removed
+     * Bought (ticked off); it stays until it is stocked or removed
      */
     is_done: boolean;
     /**
@@ -2678,7 +2934,7 @@ export type ShoppingItemUpdate = {
     /**
      * Is Done
      *
-     * Mark bought (or not); stocking it is a scan
+     * Mark bought (or not); it leaves the list once stocked
      */
     is_done?: boolean | null;
 };
@@ -2972,6 +3228,30 @@ export type SummaryRead = {
      * The same over 30 days (the chart's longer range)
      */
     last_30_days: Array<DayOutcomeRead>;
+};
+
+/**
+ * UnplannedFoodRead
+ */
+export type UnplannedFoodRead = {
+    /**
+     * Entry Id
+     */
+    entry_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Freshness
+     */
+    freshness: string | null;
+    /**
+     * Due
+     *
+     * The day it reaches its date; null: use soon, no day is promised
+     */
+    due: string | null;
 };
 
 /**
@@ -5290,30 +5570,265 @@ export type CookCookMealDraftResponses = {
 
 export type CookCookMealDraftResponse = CookCookMealDraftResponses[keyof CookCookMealDraftResponses];
 
-export type CookCookWeekData = {
+export type CookGetPlanData = {
     body?: never;
     path?: never;
-    query?: never;
-    url: '/api/v1/cook/week';
+    query: {
+        /**
+         * Start
+         *
+         * First day, YYYY-MM-DD
+         */
+        start: string;
+        /**
+         * End
+         *
+         * Last day, at most 42 days
+         */
+        end: string;
+    };
+    url: '/api/v1/cook/plan';
 };
 
-export type CookCookWeekErrors = {
+export type CookGetPlanErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
 
-export type CookCookWeekError = CookCookWeekErrors[keyof CookCookWeekErrors];
+export type CookGetPlanError = CookGetPlanErrors[keyof CookGetPlanErrors];
 
-export type CookCookWeekResponses = {
+export type CookGetPlanResponses = {
     /**
      * Successful Response
      */
-    200: CookWeekRead;
+    200: PlanRead;
 };
 
-export type CookCookWeekResponse = CookCookWeekResponses[keyof CookCookWeekResponses];
+export type CookGetPlanResponse = CookGetPlanResponses[keyof CookGetPlanResponses];
+
+export type CookListEatenData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/cook/eaten';
+};
+
+export type CookListEatenErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookListEatenError = CookListEatenErrors[keyof CookListEatenErrors];
+
+export type CookListEatenResponses = {
+    /**
+     * Response Cook List Eaten
+     *
+     * Successful Response
+     */
+    200: Array<EatenDishRead>;
+};
+
+export type CookListEatenResponse = CookListEatenResponses[keyof CookListEatenResponses];
+
+export type CookPutMealData = {
+    body: PlanPut;
+    path: {
+        /**
+         * Day
+         */
+        day: string;
+        /**
+         * Slot
+         */
+        slot: 'breakfast' | 'lunch' | 'dinner';
+    };
+    query?: never;
+    url: '/api/v1/cook/plan/{day}/{slot}';
+};
+
+export type CookPutMealErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookPutMealError = CookPutMealErrors[keyof CookPutMealErrors];
+
+export type CookPutMealResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanRead;
+};
+
+export type CookPutMealResponse = CookPutMealResponses[keyof CookPutMealResponses];
+
+export type CookAskOneDishData = {
+    body: AiDishRequest;
+    headers?: {
+        /**
+         * Accept-Language
+         */
+        'accept-language'?: string | null;
+    };
+    path: {
+        /**
+         * Day
+         */
+        day: string;
+        /**
+         * Slot
+         */
+        slot: 'breakfast' | 'lunch' | 'dinner';
+    };
+    query?: never;
+    url: '/api/v1/cook/plan/{day}/{slot}/ai';
+};
+
+export type CookAskOneDishErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookAskOneDishError = CookAskOneDishErrors[keyof CookAskOneDishErrors];
+
+export type CookAskOneDishResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanRead;
+};
+
+export type CookAskOneDishResponse = CookAskOneDishResponses[keyof CookAskOneDishResponses];
+
+export type CookArrangeData = {
+    body: ArrangeRequest;
+    headers?: {
+        /**
+         * Accept-Language
+         */
+        'accept-language'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/cook/plan/arrange';
+};
+
+export type CookArrangeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookArrangeError = CookArrangeErrors[keyof CookArrangeErrors];
+
+export type CookArrangeResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArrangedRead;
+};
+
+export type CookArrangeResponse = CookArrangeResponses[keyof CookArrangeResponses];
+
+export type CookRemoveMealData = {
+    body?: never;
+    path: {
+        /**
+         * Meal Id
+         */
+        meal_id: string;
+    };
+    query?: never;
+    url: '/api/v1/cook/plan/{meal_id}';
+};
+
+export type CookRemoveMealErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookRemoveMealError = CookRemoveMealErrors[keyof CookRemoveMealErrors];
+
+export type CookRemoveMealResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type CookRemoveMealResponse = CookRemoveMealResponses[keyof CookRemoveMealResponses];
+
+export type CookMoveMealData = {
+    body: PlanMove;
+    path: {
+        /**
+         * Meal Id
+         */
+        meal_id: string;
+    };
+    query?: never;
+    url: '/api/v1/cook/plan/{meal_id}';
+};
+
+export type CookMoveMealErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookMoveMealError = CookMoveMealErrors[keyof CookMoveMealErrors];
+
+export type CookMoveMealResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanRead;
+};
+
+export type CookMoveMealResponse = CookMoveMealResponses[keyof CookMoveMealResponses];
+
+export type CookMealCookedData = {
+    body: CookedRequest;
+    path: {
+        /**
+         * Meal Id
+         */
+        meal_id: string;
+    };
+    query?: never;
+    url: '/api/v1/cook/plan/{meal_id}/cooked';
+};
+
+export type CookMealCookedErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookMealCookedError = CookMealCookedErrors[keyof CookMealCookedErrors];
+
+export type CookMealCookedResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanRead;
+};
+
+export type CookMealCookedResponse = CookMealCookedResponses[keyof CookMealCookedResponses];
 
 export type NotificationsPushStatusData = {
     body?: never;

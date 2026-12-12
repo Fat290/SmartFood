@@ -136,7 +136,7 @@ const aim = new Vector3(); // where the camera looks; reused, tweened with the c
 // Exploring, the HUD is gone: no shift
 const shiftX = (mobile: boolean, short: boolean, width: number) => {
   const s = useSceneStore.getState();
-  return mobile || s.explore ? 0 : (panelWidth(s.tab, short, width) + (short ? 24 : 48)) / 2;
+  return mobile || s.explore ? 0 : (panelWidth(s.tab, short, width, s.cookView) + (short ? 24 : 48)) / 2;
 };
 const shiftY = (mobile: boolean, height: number) => {
   const s = useSceneStore.getState();

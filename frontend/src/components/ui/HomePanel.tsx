@@ -1,20 +1,23 @@
 "use client";
 
-import { createElement, type MouseEvent, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Camera, Check, ChefHat, ChevronRight, Refrigerator, ScanLine, Trash2, type LucideIcon } from "lucide-react";
+import { createElement, useState, type MouseEvent, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bell, Camera, Check, ChefHat, ChevronRight, PenLine, Refrigerator, ScanLine, Trash2, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { create } from "zustand";
 import { inventoryDiscardEntry, shoppingAddItem, type CookDishRead } from "@/lib/api/generated";
-import { cookListCookIdeasOptions, usersReadMeOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
+import { cookListCookIdeasOptions, cookRemoveMealMutation, usersReadMeOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { leave } from "@/lib/motion";
 import { quietly } from "@/lib/notices";
+import { canCook, isNote, mealsByFood, planAhead, SLOTS } from "@/lib/plan";
 import { toast } from "@/lib/toast";
 import { useIsSmall } from "@/lib/useIsMobile";
 import { foodIcon, useShelfLife } from "@/components/ui/FridgeInventory";
 import { daysUntil, showsDays, useFoodStore, type FoodItem } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 import { InstallCard } from "@/components/ui/InstallApp";
+import { isoDay, shiftDay } from "@/components/ui/MealLog";
+import { useWhen, WeekPanes } from "@/components/ui/WeekPanes";
 import { HealthCard } from "@/components/fridge/HealthCard";
 import { ConsumptionChart } from "@/components/ui/OverviewBento";
 
@@ -118,7 +121,77 @@ function ActionCard({ Icon, title, detail, tone, children }: { Icon: LucideIcon;
   );
 }
 
-const usesSoon = (d: CookDishRead) => d.ingredients.filter((i) => i.use_soon).length;
+/** The week menu on Home (user decision 2026-12-13): today's meals, each marked as cooked from here, and first the
+ * question about yesterday's dish nobody marked, so its food still leaves the kitchen. Nothing planned: nothing shown. */
+function TodayMeals() {
+  const t = useTranslations("home.meals");
+  const w = useTranslations("week");
+  const when = useWhen();
+  const queryClient = useQueryClient();
+  const openWeek = useSceneStore((s) => s.openWeek);
+  const setPane = useSceneStore((s) => s.setWeekPane);
+  const [at, setAt] = useState<DOMRect | null>(null);
+  const plan = useQuery(planAhead());
+  const remove = useMutation({ ...cookRemoveMealMutation(), onSuccess: () => queryClient.invalidateQueries() });
+  const today = isoDay(new Date());
+  const meals = plan.data?.meals ?? [];
+  const now = meals.filter((m) => m.day === today).toSorted((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
+  const late = meals.find((m) => m.day < today && canCook(m, today)); // one question at a time
+  if (!plan.data || (!now.length && !late)) return null;
+  const open = (e: MouseEvent<HTMLElement>, kind: "meal" | "cooked", id: string) => {
+    setAt(e.currentTarget.getBoundingClientRect());
+    setPane({ kind, id });
+  };
+  return (
+    <section aria-label={t("title")} className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-[15px] font-semibold leading-5">{t("title")}</h3>
+        <button type="button" onClick={() => openWeek()} className="flex min-h-6 cursor-pointer items-center gap-0.5 text-[13px] font-medium text-body hover:text-ink">
+          {t("open")}
+          <ChevronRight size={15} strokeWidth={1.5} aria-hidden />
+        </button>
+      </div>
+      <ul className="flex flex-col gap-1.5">
+        {late ? (
+          <ActionCard Icon={ChefHat} title={late.name} detail={t("ask", { when: when(late.day, late.slot) })} tone="text-body">
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled={remove.isPending} onClick={() => remove.mutate({ path: { meal_id: late.id } })} className={ACT_KIND.neutral}>
+                {w("notCooked")}
+              </button>
+              <button type="button" onClick={(e) => open(e, "cooked", late.id)} className={ACT_KIND.primary}>
+                {w("markCooked")}
+              </button>
+            </div>
+          </ActionCard>
+        ) : null}
+        {now.map((m) => (
+          <li key={m.id} className="flex items-center gap-3 rounded-2xl bg-tile p-2 pl-3">
+            <button type="button" onClick={(e) => open(e, "meal", m.id)} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white">
+                {createElement(isNote(m) ? PenLine : ChefHat, { size: 18, strokeWidth: 1.5, "aria-hidden": true })}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-medium leading-5">{m.name}</span>
+                <span className="block truncate text-[13px] font-medium leading-4 text-body">{when(m.day, m.slot)}</span>
+              </span>
+            </button>
+            {m.cooked ? (
+              <span className="flex shrink-0 items-center gap-1.5 px-2 text-[13px] font-medium text-fresh-ink">
+                <Check size={15} strokeWidth={1.5} aria-hidden />
+                {w("cooked")}
+              </span>
+            ) : canCook(m, today) ? (
+              <button type="button" onClick={(e) => open(e, "cooked", m.id)} className={ACT_KIND.primary}>
+                {w("markCooked")}
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <WeekPanes plan={plan.data} days={Array.from({ length: 7 }, (_, n) => shiftDay(today, n))} at={at} />
+    </section>
+  );
+}
 
 /** Use-soon food: the dish among the user's Cook ideas that takes the most of it, one tap from the stove (the Cook
  * tab opens on it and the burner lights). The ideas never hold spoiled food; the words here are fixed. */
@@ -127,6 +200,8 @@ function RescueCard({ soon }: { soon: FoodItem[] }) {
   const setTab = useSceneStore((s) => s.setTab);
   const openDish = useSceneStore((s) => s.openDish);
   const ideas = useQuery(cookListCookIdeasOptions());
+  // Only the food this card is about: what a planned meal uses is spoken for
+  const usesSoon = (d: CookDishRead) => d.ingredients.filter((i) => soon.some((s) => s.id === i.entry_id)).length;
   const best = [...(ideas.data?.dishes ?? [])].sort((a, b) => usesSoon(b) - usesSoon(a))[0];
   const dish = best && usesSoon(best) ? best : null; // none yet: the button asks the Cook tab for ideas
   return (
@@ -255,7 +330,7 @@ function EmptyKitchen({ install }: { install: boolean }) {
 }
 
 /** Home (v6 "simple HUD", 2026-12-05): one panel, read top to bottom: a greeting, the fridge health card (user request 2026-12-05: kept from the old Home), what to
- * do today (2026-12-08: a "cook now" card for use-soon food, a "clear out" card for spoiled food, then the foods only
+ * do today (2026-12-13: today's meals of the week menu first; 2026-12-08: a "cook now" card for use-soon food, a "clear out" card for spoiled food, then the foods only
  * the user can check), and the scan button. An empty kitchen shows how to begin instead. */
 export function HomePanel() {
   const t = useTranslations("home");
@@ -265,7 +340,10 @@ export function HomePanel() {
   const setTab = useSceneStore((s) => s.setTab);
   const tasks = useTasks();
   const small = useIsSmall();
-  const soon = items.filter((i) => i.freshness === "Semi-Fresh");
+  const plan = useQuery(planAhead());
+  const planned = mealsByFood(plan.data?.meals ?? [], isoDay(new Date()));
+  // Food a meal of today already uses needs no other dish; the card waits for the menu, so it never flashes
+  const soon = plan.isPending ? [] : items.filter((i) => i.freshness === "Semi-Fresh" && !planned.has(i.id));
   const spoiled = items.filter((i) => i.freshness === "Rotten");
   if (!loading && !error && items.length === 0) return <EmptyKitchen install={small} />;
   return (
@@ -275,6 +353,7 @@ export function HomePanel() {
       {small ? <InstallCard /> : null}
       {/* Used vs thrown away (also in Settings › Reports). Desktop: the shell floats it at the bottom left (2026-12-08) */}
       {small ? <ConsumptionChart /> : null}
+      <TodayMeals />
       <section aria-label={t("today")} className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-[15px] font-semibold leading-5">{t("today")}</h3>

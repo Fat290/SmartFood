@@ -8,7 +8,6 @@ import { HomePanel } from "@/components/ui/HomePanel";
 import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
 import { MealJourney } from "@/components/ui/MealJourney";
 import { isoDay, MealLog, shiftDay } from "@/components/ui/MealLog";
-import { MealPlan } from "@/components/ui/MealPlan";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
 import { ShoppingReceipt } from "@/components/ui/ShoppingReceipt";
 import { ShoppingSheet } from "@/components/ui/ShoppingList";
@@ -189,14 +188,6 @@ describe("Cook", () => {
     await sweep(container, /back/i);
     await act(async () => {});
     await sweep(container, /back/i);
-  });
-
-  it("lays out the week", async () => {
-    mockApi(allRoutes());
-    const { container } = renderApp(<MealPlan />);
-    await act(async () => {});
-    await waitFor(() => expect(container.textContent?.length).toBeGreaterThan(20));
-    await sweep(container);
   });
 });
 

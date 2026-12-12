@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
+  CalendarPlus,
   Camera,
   Check,
   ChefHat,
@@ -33,9 +34,9 @@ import { useTranslations } from "next-intl";
 import {
   cookAskCookIdeasMutation,
   cookCookMealDraftOptions,
-  cookCookWeekQueryKey,
   cookListCookIdeasOptions,
   cookListCookIdeasQueryKey,
+  cookMealCookedMutation,
   cookSaveCookIdeaMutation,
   cookUploadCookPhotoMutation,
   usersReadKitchenProfileOptions,
@@ -44,8 +45,12 @@ import { inventoryConsumeEntry, shoppingAddItem } from "@/lib/api/generated/sdk.
 import type { CookAsk, CookDishRead, CookIngredientRead } from "@/lib/api/generated/types.gen";
 import { errorText } from "@/lib/auth";
 import { preparePhoto } from "@/lib/image";
+import { quietly } from "@/lib/notices";
 import { gsap, motionDuration, popIn, useGSAP } from "@/lib/motion";
+import { planAhead, canCook, type Slot } from "@/lib/plan";
+import { isoDay } from "@/components/ui/MealLog";
 import { Bone } from "@/components/ui/Skeleton";
+import { PlaceDish, useWhen } from "@/components/ui/WeekPanes";
 import { useFoodStore } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 
@@ -122,10 +127,7 @@ export function CookIdeas() {
 
   const ask = useMutation({
     ...cookAskCookIdeasMutation(),
-    onSuccess: (d) => {
-      queryClient.setQueryData(cookListCookIdeasQueryKey(), d);
-      queryClient.invalidateQueries({ queryKey: cookCookWeekQueryKey() });
-    },
+    onSuccess: (d) => void queryClient.setQueryData(cookListCookIdeasQueryKey(), d),
   });
   const generate = () => {
     setSavedOnly(false);
@@ -409,6 +411,9 @@ function DishDetail({ dish, servings, onBack }: { dish: CookDishRead; servings: 
   const buy = dish.ingredients.filter((i) => !i.entry_id && !i.staple);
   const staples = dish.ingredients.filter((i) => !i.entry_id && i.staple);
   const [cooking, setCooking] = useState(false);
+  const when = useWhen();
+  const [placing, setPlacing] = useState<DOMRect | null>(null); // the button pressed: the meals open beside it
+  const [placed, setPlaced] = useState<{ day: string; slot: Slot } | null>(null);
   const amount = (i: CookIngredientRead) => {
     const q = scaled(i, factor);
     return q === null ? "" : `${q} ${i.unit ? u(`unit.${i.unit}`) : ""}`.trim();
@@ -499,10 +504,25 @@ function DishDetail({ dish, servings, onBack }: { dish: CookDishRead; servings: 
               ))}
             </ol>
           </section>
-          <button type="button" onClick={() => setCooking(true)} className={`detail-in ${BTN} bg-ink text-white hover:bg-ink/85`}>
-            <ChefHat size={16} strokeWidth={1.5} aria-hidden />
-            {t("cooked")}
-          </button>
+          <div className="detail-in grid gap-2 @lg:grid-cols-2">
+            <button type="button" onClick={(e) => setPlacing(e.currentTarget.getBoundingClientRect())} className={`${BTN} bg-white ring-1 ring-inset ring-ink/8 hover:bg-pill`}>
+              <CalendarPlus size={16} strokeWidth={1.5} aria-hidden />
+              {t("toMenu")}
+            </button>
+            <button type="button" onClick={() => setCooking(true)} className={`${BTN} bg-ink text-white hover:bg-ink/85`}>
+              <ChefHat size={16} strokeWidth={1.5} aria-hidden />
+              {t("cooked")}
+            </button>
+          </div>
+          <p role="status" className="flex items-center gap-1.5 px-1 text-[13px] font-medium leading-5 text-fresh-ink empty:hidden">
+            {placed ? (
+              <>
+                <Check size={15} strokeWidth={1.5} aria-hidden />
+                {t("placed", { when: when(placed.day, placed.slot) })}
+              </>
+            ) : null}
+          </p>
+          {placing ? <PlaceDish dish={dish} servings={servings} at={placing} onClose={() => setPlacing(null)} onPlaced={(day, slot) => setPlaced({ day, slot })} /> : null}
         </>
       )}
     </div>
@@ -528,6 +548,7 @@ function CookDone({ dish, factor, onClose }: { dish: CookDishRead; factor: numbe
   const [photo, setPhoto] = useState<File | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
   const upload = useMutation(cookUploadCookPhotoMutation());
+  const markCooked = useMutation(cookMealCookedMutation());
   const deduct = useMutation({
     mutationFn: async () => {
       const failed: string[] = [];
@@ -540,7 +561,15 @@ function CookDone({ dish, factor, onClose }: { dish: CookDishRead; factor: numbe
         else taken += 1;
       }
       if (photo) await upload.mutateAsync({ path: { idea_id: dish.id }, body: { file: photo } }).catch(() => failed.push(t("photo")));
-      return { taken, failed };
+      // The same dish on today's menu is this one: marked too, taking nothing more from the kitchen (2026-12-13)
+      const onMenu = await quietly(async () => {
+        const today = isoDay(new Date());
+        const { meals } = await queryClient.fetchQuery({ ...planAhead(), staleTime: 0 });
+        const meal = meals.find((m) => m.day === today && canCook(m, today) && m.name.trim().toLowerCase() === dish.name.trim().toLowerCase());
+        if (meal) await markCooked.mutateAsync({ path: { meal_id: meal.id }, body: { uses: [], portions: null } });
+        return !!meal;
+      }).catch(() => false);
+      return { taken, failed, onMenu };
     },
     onSettled: () => queryClient.invalidateQueries(),
   });
@@ -560,6 +589,7 @@ function CookDone({ dish, factor, onClose }: { dish: CookDishRead; factor: numbe
           {t("deducted", { count: deduct.data.taken })}
         </p>
         {deduct.data.failed.length ? <p className="text-[13px] leading-5 text-semi-ink">{t("deductFailed", { names: deduct.data.failed.join(", ") })}</p> : null}
+        {deduct.data.onMenu ? <p className="text-[13px] leading-5 text-body">{t("menuDone")}</p> : null}
         <p className="text-[13px] leading-5 text-body">{t("logAsk")}</p>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onClose} className={`${BTN} bg-white ring-1 ring-inset ring-ink/8 hover:bg-pill`}>

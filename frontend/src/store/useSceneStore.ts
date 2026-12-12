@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { DishDraftRead } from "@/lib/api/generated/types.gen";
+import type { DishDraftRead, PlannedMealRead } from "@/lib/api/generated/types.gen";
 
 /** The tabs of the HUD nav, in order (DESIGN.md v5, Tabs); Scan is the round button beside the nav. panel: width in
  * px of the glass panel on the right of a desktop, which also decides how far the camera frames the room left of it. */
@@ -7,14 +7,27 @@ export const TABS = {
   // ~20 % wider (user decision 2026-12-05; were 440 / 680)
   overview: { panel: 520 },
   inventory: { panel: 520 },
-  calendar: { panel: 800 },
+  // The month with food names, and the week board below, need the width (user decision 2026-12-12; was 800)
+  calendar: { panel: 1240 },
   meals: { panel: 800 },
   recipes: { panel: 800 },
   scanner: { panel: 800 },
 } satisfies Record<string, { panel: number }>;
 export type Tab = keyof typeof TABS;
+/** The Cook tab's two views: the suggested dishes, and the kitchen's week menu. */
+export type CookView = "today" | "week";
+/** A tab's panel on a desktop: the Cook tab is as wide as the calendar while the week menu is open. */
+export const panelOf = (tab: Tab, view: CookView) => (tab === "recipes" && view === "week" ? TABS.calendar : TABS[tab]).panel;
 /** The side panel's width in px: the tab's own on a desktop, about half the screen on a phone held sideways (`short`). */
-export const panelWidth = (tab: Tab, short: boolean, screen: number) => (short ? Math.min(416, Math.round(screen * 0.52)) : Math.min(TABS[tab].panel, screen - 48));
+export const panelWidth = (tab: Tab, short: boolean, screen: number, view: CookView = "today") =>
+  short ? Math.min(416, Math.round(screen * 0.52)) : Math.min(panelOf(tab, view), screen - 48);
+/** What is open over the week menu: filling the free meals, a meal for one food (the app picks which meal), a dish for
+ * one meal, or a planned meal (its detail, moving it, marking it cooked). In the store: the calendar opens them too. */
+export type WeekPane =
+  | { kind: "arrange" }
+  | { kind: "food"; id: string }
+  | { kind: "add"; day: string; slot: PlannedMealRead["slot"] }
+  | { kind: "meal" | "move" | "cooked"; id: string };
 export const TAB_IDS = Object.keys(TABS) as Tab[];
 
 /** The objects in the room a click opens (the walk-through kitchen, 2026-12-05): the fridge, the stove, the wall
@@ -84,6 +97,15 @@ type SceneStore = {
   /** The dish open in the Cook tab (its id), or none: Home's "cook now" card opens one (2026-12-08) */
   cookDish: string | null;
   openDish: (cookDish: string | null) => void;
+  cookView: CookView;
+  setCookView: (cookView: CookView) => void;
+  weekPane: WeekPane | null;
+  setWeekPane: (weekPane: WeekPane | null) => void;
+  /** A day of the week the menu shows; null: this week. */
+  weekDay: string | null;
+  setWeekDay: (weekDay: string) => void;
+  /** Open the Cook tab on the week menu, with one of its panes or none, on the week of `day`. */
+  openWeek: (weekPane?: WeekPane, day?: string) => void;
 };
 
 // Scan has no station: the camera stays where it was (CameraRig skips it)
@@ -113,7 +135,7 @@ export const useSceneStore = create<SceneStore>((set) => ({
   inspect: (inspected) => set({ inspected }),
   // A second tap on the open tab flies the camera back to its station (after a Home orbit)
   setTab: (tab) =>
-    set((s) => ({ tab, explore: false, sheet: tab === s.tab ? s.sheet : sheetFor(tab), recentered: s.recentered + (tab === s.tab ? 1 : 0) })),
+    set((s) => ({ tab, weekPane: null, weekDay: null, explore: false, sheet: tab === s.tab ? s.sheet : sheetFor(tab), recentered: s.recentered + (tab === s.tab ? 1 : 0) })),
   setSheet: (sheet) => set({ sheet }),
   selectCompartment: (compartment) => set((s) => ({ compartment, tab: "inventory", explore: false, sheet: s.tab === "inventory" ? s.sheet : "half" })),
   // The pantry pin picks the pantry compartment; the fridge pin leaves it (its view is the fridge again)
@@ -127,5 +149,12 @@ export const useSceneStore = create<SceneStore>((set) => ({
   mealDraft: null,
   setMealDraft: (mealDraft) => set({ mealDraft }),
   cookDish: null,
-  openDish: (cookDish) => set({ cookDish }),
+  openDish: (cookDish) => set({ cookDish, cookView: "today" }),
+  cookView: "today",
+  setCookView: (cookView) => set({ cookView, weekPane: null, weekDay: null }),
+  weekPane: null,
+  setWeekPane: (weekPane) => set({ weekPane }),
+  weekDay: null,
+  setWeekDay: (weekDay) => set({ weekDay }),
+  openWeek: (weekPane, day) => set({ tab: "recipes", cookView: "week", weekPane: weekPane ?? null, weekDay: day ?? null, explore: false, sheet: weekPane ? "half" : "full" }),
 }));
