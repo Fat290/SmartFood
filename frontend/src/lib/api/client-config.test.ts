@@ -51,6 +51,18 @@ describe("fetchSignedIn", () => {
     expect(calls.filter((c) => c.path === "/auth/refresh")).toHaveLength(1);
   });
 
+  it("renews for the signed-in routes under /auth too, not for signing in", async () => {
+    let good = false;
+    const calls = mockApi({
+      "POST /auth/refresh": () => void (good = true),
+      "GET /auth/sessions": () => (good ? [] : status(401)),
+      "POST /auth/login": status(401),
+    });
+    expect((await api.fetchSignedIn(`${URL_}/auth/login`, { method: "POST" })).status).toBe(401);
+    expect(calls).toHaveLength(1);
+    expect((await api.fetchSignedIn(`${URL_}/auth/sessions`)).status).toBe(200);
+  });
+
   it("passes the 401 on when the session is over, and only then", async () => {
     expired(status(401));
     expect((await api.fetchSignedIn(`${URL_}/users/me`)).status).toBe(401);

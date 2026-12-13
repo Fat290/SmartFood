@@ -118,6 +118,9 @@ describe("notices", () => {
     const n = (m: string, p: string, body: unknown = null, data: unknown = { name: "Milk" }) => successNotice(m, p, body, data as never);
     expect(n("POST", "/auth/login")?.key).toBe("toast.signedIn");
     expect(n("POST", "/auth/reset-password")?.key).toBe("toast.passwordReset");
+    expect(n("POST", "/auth/change-password")?.key).toBe("toast.passwordReset");
+    expect(n("DELETE", "/auth/sessions/1")?.key).toBe("toast.deviceOut");
+    expect(n("DELETE", "/users/me/avatar")?.key).toBe("toast.saved");
     expect(n("POST", "/inventory/entries")?.key).toBe("toast.stockAdded");
     expect(n("PATCH", "/inventory/entries/1")?.key).toBe("toast.stockUpdated");
     expect(n("DELETE", "/inventory/entries/1")?.key).toBe("toast.stockRemoved");

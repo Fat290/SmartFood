@@ -82,6 +82,10 @@ export const fx = {
 /** Every read the app makes, answered with the demo data; spread it and override what a test needs. */
 export const readRoutes = () => ({
   "GET /users/me": me,
+  "GET /users/me/stats": { used_up: 9, thrown_away: 1 },
+  "GET /users/me/body": { height_cm: null, weight_kg: null, birth_year: null, sex: null, activity: null, kcal: null },
+  "GET /auth/options": { password_reset: false },
+  "GET /auth/sessions": [],
   "GET /users/me/kitchen-profile": kitchenProfile,
   "GET /households/me": household,
   "GET /storage/locations": locations,
@@ -127,6 +131,8 @@ export const writeRoutes = () => ({
   "POST /auth/google": { access_token: "t", token_type: "bearer" },
   "POST /auth/logout": undefined,
   "PATCH /users/me": me,
+  "POST /users/me/avatar": me,
+  "DELETE /users/me/avatar": undefined,
   "PATCH /users/me/kitchen-profile": kitchenProfile,
   "PATCH /households/me": household,
   "POST /households/me/invite-code": household,

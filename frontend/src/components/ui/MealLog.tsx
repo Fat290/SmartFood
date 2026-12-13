@@ -557,7 +557,7 @@ function DayRing({ day, eaten, target }: { day: string; eaten: number; target: n
   );
 }
 
-/** Protein, fat, carbs and fiber of the day as bars against the largest of them (no targets: no body data is asked). */
+/** Protein, fat, carbs and fiber of the day as bars against the largest of them (no targets of their own). */
 function Macros({ totals }: { totals: Nutrients }) {
   const t = useTranslations("meals");
   const top = Math.max(1, ...MACROS.map((k) => amount(totals, k)));

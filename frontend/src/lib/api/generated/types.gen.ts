@@ -253,6 +253,84 @@ export type BarcodeRead = {
 };
 
 /**
+ * BodyProfileIn
+ *
+ * Replaces what was stored: a figure left out is forgotten.
+ */
+export type BodyProfileIn = {
+    /**
+     * Height Cm
+     *
+     * Height, cm
+     */
+    height_cm?: number | null;
+    /**
+     * Weight Kg
+     *
+     * Weight, kg
+     */
+    weight_kg?: number | null;
+    /**
+     * Birth Year
+     *
+     * Year of birth
+     */
+    birth_year?: number | null;
+    /**
+     * Sex
+     *
+     * The formula differs between the two
+     */
+    sex?: 'female' | 'male' | null;
+    /**
+     * Activity
+     *
+     * How active most days are
+     */
+    activity?: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active' | null;
+};
+
+/**
+ * BodyProfileRead
+ */
+export type BodyProfileRead = {
+    /**
+     * Height Cm
+     *
+     * Height, cm
+     */
+    height_cm?: number | null;
+    /**
+     * Weight Kg
+     *
+     * Weight, kg
+     */
+    weight_kg?: number | null;
+    /**
+     * Birth Year
+     *
+     * Year of birth
+     */
+    birth_year?: number | null;
+    /**
+     * Sex
+     *
+     * The formula differs between the two
+     */
+    sex?: 'female' | 'male' | null;
+    /**
+     * Activity
+     *
+     * How active most days are
+     */
+    activity?: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active' | null;
+    /**
+     * An estimate; null while a figure is missing or under 18
+     */
+    kcal: KcalSuggestionRead | null;
+};
+
+/**
  * Body_cook_upload_cook_photo
  */
 export type BodyCookUploadCookPhoto = {
@@ -284,6 +362,18 @@ export type BodyMealsUploadMealPhoto = {
      * File
      *
      * Photo of the dish, JPEG, PNG or WebP, at most 10 MB
+     */
+    file: Blob | File;
+};
+
+/**
+ * Body_users_upload_avatar
+ */
+export type BodyUsersUploadAvatar = {
+    /**
+     * File
+     *
+     * JPEG, PNG or WebP, at most 10 MB
      */
     file: Blob | File;
 };
@@ -490,6 +580,24 @@ export type CategoryRead = {
      * Free text
      */
     description: string | null;
+};
+
+/**
+ * ChangePasswordRequest
+ */
+export type ChangePasswordRequest = {
+    /**
+     * Current Password
+     *
+     * The password in use now
+     */
+    current_password: string;
+    /**
+     * New Password
+     *
+     * 8-64 characters, no space at the start or end
+     */
+    new_password: string;
 };
 
 /**
@@ -919,6 +1027,48 @@ export type DayOutcomeRead = {
      * Waste records that day
      */
     discarded: number;
+};
+
+/**
+ * DeviceRead
+ */
+export type DeviceRead = {
+    /**
+     * Id
+     *
+     * Session id, to sign this device out
+     */
+    id: string;
+    /**
+     * Browser
+     *
+     * e.g. Chrome; null: unknown
+     */
+    browser: string | null;
+    /**
+     * System
+     *
+     * e.g. Windows, iPhone; null: unknown
+     */
+    system: string | null;
+    /**
+     * Last Used At
+     *
+     * Last time it renewed its sign-in, up to 15 minutes behind
+     */
+    last_used_at: string;
+    /**
+     * Created At
+     *
+     * When it signed in
+     */
+    created_at: string;
+    /**
+     * Current
+     *
+     * The device asking
+     */
+    current?: boolean;
 };
 
 /**
@@ -1554,6 +1704,30 @@ export type JoinRequest = {
 };
 
 /**
+ * KcalSuggestionRead
+ */
+export type KcalSuggestionRead = {
+    /**
+     * Lose
+     *
+     * kcal/day for a light loss; null when already underweight
+     */
+    lose: number | null;
+    /**
+     * Keep
+     *
+     * kcal/day to stay at this weight
+     */
+    keep: number;
+    /**
+     * Gain
+     *
+     * kcal/day for a light gain
+     */
+    gain: number;
+};
+
+/**
  * KitchenActivityRead
  */
 export type KitchenActivityRead = {
@@ -2049,6 +2223,12 @@ export type MemberRead = {
      * Login email
      */
     email: string;
+    /**
+     * Avatar Url
+     *
+     * Profile picture, square; null: show the initials
+     */
+    avatar_url: string | null;
     /**
      * Role
      *
@@ -3327,6 +3507,24 @@ export type UnplannedRead = {
 };
 
 /**
+ * UsageStats
+ */
+export type UsageStats = {
+    /**
+     * Used Up
+     *
+     * Foods this person finished by using them up
+     */
+    used_up: number;
+    /**
+     * Thrown Away
+     *
+     * Foods this person ended by throwing them away
+     */
+    thrown_away: number;
+};
+
+/**
  * UserRead
  */
 export type UserRead = {
@@ -3348,6 +3546,12 @@ export type UserRead = {
      * Login email
      */
     email: string;
+    /**
+     * Avatar Url
+     *
+     * Profile picture, square; null: show the initials
+     */
+    avatar_url: string | null;
     /**
      * Consent Store Crops
      *
@@ -3801,6 +4005,88 @@ export type AuthLogoutResponses = {
 
 export type AuthLogoutResponse = AuthLogoutResponses[keyof AuthLogoutResponses];
 
+export type AuthChangePasswordData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/change-password';
+};
+
+export type AuthChangePasswordErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthChangePasswordError = AuthChangePasswordErrors[keyof AuthChangePasswordErrors];
+
+export type AuthChangePasswordResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AuthChangePasswordResponse = AuthChangePasswordResponses[keyof AuthChangePasswordResponses];
+
+export type AuthListSessionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/sessions';
+};
+
+export type AuthListSessionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthListSessionsError = AuthListSessionsErrors[keyof AuthListSessionsErrors];
+
+export type AuthListSessionsResponses = {
+    /**
+     * Response Auth List Sessions
+     *
+     * Successful Response
+     */
+    200: Array<DeviceRead>;
+};
+
+export type AuthListSessionsResponse = AuthListSessionsResponses[keyof AuthListSessionsResponses];
+
+export type AuthEndSessionData = {
+    body?: never;
+    path: {
+        /**
+         * Session Id
+         */
+        session_id: string;
+    };
+    query?: never;
+    url: '/api/v1/auth/sessions/{session_id}';
+};
+
+export type AuthEndSessionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthEndSessionError = AuthEndSessionErrors[keyof AuthEndSessionErrors];
+
+export type AuthEndSessionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AuthEndSessionResponse = AuthEndSessionResponses[keyof AuthEndSessionResponses];
+
 export type UsersReadMeData = {
     body?: never;
     path?: never;
@@ -3850,6 +4136,131 @@ export type UsersUpdateMeResponses = {
 };
 
 export type UsersUpdateMeResponse = UsersUpdateMeResponses[keyof UsersUpdateMeResponses];
+
+export type UsersDeleteAvatarData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/avatar';
+};
+
+export type UsersDeleteAvatarErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UsersDeleteAvatarError = UsersDeleteAvatarErrors[keyof UsersDeleteAvatarErrors];
+
+export type UsersDeleteAvatarResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type UsersDeleteAvatarResponse = UsersDeleteAvatarResponses[keyof UsersDeleteAvatarResponses];
+
+export type UsersUploadAvatarData = {
+    body: BodyUsersUploadAvatar;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/avatar';
+};
+
+export type UsersUploadAvatarErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UsersUploadAvatarError = UsersUploadAvatarErrors[keyof UsersUploadAvatarErrors];
+
+export type UsersUploadAvatarResponses = {
+    /**
+     * Successful Response
+     */
+    200: UserRead;
+};
+
+export type UsersUploadAvatarResponse = UsersUploadAvatarResponses[keyof UsersUploadAvatarResponses];
+
+export type UsersReadBodyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/body';
+};
+
+export type UsersReadBodyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UsersReadBodyError = UsersReadBodyErrors[keyof UsersReadBodyErrors];
+
+export type UsersReadBodyResponses = {
+    /**
+     * Successful Response
+     */
+    200: BodyProfileRead;
+};
+
+export type UsersReadBodyResponse = UsersReadBodyResponses[keyof UsersReadBodyResponses];
+
+export type UsersSaveBodyData = {
+    body: BodyProfileIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/body';
+};
+
+export type UsersSaveBodyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UsersSaveBodyError = UsersSaveBodyErrors[keyof UsersSaveBodyErrors];
+
+export type UsersSaveBodyResponses = {
+    /**
+     * Successful Response
+     */
+    200: BodyProfileRead;
+};
+
+export type UsersSaveBodyResponse = UsersSaveBodyResponses[keyof UsersSaveBodyResponses];
+
+export type UsersReadStatsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/stats';
+};
+
+export type UsersReadStatsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UsersReadStatsError = UsersReadStatsErrors[keyof UsersReadStatsErrors];
+
+export type UsersReadStatsResponses = {
+    /**
+     * Successful Response
+     */
+    200: UsageStats;
+};
+
+export type UsersReadStatsResponse = UsersReadStatsResponses[keyof UsersReadStatsResponses];
 
 export type UsersDeleteMeData = {
     body: AccountDeletion;

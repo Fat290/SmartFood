@@ -4,6 +4,7 @@ import { DeleteAccount } from "@/components/ui/DeleteAccount";
 import { InstallApp } from "@/components/ui/InstallApp";
 import { LanguageSwitch } from "@/components/ui/LanguageSwitch";
 import { PillMark } from "@/components/ui/PillMark";
+import { Body, Devices, Password, ProfileCard } from "@/components/ui/Profile";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,29 +47,6 @@ function Section({ title, lead, children }: { title: string; lead?: string; chil
   );
 }
 
-/** Saves a text field on blur or Enter, only when it changed. */
-function InlineName({ label, value, min = 1, max, onSave, disabled }: { label: string; value: string; min?: number; max: number; onSave: (v: string) => void; disabled?: boolean }) {
-  const save = (el: HTMLInputElement) => {
-    const v = el.value.trim();
-    if (v.length >= min && v !== value) onSave(v); // shorter than the API allows: put the saved name back
-    else el.value = value;
-  };
-  return (
-    <label className="flex flex-col gap-1.5 text-[13px] font-medium leading-5">
-      {label}
-      <input
-        key={value} // a saved or refetched value resets the uncontrolled input
-        defaultValue={value}
-        maxLength={max}
-        disabled={disabled}
-        onBlur={(e) => save(e.currentTarget)}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className="field disabled:text-body"
-      />
-    </label>
-  );
-}
-
 /** How many days before a best-before date the reminders come (2026-12-01; per member, from 8:00 local time). */
 function Reminders() {
   const t = useTranslations("settings");
@@ -107,11 +85,10 @@ function Account() {
   const u = me.data;
   return (
     <>
-      <Section title={t("account")} lead={u.email}>
-        <InlineName label={t("name")} value={u.full_name} min={2} max={60} onSave={(full_name) => update.mutate({ body: { full_name } })} />
-        <p className="text-[12px] leading-4 text-body">
-          {t("signsInWith", { methods: [u.has_password && t("methodPassword"), u.google_linked && "Google"].filter(Boolean).join(t("or")) })}
-        </p>
+      <ProfileCard me={u} />
+      <Section title={t("signInTitle")}>
+        <Password me={u} />
+        <Devices />
         <button
           type="button"
           // The cookie is httpOnly: only the backend can clear it. Signed out here even if that call fails (offline)
@@ -126,6 +103,7 @@ function Account() {
           <LogOut size={16} strokeWidth={1.5} aria-hidden /> {t("signOut")}
         </button>
       </Section>
+      <Body />
       <Section title={t("privacy")} lead={t("privacyLead")}>
         <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-5">
           <input
@@ -404,7 +382,8 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
     <dialog
       ref={dialog}
       aria-label={t("title")}
-      onClose={close}
+      // React hands on the close of a dialog inside this one (password, delete account): only its own counts
+      onClose={(e) => e.target === e.currentTarget && close()}
       // A click on the backdrop lands on the dialog element itself, not on the sheet inside it
       onClick={(e) => e.target === e.currentTarget && close()}
       className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-md bg-transparent p-0 backdrop:bg-coal/25 dark:backdrop:bg-coal/50 backdrop:backdrop-blur-sm sm:max-w-3xl sm:p-3"

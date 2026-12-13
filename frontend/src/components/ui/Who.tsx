@@ -22,15 +22,23 @@ export const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join("");
 
-/** A person as a small initials disc, their full name for screen readers and on hover. */
-export function Who({ name, size = 20 }: { name: string; size?: number }) {
+/** A picture over the initials of a round box (`relative`): where it cannot load, the initials show. */
+export const Photo = ({ url }: { url: string | null | undefined }) =>
+  // eslint-disable-next-line @next/next/no-img-element -- a stored photo (Cloudinary or the dev media folder)
+  url ? <img src={url} alt="" className="absolute inset-0 size-full rounded-full object-cover" /> : null;
+
+/** A person as a small disc: their picture or initials, their full name for screen readers and on hover. Most places
+ * only know a name, so the picture is looked up among the kitchen's members; two people of one name keep initials. */
+export function Who({ name, photo, size = 20 }: { name: string; photo?: string | null; size?: number }) {
+  const named = useQuery(householdsReadHouseholdOptions()).data?.members.filter((m) => m.full_name === name) ?? [];
   return (
     <span
       title={name}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-coal ring-2 ring-white ${fill(name)}`}
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-coal ring-2 ring-white ${fill(name)}`}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
     >
       <span aria-hidden>{initials(name)}</span>
+      <Photo url={photo === undefined && named.length === 1 ? named[0].avatar_url : photo} />
       <span className="sr-only">{name}</span>
     </span>
   );

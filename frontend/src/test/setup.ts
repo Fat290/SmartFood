@@ -56,7 +56,9 @@ HTMLDialogElement.prototype.show ??= function (this: HTMLDialogElement) {
   this.open = true;
 };
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  if (!this.open) return;
   this.open = false;
+  queueMicrotask(() => this.dispatchEvent(new Event("close"))); // like a browser: after the call, and only once
 };
 
 // The 3D room only draws WebGL (left out of coverage, checked with real-GPU screenshots): a placeholder in tests

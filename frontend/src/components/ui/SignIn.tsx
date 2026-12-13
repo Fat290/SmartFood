@@ -1,12 +1,13 @@
 "use client";
 
+import { Field, NEW_PASSWORD, useFieldErrors } from "@/components/ui/Field";
 import { PillMark } from "@/components/ui/PillMark";
 import { ShellSkeleton } from "@/components/ui/Skeleton";
-import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, Leaf } from "lucide-react";
+import { Leaf } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   authForgotPasswordMutation,
@@ -84,7 +85,6 @@ function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
 }
 
 type Mode = "signin" | "register" | "forgot" | "reset";
-type Errors = Partial<Record<string, string>>; // by input name; "form" = not about one input
 
 function SignInScreen() {
   const t = useTranslations("signIn");
@@ -92,7 +92,9 @@ function SignInScreen() {
   const form = useRef<HTMLFormElement>(null);
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState(""); // typed once, kept from step to step
-  const [errors, setErrors] = useState<Errors>({});
+  const { errors, setErrors, show, valid, check } = useFieldErrors(form, ({ name, value }) =>
+    name === "password" && value !== value.trim() ? t("error.space") : t(`error.${name as "email" | "full_name" | "password" | "code"}`),
+  );
   const canReset = useQuery({ ...authOptionsOptions(), staleTime: Infinity }).data?.password_reset;
 
   // The backend has set the session cookies with this response; the token in the body is for API clients, not kept
@@ -103,17 +105,13 @@ function SignInScreen() {
   /** Put a refusal of the API under the input it is about, and the cursor in that input. */
   const onError = (e: unknown) => {
     const { code, detail } = (e ?? {}) as { code?: string; detail?: unknown };
-    const at = (name: string, text: string) => {
-      setErrors({ [name]: text });
-      form.current?.querySelector<HTMLInputElement>(`[name="${name}"]`)?.focus();
-    };
-    if (code === "rate_limited") at("form", t("error.tooMany"));
-    else if (e instanceof Error) at("form", t("error.offline"));
-    else if (code === "unauthorized" && mode === "signin") at("password", t("error.wrong"));
-    else if (code === "conflict" && mode === "register") at("email", t("error.taken"));
-    else if (code === "invalid_input" && mode === "reset") at("code", t("error.wrongCode"));
-    else if (Array.isArray(detail)) at(detail[0]?.loc?.at(-1) ?? "form", errorText(e)); // 422, worded by the API
-    else at("form", errorText(e));
+    if (code === "rate_limited") show("form", t("error.tooMany"));
+    else if (e instanceof Error) show("form", t("error.offline"));
+    else if (code === "unauthorized" && mode === "signin") show("password", t("error.wrong"));
+    else if (code === "conflict" && mode === "register") show("email", t("error.taken"));
+    else if (code === "invalid_input" && mode === "reset") show("code", t("error.wrongCode"));
+    else if (Array.isArray(detail)) show(detail[0]?.loc?.at(-1) ?? "form", errorText(e)); // 422, worded by the API
+    else show("form", errorText(e));
   };
   const login = useMutation({ ...authLoginMutation(), onSuccess, onError });
   const register = useMutation({ ...authRegisterMutation(), onSuccess, onError });
@@ -127,20 +125,9 @@ function SignInScreen() {
     setErrors({});
   };
 
-  /** What is wrong with an input, from its own constraints; undefined when nothing is. */
-  const problem = ({ name, value, validity }: HTMLInputElement) => {
-    if (validity.valid) return undefined;
-    if (validity.valueMissing) return t("error.required");
-    if (name === "password" && value !== value.trim()) return t("error.space");
-    return t(`error.${name as "email" | "full_name" | "password" | "code"}`);
-  };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const inputs = [...e.currentTarget.querySelectorAll("input")];
-    const found = Object.fromEntries(inputs.map((i) => [i.name, problem(i)]));
-    setErrors(found);
-    const first = inputs.find((i) => found[i.name]);
-    if (first) return first.focus();
+    if (!valid()) return;
     const f = new FormData(e.currentTarget);
     const password = String(f.get("password"));
     if (mode === "signin") login.mutate({ body: { email, password } });
@@ -148,19 +135,6 @@ function SignInScreen() {
     else if (mode === "forgot") forgot.mutate({ body: { email } });
     else reset.mutate({ body: { email, code: String(f.get("code")), password } });
   };
-  // Checked when the input is left, not while typing; corrected, the message goes at once
-  const check = {
-    onBlur: (e: FocusEvent<HTMLInputElement>) => {
-      const { name, value } = e.target;
-      const text = value ? problem(e.target) : undefined;
-      if (text) setErrors((old) => ({ ...old, [name]: text }));
-    },
-    onInput: (e: FormEvent<HTMLInputElement>) => {
-      const { name } = e.currentTarget;
-      if (errors[name]) setErrors((old) => ({ ...old, [name]: undefined }));
-    },
-  };
-  const newPassword = { pattern: String.raw`\S.{6,62}\S`, maxLength: 64, autoComplete: "new-password", hint: t("passwordHint") }; // RegisterRequest's rule
   const entering = mode === "signin" || mode === "register";
 
   return (
@@ -204,7 +178,7 @@ function SignInScreen() {
           {mode === "signin" ? (
             <Field key="password" label={t("password")} name="password" type="password" error={errors.password} {...check} required maxLength={128} autoComplete="current-password" />
           ) : mode !== "forgot" ? (
-            <Field key="new" label={mode === "reset" ? t("newPassword") : t("password")} name="password" type="password" error={errors.password} {...check} required {...newPassword} />
+            <Field key="new" label={mode === "reset" ? t("newPassword") : t("password")} name="password" type="password" error={errors.password} {...check} required hint={t("passwordHint")} {...NEW_PASSWORD} />
           ) : null}
           {mode === "signin" && canReset ? (
             <button type="button" onClick={() => go("forgot")} className={`${LINK} mb-3 self-end`}>
@@ -256,57 +230,6 @@ function SignInScreen() {
         </Link>
       </div>
     </main>
-  );
-}
-
-type FieldProps = ComponentProps<"input"> & { label: string; name: string; hint?: string; error?: string };
-
-/** A labelled input with its error on the line under it. The line keeps its height when empty: a message that appears
- * as the input is left must not push the button away from under the click. A password can be shown. */
-function Field({ label, name, hint, error, type = "text", className = "", ...input }: FieldProps) {
-  const t = useTranslations("signIn");
-  const [shown, setShown] = useState(false);
-  const secret = type === "password";
-  const Icon = shown ? EyeOff : Eye;
-  return (
-    <div className="flex flex-col">
-      <div className="flex items-baseline justify-between gap-3 pb-1.5 leading-5">
-        <label htmlFor={name} className="text-[13px] font-medium">
-          {label}
-        </label>
-        {hint ? (
-          <span id={`${name}-hint`} className="text-[12px] text-body">
-            {hint}
-          </span>
-        ) : null}
-      </div>
-      <div className="relative">
-        <input
-          id={name}
-          name={name}
-          type={secret && shown ? "text" : type}
-          aria-invalid={!!error}
-          aria-describedby={[hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(" ") || undefined}
-          // 16 px: below that an iPhone zooms the page into the input
-          className={`field h-12 border border-ink/20 text-[16px] transition-[border-color] aria-invalid:border-rotten-ink ${secret ? "pr-12" : ""} ${className}`}
-          {...input}
-        />
-        {secret ? (
-          <button
-            type="button"
-            aria-pressed={shown}
-            aria-label={t("show")}
-            onClick={() => setShown(!shown)}
-            className="absolute inset-y-0 right-0.5 flex w-11 cursor-pointer items-center justify-center rounded-full text-body hover:text-ink"
-          >
-            <Icon aria-hidden size={18} strokeWidth={1.5} />
-          </button>
-        ) : null}
-      </div>
-      <p id={`${name}-error`} aria-live="polite" className="min-h-6 pt-1 text-[12px] font-medium leading-4 text-rotten-ink">
-        {error}
-      </p>
-    </div>
   );
 }
 

@@ -48,7 +48,7 @@ import { openedAt } from "@/lib/pwa";
 import { NotificationsSheet } from "@/components/ui/NotificationsSheet";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
 import { KitchenSheet } from "@/components/ui/KitchenSheet";
-import { initials } from "@/components/ui/Who";
+import { Photo, initials } from "@/components/ui/Who";
 import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
 import { PillMark } from "@/components/ui/PillMark";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
@@ -141,7 +141,7 @@ function CartButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** Initials of the signed-in user; opens Settings. */
+/** Picture or initials of the signed-in user; opens Settings. */
 function ProfileButton({ onOpen }: { onOpen: () => void }) {
   const t = useTranslations("shell");
   const s = useTranslations("settings");
@@ -152,9 +152,10 @@ function ProfileButton({ onOpen }: { onOpen: () => void }) {
       onClick={onOpen}
       aria-label={me.data ? t("accountOf", { name: me.data.full_name }) : t("account")}
       data-tip={s("title")}
-      className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-lime text-[12px] font-medium transition-transform active:scale-[0.94]"
+      className="relative flex size-9 cursor-pointer items-center justify-center rounded-full bg-lime text-[12px] font-medium transition-transform active:scale-[0.94]"
     >
       {initials(me.data?.full_name ?? "")}
+      <Photo url={me.data?.avatar_url} />
     </button>
   );
 }

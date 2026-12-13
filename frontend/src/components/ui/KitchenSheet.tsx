@@ -168,7 +168,7 @@ function Kitchen() {
           <p className="flex items-center gap-2.5 text-[13px] leading-5 text-body">
             <span aria-hidden className="flex shrink-0 gap-1">
               {h.members.slice(0, 4).map((m) => (
-                <Who key={m.id} name={m.full_name} size={28} />
+                <Who key={m.id} name={m.full_name} photo={m.avatar_url} size={28} />
               ))}
             </span>
             {alone ? t("alone") : t("sharing", { count: h.members.length })}
@@ -211,7 +211,7 @@ function Kitchen() {
               return (
                 <li key={m.id} className="flex items-center gap-3 rounded-2xl bg-white/70 px-3 py-2.5">
                   <span aria-hidden className="flex shrink-0">
-                    <Who name={m.full_name} size={40} />
+                    <Who name={m.full_name} photo={m.avatar_url} size={40} />
                   </span>
                   <span className="min-w-0 flex-1">
                     {/* The role sits beside the name, so the email and the counts keep the row's whole width */}

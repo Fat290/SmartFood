@@ -24,7 +24,8 @@ export function renewSession(): Promise<Response> {
  * A renewal that fails for another reason (server restarting) is passed on as that failure: it must not sign anyone out. */
 export const fetchSignedIn: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
-  if (new URL(request.url).pathname.startsWith("/api/v1/auth/")) return fetch(request);
+  // Signing in has no session to renew; the two /auth routes of a signed-in user do
+  if (/^\/api\/v1\/auth\/(?!sessions|change-password)/.test(new URL(request.url).pathname)) return fetch(request);
   const again = request.clone(); // a body can be sent once
   const sentAt = Date.now();
   const response = await fetch(request);

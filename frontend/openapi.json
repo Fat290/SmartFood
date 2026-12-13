@@ -307,6 +307,129 @@
         }
       }
     },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change Password",
+        "description": "Set a new password, proved by the current one; every other device is signed out. An account without a password\nsets its first one with a mailed code (/auth/forgot-password). Tries count as sign-in attempts.",
+        "operationId": "auth_change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List Sessions",
+        "description": "The devices this account is signed in on, the last used first.",
+        "operationId": "auth_list_sessions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceRead"
+                  },
+                  "type": "array",
+                  "title": "Response Auth List Sessions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "End Session",
+        "description": "Sign one of your devices out; it is out within 15 minutes, when its access token runs out.",
+        "operationId": "auth_end_session",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/me": {
       "get": {
         "tags": [
@@ -367,6 +490,200 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/me/avatar": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Upload Avatar",
+        "description": "Set the profile picture: the middle of the photo as a small square, EXIF stripped. People in the same kitchen see it.",
+        "operationId": "users_upload_avatar",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_users_upload_avatar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Delete Avatar",
+        "description": "Back to the initials.",
+        "operationId": "users_delete_avatar",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/me/body": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Read Body",
+        "description": "Body data and the kcal/day it suggests. The user's own: no other route, kitchen member or prompt reads it.",
+        "operationId": "users_read_body",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyProfileRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Save Body",
+        "description": "Replace the body data; sending nothing forgets it all. The kcal target itself is set in the kitchen profile.",
+        "operationId": "users_save_body",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyProfileRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/me/stats": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Read Stats",
+        "description": "How the foods this person finished ended, since they joined.",
+        "operationId": "users_read_stats",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageStats"
                 }
               }
             }
@@ -4608,6 +4925,187 @@
         ],
         "title": "BarcodeRead"
       },
+      "BodyProfileIn": {
+        "properties": {
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm",
+            "description": "Height, cm"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 300.0,
+                "minimum": 30.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg",
+            "description": "Weight, kg"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1900.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year",
+            "description": "Year of birth"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "female",
+                  "male"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex",
+            "description": "The formula differs between the two"
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sedentary",
+                  "light",
+                  "moderate",
+                  "active",
+                  "very_active"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity",
+            "description": "How active most days are"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BodyProfileIn",
+        "description": "Replaces what was stored: a figure left out is forgotten."
+      },
+      "BodyProfileRead": {
+        "properties": {
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 100.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm",
+            "description": "Height, cm"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 300.0,
+                "minimum": 30.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg",
+            "description": "Weight, kg"
+          },
+          "birth_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1900.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Year",
+            "description": "Year of birth"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "female",
+                  "male"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex",
+            "description": "The formula differs between the two"
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sedentary",
+                  "light",
+                  "moderate",
+                  "active",
+                  "very_active"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity",
+            "description": "How active most days are"
+          },
+          "kcal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KcalSuggestionRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An estimate; null while a figure is missing or under 18"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kcal"
+        ],
+        "title": "BodyProfileRead"
+      },
       "Body_cook_upload_cook_photo": {
         "properties": {
           "file": {
@@ -4652,6 +5150,21 @@
           "file"
         ],
         "title": "Body_meals_upload_meal_photo"
+      },
+      "Body_users_upload_avatar": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "JPEG, PNG or WebP, at most 10 MB"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_users_upload_avatar"
       },
       "Body_vision_create_scan": {
         "properties": {
@@ -4920,6 +5433,30 @@
           "description"
         ],
         "title": "CategoryRead"
+      },
+      "ChangePasswordRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "description": "The password in use now"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "New Password",
+            "description": "8-64 characters, no space at the start or end"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest"
       },
       "ChatEvent": {
         "properties": {
@@ -5643,6 +6180,67 @@
           "discarded"
         ],
         "title": "DayOutcomeRead"
+      },
+      "DeviceRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Session id, to sign this device out"
+          },
+          "browser": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser",
+            "description": "e.g. Chrome; null: unknown"
+          },
+          "system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System",
+            "description": "e.g. Windows, iPhone; null: unknown"
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Used At",
+            "description": "Last time it renewed its sign-in, up to 15 minutes behind"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it signed in"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current",
+            "description": "The device asking",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "browser",
+          "system",
+          "last_used_at",
+          "created_at"
+        ],
+        "title": "DeviceRead"
       },
       "DishDraftRead": {
         "properties": {
@@ -6721,6 +7319,39 @@
         ],
         "title": "JoinRequest"
       },
+      "KcalSuggestionRead": {
+        "properties": {
+          "lose": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lose",
+            "description": "kcal/day for a light loss; null when already underweight"
+          },
+          "keep": {
+            "type": "integer",
+            "title": "Keep",
+            "description": "kcal/day to stay at this weight"
+          },
+          "gain": {
+            "type": "integer",
+            "title": "Gain",
+            "description": "kcal/day for a light gain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lose",
+          "keep",
+          "gain"
+        ],
+        "title": "KcalSuggestionRead"
+      },
       "KitchenActivityRead": {
         "properties": {
           "events": {
@@ -7495,6 +8126,18 @@
             "title": "Email",
             "description": "Login email"
           },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url",
+            "description": "Profile picture, square; null: show the initials"
+          },
           "role": {
             "type": "string",
             "enum": [
@@ -7516,6 +8159,7 @@
           "id",
           "full_name",
           "email",
+          "avatar_url",
           "role",
           "joined_at"
         ],
@@ -9509,6 +10153,26 @@
         ],
         "title": "UnplannedRead"
       },
+      "UsageStats": {
+        "properties": {
+          "used_up": {
+            "type": "integer",
+            "title": "Used Up",
+            "description": "Foods this person finished by using them up"
+          },
+          "thrown_away": {
+            "type": "integer",
+            "title": "Thrown Away",
+            "description": "Foods this person ended by throwing them away"
+          }
+        },
+        "type": "object",
+        "required": [
+          "used_up",
+          "thrown_away"
+        ],
+        "title": "UsageStats"
+      },
       "UserRead": {
         "properties": {
           "id": {
@@ -9526,6 +10190,18 @@
             "type": "string",
             "title": "Email",
             "description": "Login email"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url",
+            "description": "Profile picture, square; null: show the initials"
           },
           "consent_store_crops": {
             "type": "boolean",
@@ -9579,6 +10255,7 @@
           "id",
           "full_name",
           "email",
+          "avatar_url",
           "consent_store_crops",
           "household_id",
           "household_role",
