@@ -3,7 +3,7 @@
 ## Overview
 The HTTP layer of the identity context. router.py defines three routers (auth, users, households), builds the repositories from the request session, calls the use cases, sets the session cookie and publishes live events. schemas.py holds the Pydantic request and response models with their validation limits. app/main.py mounts all routes under /api/v1.
 
-Depends on: app.core.events; app.core.config; app.core.deps; app.core.rate_limit; app.modules.identity.application; app.modules.identity.domain; app.modules.identity.infrastructure; app.modules.inventory.infrastructure.repository (SqlStorageRepository); app.modules.recognition.infrastructure.storage (get_storage); FastAPI; Pydantic; SQLAlchemy (AsyncSession).
+Depends on: app.core.events; app.core.config; app.core.deps; app.core.rate_limit; app.modules.identity.application; app.modules.identity.domain; app.modules.identity.infrastructure; app.modules.inventory.infrastructure.repository (SqlStorageRepository, SqlRecordRepository); app.modules.recognition.infrastructure (get_storage, clean_image, square); FastAPI; Pydantic; SQLAlchemy (AsyncSession).
 
 ## Interface
 - auth_router (/auth), users_router (/users) and households_router (/households) are the three exported routers. [router.py:auth_router] [router.py:users_router] [router.py:households_router]
@@ -15,8 +15,13 @@ Depends on: app.core.events; app.core.config; app.core.deps; app.core.rate_limit
 - GET /auth/options: no auth. password_reset says whether the server can mail a code. [router.py:options]
 - POST /auth/forgot-password: no auth, always 204 (429 after 5 codes per email an hour). The code is made and mailed after the answer. [router.py:forgot_password]
 - POST /auth/reset-password: no auth, 200 and signed in. 422 wrong or expired code. [router.py:reset_password]
+- POST /auth/change-password: CurrentUserId, 204. 422 wrong current password, 403 demo account, 429 rate limit. [router.py:change_password]
+- GET /auth/sessions: CurrentUserId, 200. The devices signed in, with current on the one asking. DELETE /auth/sessions/{session_id}: 204, 404 not yours, 403 demo account. [router.py:list_sessions] [router.py:end_session]
 - GET /users/me: CurrentUserId, 200. [router.py:read_me]
 - PATCH /users/me: CurrentUserId, 200. Changes name, crop consent or reminder settings. [router.py:update_me]
+- POST /users/me/avatar: CurrentUserId, multipart, 200. DELETE: 204. 413 larger than 10 MB, 422 not a photo. [router.py:upload_avatar] [router.py:delete_avatar]
+- GET and PUT /users/me/body: CurrentUserId, 200. Body data with the kcal/day it suggests. [router.py:read_body] [router.py:save_body]
+- GET /users/me/stats: CurrentUserId, 200. How many foods this person used up and threw away. [router.py:read_stats]
 - POST /users/me/delete: CurrentUserId, 204. Deletes the account. 422 wrong email, 403 demo account. [router.py:delete_me]
 - GET /users/me/kitchen-profile: CurrentUserId, 200. [router.py:read_kitchen_profile]
 - PATCH /users/me/kitchen-profile: CurrentUserId, 200. Changes only the fields sent. [router.py:update_kitchen_profile]
@@ -28,14 +33,17 @@ Depends on: app.core.events; app.core.config; app.core.deps; app.core.rate_limit
 - POST /households/me/leave: CurrentUserId, 200, returns the new household. 409 owner with members, 422 only member. [router.py:leave_household]
 - DELETE /households/me/members/{member_id}: CurrentUserId, owner only, 200. 403 not owner, 404 not in household, 422 removing yourself. [router.py:remove_member]
 - LOGINS, JOINS and REGISTRATIONS are the in-process rate limits. [router.py:LOGINS] [router.py:JOINS] [router.py:REGISTRATIONS]
-- Request models: RegisterRequest, LoginRequest, GoogleLoginRequest, UserUpdate, AccountDeletion, HouseholdUpdate, JoinRequest, KitchenProfileUpdate. [schemas.py:RegisterRequest] [schemas.py:LoginRequest] [schemas.py:GoogleLoginRequest] [schemas.py:UserUpdate] [schemas.py:AccountDeletion] [schemas.py:HouseholdUpdate] [schemas.py:JoinRequest] [schemas.py:KitchenProfileUpdate]
-- Response models: AuthResponse (access_token, token_type, user), UserRead, HouseholdRead, MemberRead, KitchenProfile. The advisory routers also import KitchenProfile. [schemas.py:AuthResponse] [schemas.py:UserRead] [schemas.py:HouseholdRead] [schemas.py:MemberRead] [schemas.py:KitchenProfile]
+- Request models: RegisterRequest, LoginRequest, GoogleLoginRequest, UserUpdate, AccountDeletion, HouseholdUpdate, JoinRequest, KitchenProfileUpdate, ChangePasswordRequest, BodyProfileIn. [schemas.py:RegisterRequest] [schemas.py:LoginRequest] [schemas.py:GoogleLoginRequest] [schemas.py:UserUpdate] [schemas.py:AccountDeletion] [schemas.py:HouseholdUpdate] [schemas.py:JoinRequest] [schemas.py:KitchenProfileUpdate]
+- Response models: AuthResponse (access_token, token_type, user), UserRead, HouseholdRead, MemberRead, KitchenProfile, DeviceRead, BodyProfileRead, UsageStats. The advisory routers also import KitchenProfile. [schemas.py:AuthResponse] [schemas.py:UserRead] [schemas.py:HouseholdRead] [schemas.py:MemberRead] [schemas.py:KitchenProfile]
 
 ## Invariants
-- Login limit: 10 attempts per lower-case email in 15 minutes. Successful logins count too. [router.py:LOGINS] [router.py:login]
+- Login limit: 10 attempts per lower-case email in 15 minutes. Successful logins count too, and so do password changes, or a stolen session could guess the password. [router.py:LOGINS] [router.py:login] [router.py:change_password]
 - Join limit: 10 codes per user per hour. Registration limit: settings.register_hourly_limit per client IP per hour. [router.py:JOINS] [router.py:REGISTRATIONS]
 - Both cookies are httpOnly and SameSite=Lax, and Secure only when env is production; the refresh cookie is sent to /api/v1/auth only. Both last refresh_expire_days: an expired access token must arrive to get its 401. Clearing uses the same attributes. [router.py:_set_cookies] [router.py:_signed_out]
 - password_hash and google_sub never leave the API. The client gets has_password and google_linked instead. [router.py:_user] [schemas.py:UserRead]
+- A profile picture is a 256 px square without metadata, under a new name each time because browsers and the CDN keep a URL; the old one is deleted. Everyone in the kitchen sees it. [router.py:upload_avatar]
+- PUT /users/me/body replaces everything: a figure left out is forgotten. No other route and no prompt reads body data. [router.py:save_body] [router.py:read_body]
+- A device signed out from afar still works for the up to 15 minutes its access token lives. [router.py:end_session]
 - Google token verification runs in a thread, because it blocks. [router.py:google_login]
 - Account deletion is POST, not DELETE, because some proxies drop the body of a DELETE. [router.py:delete_me]
 - Photos are deleted in a background task after the account is gone. One failed delete is logged and the rest continue. [router.py:delete_me] [router.py:_drop_photos]
@@ -61,6 +69,6 @@ Depends on: app.core.events; app.core.config; app.core.deps; app.core.rate_limit
 - Calls Google through google.verify_token. [router.py:google_login]
 
 ## Verification
-- Run: `cd backend && uv run pytest tests/test_households.py tests/test_delete_account.py tests/test_security.py`
+- Run: `cd backend && uv run pytest tests/test_households.py tests/test_delete_account.py tests/test_security.py tests/test_sessions.py tests/test_profile.py`
 - Full check: `cd backend && uv run ruff check . && uv run mypy . && uv run pytest --cov`
 - The API tests need the PostgreSQL database that `DATABASE_URL` points to.

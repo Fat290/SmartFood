@@ -15,7 +15,7 @@ Settings of the API client. The client itself is the subfolder `generated/`: cod
 
 ## Side Effects
 - Every call of the generated client goes to `API_URL` with cookies. [client-config.ts:createClientConfig]
-- A 401 outside /auth renews the session once (one renewal at a time) and the request is sent again; the app sees a 401 only when the session is over. A renewal failing for another reason is passed on as that failure. [client-config.ts:fetchSignedIn] [client-config.ts:renewSession]
+- A 401 outside /auth, or on its two routes for someone signed in (sessions, change-password), renews the session once (one renewal at a time) and the request is sent again; the app sees a 401 only when the session is over. A renewal failing for another reason is passed on as that failure. [client-config.ts:fetchSignedIn] [client-config.ts:renewSession]
 - Reads the page's address when the module loads in the browser. [client-config.ts:API_URL]
 
 ## Verification

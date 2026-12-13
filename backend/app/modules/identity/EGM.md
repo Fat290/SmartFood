@@ -1,7 +1,7 @@
 # Identity
 
 ## Overview
-Accounts, sign-in (password or Google) and shared households. Every user belongs to exactly one household, and the household id decides which stock, shopping list and menu a request may touch. Joining, leaving and deleting an account also move or hand over data owned by the inventory, recognition and advisory contexts.
+Accounts with their profile, sign-in (password or Google) and shared households. Every user belongs to exactly one household, and the household id decides which stock, shopping list and menu a request may touch. Joining, leaving and deleting an account also move or hand over data owned by the inventory, recognition and advisory contexts.
 
 ## Subdirectories & Boundaries
 - application: [./application/EGM.md](./application/EGM.md) - sign-up, sign-in, profile, household membership and account deletion use cases

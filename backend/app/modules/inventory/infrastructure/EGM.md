@@ -21,7 +21,7 @@ Depends on: app.core.db (Base, UUIDPk, created_at, one_of); app.core.config (set
 - SqlCatalogRepository: categories, items (active foods, filter by freshness_supported and category), get_item. [repository.py:SqlCatalogRepository]
 - SqlEntryRepository: list, get (optional row lock), add, update, delete, add_outcome, add_event, history, outcome_counts, commit. [repository.py:SqlEntryRepository]
 - SqlShoppingRepository: list, get, find_open, category_of, names, clear_bought, add, update, delete, commit. [repository.py:SqlShoppingRepository]
-- SqlRecordRepository, read only: outcome_rows (use and waste rows of a period), finished_since (foods that ran out), activity (kitchen feed). [repository.py:SqlRecordRepository]
+- SqlRecordRepository, read only: outcome_rows (use and waste rows of a period), finished_since (foods that ran out), finished_by (foods one person used up and threw away), activity (kitchen feed). [repository.py:SqlRecordRepository]
 - SqlBarcodeCache: get (only when fetched_at is not older than fresh_since), save (insert or replace), commit. [repository.py:SqlBarcodeCache]
 
 ## Invariants

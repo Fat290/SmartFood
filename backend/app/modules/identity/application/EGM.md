@@ -10,10 +10,13 @@ Depends on: app.core.exceptions; app.core.security (password hashing and JWT); a
 - register(users, households, init_storage, full_name, email, password) returns the UserAccount. Raises Conflict when the email exists. [use_cases.py:register]
 - login(users, email, password) returns the UserAccount. Raises Unauthorized on any failure. [use_cases.py:login]
 - google_login(users, households, sessions, init_storage, google) takes a verified GoogleIdentity. It finds, links or creates the account and returns the UserAccount. [use_cases.py:google_login]
-- start_session(sessions, user_id) returns Tokens(access, refresh). refresh_session(sessions, token) swaps a refresh token for a new pair or raises Unauthorized. end_session(sessions, token) deletes the session and never fails. [sessions.py:start_session] [sessions.py:refresh_session] [sessions.py:end_session]
+- start_session(sessions, user_id, user_agent) returns Tokens(access, refresh). refresh_session(sessions, token, user_agent) swaps a refresh token for a new pair or raises Unauthorized. end_session(sessions, token) deletes the session and never fails. [sessions.py:start_session] [sessions.py:refresh_session] [sessions.py:end_session]
 - new_reset_code(users, sessions, email) returns a 6-digit code to mail, or None (no account, or the demo account). reset_password(users, sessions, email, code, password) returns the UserAccount or raises InvalidInput. [sessions.py:new_reset_code] [sessions.py:reset_password]
+- list_devices(sessions, user, current), end_device(sessions, user, session_id): where the account is signed in, and signing one out (NotFound when it is not this user's). current_id(token) says which session a refresh token belongs to. [sessions.py:list_devices] [sessions.py:end_device] [sessions.py:current_id]
+- change_password(users, sessions, user, current, old, new) raises InvalidInput on a wrong old password or a Google-only account. [sessions.py:change_password]
 - get_me returns the account or raises NotFound. update_me changes the fields sent and returns the account. [use_cases.py:get_me] [use_cases.py:update_me]
 - update_kitchen_profile merges the given keys into the stored profile and returns the merged dict. [use_cases.py:update_kitchen_profile]
+- set_avatar(users, user_id, url) returns the URL it replaces; the caller deletes that photo. set_body(users, user_id, body) replaces the body data. [use_cases.py:set_avatar] [use_cases.py:set_body]
 - get_household returns the caller's household with its members, or raises NotFound. [use_cases.py:get_household]
 - rename_household and regenerate_invite_code are for the owner only and return the fresh Household. [use_cases.py:rename_household] [use_cases.py:regenerate_invite_code]
 - join_household(users, households, move_stock, user_id, code) returns the joined Household. [use_cases.py:join_household]
@@ -28,6 +31,9 @@ Depends on: app.core.exceptions; app.core.security (password hashing and JWT); a
 - Linking Google to an existing email account sets password_hash to None and deletes its sessions. Registration never verified the email, so the old password and every device signed in with it must stop working. [use_cases.py:google_login]
 - A refresh token works once and only its SHA-256 is stored. A used one deletes the whole session, except within 30 seconds of the swap (two tabs at once), when it gives an access token and no refresh token. [sessions.py:refresh_session]
 - A reset code lives 15 minutes and dies after 5 wrong tries; it is hashed like a password. A reset deletes the code and every session of the user. Every failure has one message. [sessions.py:reset_password]
+- A changed password deletes every session of the user but the one asking. [sessions.py:change_password]
+- The demo account is shared by strangers: it lists only the device asking, and refuses to sign a device out or change its password (Forbidden). [sessions.py:list_devices] [sessions.py:end_device] [sessions.py:change_password]
+- current_id proves nothing. Use it only to pick one of the signed-in user's own sessions. [sessions.py:current_id]
 - update_me with no changes writes and commits nothing. Profile keys that were not sent keep their stored value. [use_cases.py:update_me] [use_cases.py:update_kitchen_profile]
 - Only a user with household_role owner can rename, regenerate the code or remove a member; others get Forbidden. [use_cases.py:_owner]
 - Joining needs the owner role and no other members in the caller's household; otherwise Conflict. An unknown code is NotFound. Joining your own household is Conflict. [use_cases.py:join_household]
@@ -46,6 +52,6 @@ Depends on: app.core.exceptions; app.core.security (password hashing and JWT); a
 - Creates a JWT in start_session and refresh_session. Login itself writes nothing; start_session adds an auth_sessions row. [sessions.py:start_session] [sessions.py:refresh_session]
 
 ## Verification
-- Run: `cd backend && uv run pytest tests/test_households.py tests/test_delete_account.py`
+- Run: `cd backend && uv run pytest tests/test_households.py tests/test_delete_account.py tests/test_sessions.py tests/test_profile.py`
 - Full check: `cd backend && uv run ruff check . && uv run mypy . && uv run pytest --cov`
 - The API tests need the PostgreSQL database that `DATABASE_URL` points to.

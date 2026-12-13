@@ -7,9 +7,10 @@ Depends on: app.core.db; app.core.config; app.core.exceptions; app.modules.ident
 
 ## Interface
 - Household, table households: id (UUID), name (80), invite_code (12, unique), created_at. [models.py:Household]
-- User, table users: id, full_name (120), email (320, unique), password_hash (nullable), google_sub (64, unique, nullable), household_id, household_role, kitchen_profile (JSONB), consent_store_crops, reminder_days_before, reminder_hour, created_at. Other contexts import it directly. [models.py:User]
+- User, table users: id, full_name (120), email (320, unique), password_hash (nullable), google_sub (64, unique, nullable), household_id, household_role, kitchen_profile (JSONB), consent_store_crops, avatar_url (nullable), reminder_days_before, reminder_hour, created_at. Other contexts import it directly. [models.py:User]
 - HOUSEHOLD_ROLES: the values allowed by the role check constraint. [models.py:HOUSEHOLD_ROLES]
-- SqlUserRepository(session) implements get, get_by_email, get_by_google_sub, add, update and commit. [repository.py:SqlUserRepository]
+- BodyRow, table body_profiles: one optional row per user with height, weight, birth year, sex and activity. auth_sessions.user_agent names the device. [models.py:BodyRow]
+- SqlUserRepository(session) implements get, get_by_email, get_by_google_sub, add, update, body, set_body and commit. [repository.py:SqlUserRepository]
 - SqlHouseholdRepository(session) implements create, get, find_by_code, rename, regenerate_code, set_member and delete. [repository.py:SqlHouseholdRepository]
 - SqlAccountData(session) implements lock, photos, hand_over and delete_user. [account_data.py:SqlAccountData]
 - SqlSessionRepository(session) implements the sessions and reset codes over auth_sessions and password_resets; get and get_code lock the row. [sessions.py:SqlSessionRepository]
@@ -29,6 +30,7 @@ Depends on: app.core.db; app.core.config; app.core.exceptions; app.modules.ident
 - lock takes a row lock (FOR UPDATE) on the household, so two members deleting accounts at once wait for each other. [account_data.py:SqlAccountData.lock]
 - hand_over gives the user's entries, usage records and waste records to another person in the entry's household: the owner first, then the oldest account. This includes households the user left earlier. [account_data.py:SqlAccountData.hand_over]
 - Rows in a household with no other person are not handed over. [account_data.py:SqlAccountData.hand_over]
+- Body data is in its own table, so no query on users and no household read can carry it along. An empty profile leaves no row, and the row goes with the account. [models.py:BodyRow] [repository.py:SqlUserRepository.set_body]
 - Call photos and hand_over before delete_user. The photo URLs come from the user's rows, and the entry foreign key would delete food with the account. [account_data.py:SqlAccountData.photos] [account_data.py:SqlAccountData.hand_over] [account_data.py:SqlAccountData.delete_user]
 - verify_token is blocking: run it in a thread. The token must be issued for google_client_id and its email must be verified. The email is lower-cased; a missing name falls back to the part before @. [google.py:verify_token]
 
@@ -37,10 +39,10 @@ Depends on: app.core.db; app.core.config; app.core.exceptions; app.modules.ident
 - Commits the session in commit only. [repository.py:SqlUserRepository.commit]
 - Updates user_id on inventory entries, usage records and waste records. [account_data.py:SqlAccountData.hand_over]
 - Deletes the users row. The class docstring says scans, meals, conversations, notifications and push devices go by foreign-key cascade. [account_data.py:SqlAccountData.delete_user] [account_data.py:SqlAccountData]
-- Reads photo URLs from scans, detections, meal logs and cook ideas. It does not delete files. [account_data.py:SqlAccountData.photos]
+- Reads photo URLs from the profile picture, scans, detections, meal logs and cook ideas. It does not delete files. [account_data.py:SqlAccountData.photos]
 - HTTPS call to Google for its certificates on every verify (not cached). Reads settings.google_client_id. [google.py:verify_token] [google.py:_transport]
 
 ## Verification
-- Run: `cd backend && uv run pytest tests/test_households.py tests/test_delete_account.py`
+- Run: `cd backend && uv run pytest tests/test_households.py tests/test_delete_account.py tests/test_profile.py`
 - Full check: `cd backend && uv run ruff check . && uv run mypy . && uv run pytest --cov`
 - The API tests need the PostgreSQL database that `DATABASE_URL` points to.

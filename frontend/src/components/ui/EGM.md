@@ -28,7 +28,7 @@ Sheets, all controlled by the caller:
 - `ShoppingSheet({ open, onClose })` is the shared cart (the file is `ShoppingList.tsx`); `ShoppingReceipt({ items, showWho })` draws it as a picture. [ShoppingList.tsx:ShoppingSheet] [ShoppingReceipt.tsx:ShoppingReceipt]
 - `NotificationsSheet({ open, onClose })` lists the reminders. [NotificationsSheet.tsx:NotificationsSheet]
 - `KitchenSheet({ open, onClose })` is the shared kitchen: members, invite code, activity. [KitchenSheet.tsx:KitchenSheet]
-- `SettingsSheet({ open, onClose })` has the groups account, cooking, notifications and report. [SettingsSheet.tsx:SettingsSheet]
+- `SettingsSheet({ open, onClose })` has the groups profile, cooking, notifications and report. The profile group is built from `ProfileCard({ me })`, `Password({ me })`, `Devices()` and `Body()`. [SettingsSheet.tsx:SettingsSheet] [Profile.tsx:ProfileCard] [Profile.tsx:Password] [Profile.tsx:Devices] [Profile.tsx:Body]
 - `WasteReport({ open, onClose })` is the monthly waste report with a CSV download. [WasteReport.tsx:WasteReport]
 - `KitchenAssistant({ open, onOpenChange })` is the chat. [KitchenAssistant.tsx:KitchenAssistant]
 
@@ -37,8 +37,9 @@ Pieces used by several screens:
 - `FRESH_DOT`, `foodIcon(item)` and `useShelfLife()` give a food's dot, icon and shelf-life text. [FridgeInventory.tsx:useShelfLife] [FridgeInventory.tsx:foodIcon]
 - `CardHead`, `StatusPill`, `Ticks`, `BANDS`, `LiquidBackdrop` and `ConsumptionChart()`. [OverviewBento.tsx:CardHead] [OverviewBento.tsx:BANDS] [OverviewBento.tsx:ConsumptionChart]
 - `Bone`, `RowsSkeleton`, `FridgeSketch` and `ShellSkeleton` are the loading placeholders. [Skeleton.tsx:Bone] [Skeleton.tsx:ShellSkeleton]
-- `PillMark({ active, look })` slides to the chosen segment; `Count({ value, decimals, className })` is a counting number; `Who({ name, size })`, `initials(name)` and `useShared()` show people. [PillMark.tsx:PillMark] [Count.tsx:Count] [Who.tsx:Who] [Who.tsx:useShared]
+- `PillMark({ active, look })` slides to the chosen segment; `Count({ value, decimals, className })` is a counting number; `Who({ name, photo, size })`, `Photo({ url })`, `initials(name)` and `useShared()` show people. [PillMark.tsx:PillMark] [Count.tsx:Count] [Who.tsx:Who] [Who.tsx:useShared]
 - `InstallApp()`, `InstallCard()`, `PushToggle()`, `LanguageSwitch()` and `DeleteAccount()` are the settings' controls. [InstallApp.tsx:InstallApp] [InstallApp.tsx:InstallCard] [PushToggle.tsx:PushToggle] [LanguageSwitch.tsx:LanguageSwitch] [DeleteAccount.tsx:DeleteAccount]
+- `Field(...)` is a labelled input with its message under it, and `useFieldErrors(form, wording)` checks a form's inputs; `NEW_PASSWORD` is the rule for a new one. [Field.tsx:Field] [Field.tsx:useFieldErrors] [Field.tsx:NEW_PASSWORD]
 
 ## Invariants
 
@@ -66,20 +67,24 @@ Numbers and limits that mirror the backend:
 - At most 2 dish styles can be picked, and dishes are never generated again without the user asking. [CookIdeas.tsx:MAX_STYLES] [CookIdeas.tsx:restart]
 - The week menu goes 4 weeks back and ahead; cooked or past meals cannot be dragged, and a meal moves only to a place that is still open. [WeekMenu.tsx:WEEKS_AHEAD] [WeekMenu.tsx:canDrop] [WeekPanes.tsx:SlotPicker]
 - For a later week the plan is still read from today on, so the shopping needs count the meals in between. [WeekMenu.tsx:cookGetPlanOptions]
-- Household size is 1 to 20, reminders come 1 to 3 days ahead, and the profile asks for no health conditions. [SettingsSheet.tsx:household_size] [SettingsSheet.tsx:Reminders] [SettingsSheet.tsx:Nutrition]
+- Household size is 1 to 20, reminders come 1 to 3 days ahead, and the cooking profile asks for no health conditions. [SettingsSheet.tsx:household_size] [SettingsSheet.tsx:Reminders] [SettingsSheet.tsx:Nutrition]
 - Tool ids in Settings and in the Cook tab must stay the same. [SettingsSheet.tsx:TOOLS]
 
 Account and session:
 - Every sign-in clears the query cache before the flag is set, so nothing of another account survives; the token in the answer is not kept. [SignIn.tsx:SignInScreen]
 - Sign-out goes through the backend (the cookie is httpOnly), and signs out locally even if the call fails. [SettingsSheet.tsx:authLogout]
 - The demo login exists only in development. Google's sign-in script is initialised once per page, in the language of that first load. [SignIn.tsx:DEMO] [SignIn.tsx:gsiInitialized]
-- The sign-in card has four steps: signin, register, forgot, reset. Messages stand under their input; "Forgot password" shows only when the server can mail a code. [SignIn.tsx:SignInScreen] [SignIn.tsx:Field]
+- The sign-in card has four steps: signin, register, forgot, reset. Messages stand under their input; "Forgot password" shows only when the server can mail a code. [SignIn.tsx:SignInScreen] [Field.tsx:Field]
 - Deleting the account needs the account's own email typed in. [DeleteAccount.tsx:right]
+- `Who` finds a member's picture by name in the household; when two members share a name both keep their initials. [Who.tsx:Who]
+- Body data is shown to its owner only, with the note that the kcal levels are an estimate. A level becomes the Meals target only when the user taps it. [Profile.tsx:Body] [Profile.tsx:Suggestion]
+- A Google-only account sets its first password by a mailed code, and sees no such button where the server cannot send mail. [Profile.tsx:Password]
 - Only an owner who is alone may join another kitchen, and joining, leaving, removing a member and a new code each ask first. [KitchenSheet.tsx:canJoin] [KitchenSheet.tsx:Kitchen]
 - The privacy text states what the code does: change it together with anything stored, sent to a third party or deletable. [Privacy.tsx:Privacy]
 
 Layout, motion and accessibility:
 - Sheets are native dialogs opened with `showModal()`, which gives the focus trap, Escape and the inert page; a click on the backdrop closes them. The chat is modal only on small screens. [SettingsSheet.tsx:SettingsSheet] [KitchenSheet.tsx:KitchenSheet] [KitchenAssistant.tsx:KitchenAssistant]
+- React passes the `close` event of a dialog on to the dialog around it, so Settings closes only when the event is its own. [SettingsSheet.tsx:onClose]
 - The phone and desktop branches of the shell keep separate keys, or React reuses an element that still has GSAP's transform. [AppShell.tsx:AppShell]
 - `SNAP` and `snapPx` describe the same three sheet positions and must stay in step. [AppShell.tsx:SNAP] [AppShell.tsx:snapPx]
 - Each step of the tour needs an element with its `data-tour` name, or nothing is drawn. [Tour.tsx:STEPS]

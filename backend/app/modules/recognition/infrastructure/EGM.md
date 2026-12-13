@@ -8,6 +8,7 @@ Depends on: app.core.config (settings); app.core.db (Base, UUIDPk, created_at, o
 ## Interface
 - clean_image(data) -> (JPEG bytes, 'image/jpeg'): validates, rotates, strips metadata and shrinks an upload. Also used by the meals and cook routers. [images.py:clean_image]
 - crop(image, box, pad=0.05) -> JPEG bytes of one detection, the box grown by 5% of its size on each side. [images.py:crop]
+- square(image, side) -> JPEG bytes of the middle of a photo, for the profile picture. [images.py:square]
 - Limits: ALLOWED (JPEG, PNG, WEBP), MAX_SIDE = 1920, MAX_PIXELS = 50,000,000. [images.py:ALLOWED] [images.py:MAX_SIDE] [images.py:MAX_PIXELS]
 - AIModelVersion, table ai_model_versions: name, task_type, version_tag, is_active. [models.py:AIModelVersion]
 - AIScan, table ai_scans: user_id, image_url, scan_status, model_version_id, error_message, created_at. [models.py:AIScan]
@@ -38,7 +39,7 @@ Depends on: app.core.config (settings); app.core.db (Base, UUIDPk, created_at, o
 - confirm sets is_confirmed and adds a correction row only when the name or state changed. The predicted values on the assessment are not overwritten. It does no ownership check: the caller must check. [repository.py:SqlScanRepository.confirm]
 - set_status always overwrites error_message, so a call without an error clears it. [repository.py:SqlScanRepository.set_status]
 - A CLOUDINARY_URL without the cloudinary scheme, key, secret or cloud name raises ValueError. [storage.py:CloudinaryImageStorage]
-- Cloudinary delete ignores a URL without /sfg/ in its path. [storage.py:CloudinaryImageStorage.delete]
+- Cloudinary delete also clears the delivery cache (invalidate), or a deleted photo would stay readable at its URL. It ignores a URL without /sfg/ in its path. [storage.py:CloudinaryImageStorage.delete]
 - Local delete ignores URLs outside its base URL and never removes a file outside the media folder. A missing file is not an error. [storage.py:LocalImageStorage.delete]
 
 ## Side Effects
