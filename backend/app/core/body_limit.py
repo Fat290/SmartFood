@@ -3,6 +3,7 @@ before a byte is read, and a body without one (chunked) is counted chunk by chun
 oversized upload never sits in memory or in Starlette's temp file in full."""
 
 import json
+import re
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -11,10 +12,12 @@ from app.core.exceptions import PayloadTooLarge
 
 DEFAULT_MAX = 1024 * 1024  # JSON bodies: the largest real one (a scan confirmation) is a few KB
 MULTIPART_SLACK = 64 * 1024  # boundaries and part headers around the photo
+# Every route that takes a photo; tests/test_limits.py fails when a new one is missing here
+PHOTO_ROUTES = re.compile(r"/api/v1/(vision/scans|meals/analyze|meals/[^/]+/photo|cook/ideas/[^/]+/photo)")
 
 
 def max_body(method: str, path: str) -> int:
-    if method == "POST" and path == "/api/v1/vision/scans":
+    if method == "POST" and PHOTO_ROUTES.fullmatch(path):
         return settings.scan_max_bytes + MULTIPART_SLACK
     return DEFAULT_MAX
 

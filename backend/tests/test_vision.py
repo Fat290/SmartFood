@@ -16,6 +16,7 @@ from app.core import gemini as core_gemini
 from app.core.db import SessionLocal
 from app.core.exceptions import InvalidInput, NotFound
 from app.main import app
+from app.modules.inventory.domain.entities import CatalogItem
 from app.modules.recognition.domain import rules
 from app.modules.recognition.domain.entities import Box, DetectedFood, Freshness
 from app.modules.recognition.infrastructure import ai, storage
@@ -41,6 +42,7 @@ from app.modules.recognition.infrastructure.ai.tiered import (
 )
 from app.modules.recognition.infrastructure.images import clean_image
 from app.modules.recognition.infrastructure.models import AssessmentCorrection
+from app.modules.recognition.interfaces.router import _match
 from tests.accounts import delete_accounts
 
 
@@ -198,18 +200,21 @@ def test_tiered_merge() -> None:
     assert alone[0].name == "Banana" and alone[4].category == "Seafood" and alone[3].freshness is None
 
 
-def test_gemini_drops_only_weak_boxes() -> None:
-    """2026-12-04: keep=false (no food / a duplicate) hides a box under DETECT_CONF_ALONE; a surer box stays, for review."""
+def test_gemini_drops_boxes_without_food_and_weak_duplicates() -> None:
+    """keep=false: a box without food always goes (2026-12-13); a duplicate only under DETECT_CONF_ALONE (2026-12-04),
+    a surer one stays, for review, also when YOLO had named it wrongly."""
     box = Box(0.1, 0.1, 0.2, 0.2)
     found = [
         OnnxItem(box, "banana", 0.9, "produce_classifier", ("Fresh", 0.95, False)),
         OnnxItem(box, "banana", 0.18, "produce_classifier", ("Fresh", 0.9, False)),  # weak duplicate
         OnnxItem(box, "orange", 0.6, "produce_classifier", ("Fresh", 0.9, False)),  # sure, but Gemini sees no food
+        OnnxItem(box, "mango", 0.5, "llm_fallback", None),  # sure duplicate, named wrongly by YOLO
     ]
     check = _check(_answer(0, True, "Banana", "Fresh"), {**_answer(1, True, "Banana", "Fresh"), "keep": False},
-                   {**_answer(2, False, "Cloth", "Not assessable", "Other"), "keep": False})
+                   {**_answer(2, False, "background", "Not assessable", "Other"), "keep": False},
+                   {**_answer(3, False, "Banana", "Fresh"), "keep": False})
     out = merge(found, check)
-    assert [d.detection_confidence for d in out] == [0.9, 0.6]
+    assert [(d.name, d.detection_confidence) for d in out] == [("Banana", 0.9), ("Banana", 0.5)]
     assert not out[0].needs_review and out[1].needs_review
 
 
@@ -464,3 +469,8 @@ async def test_a_hanging_cross_check_is_asked_again() -> None:
     tiered = TieredVisionInference(Detector(), "test", {}, {}, HangsOnce(), 0.2)  # type: ignore[arg-type]
     found = await tiered.analyse(b"")
     assert len(calls) == 2 and found[0].llm is not None and found[0].llm.name == "Beef"
+
+
+def test_scanned_names_find_their_catalogue_food() -> None:
+    catalog = [CatalogItem(uuid.uuid4(), uuid.uuid4(), "Vegetables", name, "pcs", True, 5, True) for name in ("Tomato", "Bitter melon")]
+    assert [m.name if (m := _match(name, catalog)) else None for name in ("tomatoes", "Bitter gourd", "Papaya")] == ["Tomato", "Bitter melon", None]

@@ -69,6 +69,7 @@ SERVER_SCANS = Limit(settings.scan_server_daily_limit, 24 * 3600, "The app has u
 def _match(name: str, catalog: list[CatalogItem]) -> CatalogItem | None:
     """Catalogue food for a predicted name: exact, or the singular of a plural ('Tomatoes' -> 'Tomato')."""
     key = name.strip().lower()
+    key = {"bitter gourd": "bitter melon"}.get(key, key)  # the YOLO class and the catalogue name of the same food
     for candidate in (key, key.removesuffix("es"), key.removesuffix("s")):
         for item in catalog:
             if item.name.lower() == candidate:

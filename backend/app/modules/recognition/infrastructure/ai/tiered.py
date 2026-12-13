@@ -65,8 +65,12 @@ def merge(found: list[OnnxItem], check: CrossCheck | None, judge: Judge | None =
     out = []
     for i, o in enumerate(found):
         c = answers.get(i)
-        if c is not None and not c.keep and o.confidence < DETECT_CONF_ALONE:
-            continue  # no food / a duplicate, on a box only the lowered threshold let in (user decision 2026-12-04)
+        if c is not None and not c.keep:
+            # Gemini sees no food ("background", "paper"): it answers with the group Other, while a duplicate keeps the
+            # group of its food. Dropped however sure YOLO is (user decision 2026-12-13)
+            no_food = not c.same_food and c.category == "Other"
+            if no_food or o.confidence < DETECT_CONF_ALONE:
+                continue  # a duplicate only on a box the lowered threshold let in (user decision 2026-12-04)
         state, state_conf, under_threshold = o.state if o.state else (None, None, False)
         detector = Opinion(o.label.capitalize(), state)
         if c is not None and not c.same_food:
