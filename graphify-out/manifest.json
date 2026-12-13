@@ -780,9 +780,9 @@
     "semantic_hash": ""
   },
   "backend/tests/test_vision.py": {
-    "mtime": 1797133314.8233538,
-    "seen": 1797133528.4154923,
-    "ast_hash": "988580fe030a6056f48667cb6c4e1f32",
+    "mtime": 1797177862.7975073,
+    "seen": 1797178431.4863908,
+    "ast_hash": "63cc7698ca778c0d418383a38c36b05b",
     "semantic_hash": ""
   },
   "docker-compose.yml": {
