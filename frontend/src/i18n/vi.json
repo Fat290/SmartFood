@@ -84,12 +84,35 @@
     "name": "Tên của bạn",
     "email": "Email",
     "password": "Mật khẩu",
-    "passwordHint": "8-64 ký tự, không có khoảng trắng ở đầu hoặc cuối",
+    "passwordHint": "Từ 8 đến 64 ký tự",
     "or": "hoặc",
     "demo": "Dùng tài khoản demo",
-    "nameHint": "2-60 ký tự",
     "working": "Đang xử lý…",
-    "privacy": "Chính sách quyền riêng tư"
+    "privacy": "Chính sách quyền riêng tư",
+    "show": "Hiện mật khẩu",
+    "forgot": "Quên mật khẩu?",
+    "back": "Quay lại",
+    "resetTitle": "Đặt lại mật khẩu",
+    "forgotLead": "Nhập email của tài khoản để nhận mã 6 số.",
+    "sendCode": "Gửi mã",
+    "resetLead": "Nếu {email} có tài khoản, mã dùng trong 15 phút sẽ đến hộp thư hoặc thư rác.",
+    "code": "Mã 6 số",
+    "newPassword": "Mật khẩu mới",
+    "resetAndSignIn": "Đặt lại và đăng nhập",
+    "resend": "Gửi lại mã",
+    "error": {
+      "required": "Bạn chưa nhập ô này",
+      "email": "Email chưa đúng, ví dụ: ten@gmail.com",
+      "full_name": "Tên cần từ 2 đến 60 ký tự",
+      "password": "Cần từ 8 đến 64 ký tự",
+      "space": "Bỏ khoảng trắng ở đầu hoặc cuối",
+      "code": "Mã gồm đúng 6 chữ số",
+      "wrong": "Email hoặc mật khẩu không đúng",
+      "taken": "Email này đã có tài khoản",
+      "wrongCode": "Mã sai hoặc đã hết hạn",
+      "tooMany": "Bạn đã thử quá nhiều lần. Đợi một lúc rồi thử lại.",
+      "offline": "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."
+    }
   },
   "tools": {
     "pan": "Chảo chống dính",
@@ -214,6 +237,7 @@
     "stateNow": "Trạng thái hiện tại",
     "unreadable": "Không đọc được ảnh",
     "nothingFound": "Không thấy thực phẩm trong ảnh, hãy chụp gần hơn",
+    "notThisFood": "Không nhận ra {name} trong ảnh. Hãy chụp gần hơn, hoặc tự bấm chọn trạng thái",
     "usedSome": "Dùng {amount}",
     "threwSome": "Bỏ {amount}"
   },
@@ -849,6 +873,8 @@
     "region": "Thông báo",
     "close": "Đóng thông báo",
     "signedIn": "Đăng nhập thành công",
+    "passwordReset": "Đã đổi mật khẩu",
+    "codeResent": "Đã gửi mã mới. Mã cũ không dùng được nữa.",
     "stockAdded": "Đã cất {name} vào tủ",
     "stockUpdated": "Đã cập nhật {name}",
     "stockRemoved": "Đã xoá món khỏi tủ",
@@ -1087,7 +1113,7 @@
       {
         "title": "Trên thiết bị của bạn",
         "lines": [
-          "Một cookie để giữ đăng nhập, hết hạn sau 7 ngày. Không có cookie quảng cáo.",
+          "Hai cookie để giữ đăng nhập, hết hạn khi bạn không mở app trong 30 ngày. Không có cookie quảng cáo.",
           "Trình duyệt nhớ ngôn ngữ, giao diện sáng hoặc tối và cuộc trò chuyện đang mở."
         ]
       },

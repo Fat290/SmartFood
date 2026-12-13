@@ -15,11 +15,14 @@ import { FRESHNESS, useFoodStore, type FoodItem, type Freshness } from "@/store/
 const DOT: Record<Freshness, string> = { Fresh: "bg-fresh", "Semi-Fresh": "bg-semi", Rotten: "bg-rotten" };
 const WAITING = ["pending", "processing"];
 
-/** The detection that is most likely this item: same name first, else the most confident box. */
-function pick(items: ScanItemRead[], name: string): ScanItemRead | undefined {
-  const n = name.toLowerCase();
-  const named = items.filter((i) => i.name.toLowerCase().includes(n) || n.includes(i.name.toLowerCase()));
-  return [...(named.length ? named : items)].sort((a, b) => b.detection_confidence - a.detection_confidence)[0];
+/** The most confident detection of this item: the same catalogue food ("Cà chua" is Tomato), or a name that holds the
+ * other's whole words. Never another food's box: its state would be suggested for this one. */
+function pick(items: ScanItemRead[], item: FoodItem): ScanItemRead | undefined {
+  const words = (name: string) => ` ${name.trim().toLowerCase()} `;
+  const n = words(item.name);
+  return items
+    .filter((i) => (item.foodItemId && i.food_item_id === item.foodItemId) || words(i.name).includes(n) || n.includes(words(i.name)))
+    .sort((a, b) => b.detection_confidence - a.detection_confidence)[0];
 }
 
 /**
@@ -51,14 +54,14 @@ export function EntryCheck({ item }: { item: FoodItem }) {
   });
 
   const analysing = upload.isPending || (scanId !== null && (!scan.data || WAITING.includes(scan.data.status)));
-  const found = scan.data?.status === "done" ? pick(scan.data.items, item.name) : undefined;
+  const found = scan.data?.status === "done" ? pick(scan.data.items, item) : undefined;
   const suggested = found?.freshness ?? null;
   const problem = upload.error
     ? errorText(upload.error)
     : scan.data?.status === "failed"
       ? (scan.data.error_message ?? t("unreadable"))
       : scan.data?.status === "done" && !found
-        ? t("nothingFound")
+        ? t(scan.data.items.length ? "notThisFood" : "nothingFound", { name: item.name })
         : save.error
           ? errorText(save.error)
           : null;

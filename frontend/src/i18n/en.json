@@ -84,12 +84,35 @@
     "name": "Your name",
     "email": "Email",
     "password": "Password",
-    "passwordHint": "8-64 characters, no space at the start or end",
+    "passwordHint": "8 to 64 characters",
     "or": "or",
     "demo": "Use the demo account",
-    "nameHint": "2-60 characters",
     "working": "Working…",
-    "privacy": "Privacy policy"
+    "privacy": "Privacy policy",
+    "show": "Show password",
+    "forgot": "Forgot password?",
+    "back": "Back",
+    "resetTitle": "Reset your password",
+    "forgotLead": "Enter your account's email to get a 6-digit code.",
+    "sendCode": "Send code",
+    "resetLead": "If {email} has an account, a code that works for 15 minutes is on its way. Check your spam folder too.",
+    "code": "6-digit code",
+    "newPassword": "New password",
+    "resetAndSignIn": "Reset and sign in",
+    "resend": "Send a new code",
+    "error": {
+      "required": "Fill in this field",
+      "email": "Check the email, e.g. name@gmail.com",
+      "full_name": "Use 2 to 60 characters",
+      "password": "Use 8 to 64 characters",
+      "space": "Remove the space at the start or end",
+      "code": "The code has exactly 6 digits",
+      "wrong": "Wrong email or password",
+      "taken": "This email already has an account",
+      "wrongCode": "Wrong or expired code",
+      "tooMany": "Too many tries. Wait a while, then try again.",
+      "offline": "Cannot reach the server. Check your connection and try again."
+    }
   },
   "tools": {
     "pan": "Non-stick pan",
@@ -214,6 +237,7 @@
     "stateNow": "State now",
     "unreadable": "The photo could not be read",
     "nothingFound": "No food found in that photo, try again closer",
+    "notThisFood": "{name} was not recognised in that photo. Try again closer, or tap the state yourself",
     "usedSome": "Used {amount}",
     "threwSome": "Threw away {amount}"
   },
@@ -849,6 +873,8 @@
     "region": "Notifications",
     "close": "Close notification",
     "signedIn": "Signed in",
+    "passwordReset": "Password changed",
+    "codeResent": "New code sent. The old one no longer works.",
     "stockAdded": "Put {name} in the fridge",
     "stockUpdated": "Updated {name}",
     "stockRemoved": "Removed it from the kitchen",
@@ -1087,7 +1113,7 @@
       {
         "title": "On your device",
         "lines": [
-          "One cookie keeps you signed in and expires after 7 days. There are no advertising cookies.",
+          "Two cookies keep you signed in and expire after 30 days without opening the app. There are no advertising cookies.",
           "Your browser remembers the language, light or dark mode and the open conversation."
         ]
       },

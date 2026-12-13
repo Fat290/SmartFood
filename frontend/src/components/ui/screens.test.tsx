@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AIScanner } from "@/components/ui/AIScanner";
 import { BarcodeAdd } from "@/components/ui/BarcodeAdd";
 import { CookIdeas } from "@/components/ui/CookIdeas";
+import { EntryCheck } from "@/components/ui/EntryCheck";
 import { HomePanel } from "@/components/ui/HomePanel";
 import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
 import { MealJourney } from "@/components/ui/MealJourney";
@@ -18,6 +19,28 @@ import { mockApi, renderApp, sse, status, sweep } from "@/test/render";
 import { toFoodItem } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 import type { EntryRead } from "@/lib/api/generated/types.gen";
+
+/** Open a food's recheck and give it a photo; the scan answers with the fixture's items. */
+async function recheck(name: string) {
+  mockApi(allRoutes());
+  const item = toFoodItem(fx.entries.find((e) => e.name === name) as EntryRead);
+  const { container } = renderApp(<EntryCheck item={item} />);
+  await userEvent.setup().upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
+}
+
+describe("EntryCheck", () => {
+  it("suggests the state of the same food under its Vietnamese name", async () => {
+    await recheck("Cà tím"); // the scan calls it Eggplant
+    expect((await screen.findByRole("status")).textContent).toContain("Fresh (Eggplant)");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("never suggests another food's state", async () => {
+    await recheck("Đu đủ"); // no papaya in the scan
+    expect((await screen.findByRole("alert")).textContent).toContain("Đu đủ was not recognised in that photo");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
 
 const photo = (name = "food.jpg") => new File(["jpeg"], name, { type: "image/jpeg" });
 

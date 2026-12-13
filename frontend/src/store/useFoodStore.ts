@@ -32,6 +32,8 @@ export type FoodLocation = (typeof LOCATIONS)[number];
 export type FoodItem = {
   id: string;
   name: string;
+  /** The catalogue food it is, whatever the language of its name */
+  foodItemId?: string;
   category: string;
   freshness: ItemState;
   /** Last time a state was set or confirmed (UC8), ISO timestamp. */
@@ -88,6 +90,7 @@ export const freshnessScore = (items: FoodItem[]) => {
 export const toFoodItem = (e: EntryRead): FoodItem => ({
   id: e.id,
   name: e.name,
+  foodItemId: e.food_item_id ?? undefined,
   category: e.category ?? "Other",
   freshness: e.freshness_state ?? "Unchecked",
   checkedAt: e.freshness_checked_at ?? undefined,
