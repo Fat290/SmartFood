@@ -265,11 +265,12 @@ async def test_a_failed_cross_check_keeps_only_the_surer_boxes() -> None:
 
 
 async def test_tiered_on_the_real_models() -> None:
-    """Runs only where ml/models_onnx is (it is not in git): ONNX alone on the demo photo, no Gemini."""
+    """Runs only where ml/models_onnx is (it is not in git): ONNX alone on a real photo, no Gemini.
+    Not on the sample photo of the app: that is a 3D render, and round 7 finds nothing in it."""
     models = Path(__file__).resolve().parents[2] / "ml" / "models_onnx"
-    photo = Path(__file__).resolve().parents[2] / "frontend" / "public" / "demo" / "scan-sample.jpg"
-    if not (models / "manifest.json").is_file():
-        pytest.skip("No ONNX models on this machine")
+    photo = Path(__file__).resolve().parents[2] / "data" / "eval_market" / "05.jpg"
+    if not (models / "manifest.json").is_file() or not photo.is_file():
+        pytest.skip("No ONNX models or test photo on this machine")
     inference = load_tiered(models, None, 10)
     assert inference is not None
     found = await inference.analyse(clean_image(photo.read_bytes())[0])
