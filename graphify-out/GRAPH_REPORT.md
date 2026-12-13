@@ -1,17 +1,17 @@
 # Graph Report - apps  (2026-12-13)
 
 ## Corpus Check
-- 464 files · ~447,701 words
+- 470 files · ~460,491 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 48 file(s) not represented in the graph (top: .glb 26, (none) 10, .blend 4)
 
 ## Summary
-- 5189 nodes · 13865 edges · 301 communities (160 shown, 141 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 669 edges (avg confidence: 0.89)
+- 5367 nodes · 14533 edges · 307 communities (150 shown, 157 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 772 edges (avg confidence: 0.89)
 - Token cost: 1,137,909 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d82fec5a`
+- Built from commit: `b67cc90c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,65 +20,65 @@
 - react-query.gen.ts
 - draco_wasm_wrapper.js
 - build_kitchen_scene.py
-- sdk.gen.ts
+- SettingsSheet.tsx
 - MealLog.tsx
-- application/assistant.py
+- answer
 - plan_router.py
 - Identity Use Cases
 - advisory/interfaces/router.py
 - onnx.py
 - recognition/interfaces/router.py
-- Food Safety Guardrail (Rule 4.1)
+- SqlShoppingRepository
 - cook.py
 - React Best Practices Skill
-- DetectedFood
+- test_vision.py
 - application/sessions.py
 - sqlalchemy
-- asyncio
+- Recorder
 - inventory/application/use_cases.py
 - inventory/domain/rules.py
 - core/gemini.py
-- SqlEntryRepository
-- CookIdeas.tsx
+- lookup_barcode
+- KitchenAssistant.tsx
 - recognition/application/use_cases.py
 - WeekPanes.tsx
-- fixtures/index.ts
+- Cited
 - UUID
 - API Body Serializers
-- build_kitchen_scene_v2.py
+- cabinets
 - API Client Types
 - test_sessions.py
-- SqlAdvisoryRepository
+- test_shelf_life_calendar_reminders_recipes_assistant
 - environment
 - ideas_router.py
 - seed_demo.py
-- screens.test.tsx
+- fixtures/index.ts
 - notification/interfaces/router.py
 - application/shopping_ideas.py
 - test_food_just_added_or_changed_is_told_at_once
-- Assistant Guardrail (cited figures only, proposals not writes)
+- assistant_schemas.py
 - API Client Runtime
-- tiered.py
+- SqlScanRepository
 - FridgeFoods.tsx
 - useFoodStore.ts
-- theme.ts
-- inventory/infrastructure/repository.py
+- Part
+- sqlalchemy
 - AGENTS
-- shopping_router.py
+- SqlRecordRepository
 - application/shopping.py
 - tsconfig
 - domain/assistant.py
 - docker-compose
 - AGENTS
-- devDependencies
+- package.json
 - Part
 - UserAccount
 - KitchenScene.tsx
 - Analysis
 - identity/interfaces/router.py
 - AGENTS
-- CLAUDE
-- BarcodeLookup
+- SFG-Bento-3D-Studio-Mesh design system (v4.3)
+- test_shopping.py
 - linear
 - assistant_ai.py
 - params.gen
@@ -87,9 +87,9 @@
 - AGENTS
 - rerender-functional-setstate
 - bake_lightmap
-- useFoodState
+- summary
 - AGENTS
-- _gemini_with
+- YoloDetector
 - rag.py
 - AppShell.tsx
 - scripts
@@ -105,7 +105,7 @@
 - js-cache-function-results
 - Inventory / Application
 - foodModels.ts
-- TieredVisionInference
+- services
 - pnpm-workspace
 - setup.ts
 - rendering-resource-hints
@@ -119,59 +119,60 @@
 - SqlSessionRepository
 - CLAUDE
 - household_events
-- main.py
+- health
 - file
 - icon-192
 - icon-maskable-512
 - next
 - apple-icon
-- test_advisory_rules.py
+- advisory/application/use_cases.py
 - CLAUDE
 - globe
 - vercel
 - window
 - pyproject
-- OverviewBento.tsx
-- SqlAccountData
+- backend
+- Chats
 - test_plan.py
-- test_delete_account.py
+- test_profile.py
+- open_shelves
+- steps
 - gen_vapid.py
 - meals_router.py
 - Part
 - bodySerializer.gen.ts
 - fridge
-- KitchenSheet.tsx
 - get_current_user_id
-- typing
+- SqlAssistantRepository
 - 2-Tier AI Architecture for Fresh Food
 - bake_lightmap
 - build_kitchen_scene_v3.py
-- create_scan
+- upload_avatar
 - make_icons.py
-- Backend DDD Structure (app/modules/<context>/domain|application|infrastructure|interfaces)
-- env.py
+- eslint.config.mjs
+- frontend/src/app/privacy
 - UUID
 - d24a95d8b665_backfill_shopping_aisles.py
 - Settings
-- cook_ai.py
-- exceptions.py
-- clean_image
-- Recognition bounded context (inference jobs, HITL correction)
-- FridgeFoods.tsx
+- frontend/src/components/fridge
+- list_scans
+- FakeAssistant
+- noise
+- dependencies
 - FakeSmtp
 - FakeReader
 - linear
 - generated/client.gen.ts
 - cabinets
 - identity/EGM.md
-- KitchenAssistant.tsx
+- streak
 - Recognition / Domain
 - modules/EGM.md
 - Notification / Infrastructure
 - frontend/src/components/fridge
-- UUID
+- main.py
 - dropped
-- storage.py
+- .nutrition
 - bake_lightmap
 - Alembic (migration environment)
 - Recognition / Infrastructure / AI
@@ -179,16 +180,13 @@
 - b3
 - frontend/src/app
 - postgres
-- frontend/scripts
+- pantry
 - caddy
 - frontend/src/lib/api
 - ci.yml
-- inventory/domain/repositories.py
-- LiquidGlass.tsx
-- PayloadTooLarge
-- add_meal
-- fooddata.py
-- domain/shopping.py
+- operation_id
+- get_session
+- with_usda
 - Dish
 - frontend/src/app/version
 - frontend/src/components/canvas
@@ -213,27 +211,27 @@
 
 ## God Nodes (most connected - your core abstractions)
 1. `useSceneStore` - 57 edges
-2. `react` - 50 edges
-3. `SqlEntryRepository` - 49 edges
-4. `motionDuration()` - 45 edges
-5. `useFoodStore()` - 44 edges
-6. `delete_accounts()` - 43 edges
-7. `NotFound` - 42 edges
-8. `SqlAdvisoryRepository` - 42 edges
-9. `createQueryKey()` - 41 edges
-10. `Base` - 41 edges
+2. `react` - 52 edges
+3. `SqlEntryRepository` - 50 edges
+4. `delete_accounts()` - 46 edges
+5. `motionDuration()` - 45 edges
+6. `NotFound` - 44 edges
+7. `createQueryKey()` - 44 edges
+8. `useFoodStore()` - 44 edges
+9. `Base` - 42 edges
+10. `SqlAdvisoryRepository` - 42 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `3. Gemini hỏng mà không ai biết, kể cả trong bảng đo` --references--> `TieredVisionInference`  [INFERRED]
   concepts_brief.md → backend/app/modules/recognition/infrastructure/ai/tiered.py
-- `Overview` --references--> `useFoodStore()`  [INFERRED]
-  frontend/src/components/ui/EGM.md → frontend/src/store/useFoodStore.ts
 - `Interface` --references--> `Theme`  [INFERRED]
   frontend/src/lib/EGM.md → frontend/src/lib/theme.ts
-- `Overview` --references--> `Privacy()`  [INFERRED]
-  frontend/src/app/privacy/EGM.md → frontend/src/components/ui/Privacy.tsx
 - `Invariants` --references--> `watchVersion()`  [INFERRED]
   frontend/src/app/version/EGM.md → frontend/src/lib/pwa.ts
+- `Overview` --references--> `useFoodStore()`  [INFERRED]
+  frontend/src/components/ui/EGM.md → frontend/src/store/useFoodStore.ts
+- `Overview` --references--> `useFoodStore()`  [INFERRED]
+  frontend/src/store/EGM.md → frontend/src/store/useFoodStore.ts
 
 ## Import Cycles
 - None detected.
@@ -254,127 +252,127 @@
 - **Map/Set-based caching and O(1) lookup rules** — _claude_skills_vercel_react_best_practices_rules_js_cache_function_results_cache_repeated_function_calls, _claude_skills_vercel_react_best_practices_rules_js_cache_storage_cache_storage_api_calls, _claude_skills_vercel_react_best_practices_rules_js_index_maps_build_index_maps, _claude_skills_vercel_react_best_practices_rules_js_set_map_lookups_set_map_o1_lookups [INFERRED 0.85]
 - **Single-pass array processing rules** — _claude_skills_vercel_react_best_practices_rules_js_combine_iterations_combine_multiple_array_iterations, _claude_skills_vercel_react_best_practices_rules_js_flatmap_filter_flatmap_map_and_filter, _claude_skills_vercel_react_best_practices_rules_js_min_max_loop_loop_for_min_max [INFERRED 0.85]
 
-## Communities (301 total, 141 thin omitted)
+## Communities (307 total, 157 thin omitted)
 
 ### Community 0 - "generated/index.ts"
-Cohesion: 0.02
-Nodes (254): assistantCreateConversation(), assistantGetConversation(), authResetPassword(), householdsLeaveHousehold(), householdsReadHousehold(), householdsRegenerateInviteCode(), mealsMealDay(), shoppingUpdateItem() (+246 more)
+Cohesion: 0.01
+Nodes (462): client, advisoryCalculatePredictions(), advisoryMarkAllNotificationsRead(), advisoryMarkNotificationRead(), advisoryStorageAdvice(), assistantCreateConversation(), catalogListItems(), catalogLookupBarcode() (+454 more)
 
 ### Community 1 - "react-query.gen.ts"
 Cohesion: 0.01
-Nodes (233): advisoryCalculatePredictions(), advisoryListNotifications(), advisoryMarkAllNotificationsRead(), advisoryStorageAdvice(), assistantDeleteConversation(), assistantListConversations(), authGoogleLogin(), authLogin() (+225 more)
+Nodes (271): UsedUp(), advisoryGetCalendar(), advisoryListNotifications(), assistantDeleteConversation(), assistantGetConversation(), assistantListConversations(), authChangePassword(), authEndSession() (+263 more)
 
 ### Community 2 - "draco_wasm_wrapper.js"
 Cohesion: 0.07
 Nodes (26): A(), B(), C(), D(), E(), f(), e(), G() (+18 more)
 
 ### Community 3 - "build_kitchen_scene.py"
-Cohesion: 0.10
-Nodes (21): bin_(), board(), build(), cabinets(), corner_plant(), floor(), fridge(), grain() (+13 more)
+Cohesion: 0.15
+Nodes (15): bin_(), board(), build(), cabinets(), corner_plant(), floor(), fridge(), handle() (+7 more)
 
-### Community 4 - "sdk.gen.ts"
-Cohesion: 0.01
-Nodes (169): client, advisoryGetCalendar(), advisoryMarkNotificationRead(), authForgotPassword(), authOptions(), cookArrange(), cookListCookIdeas(), cookListEaten() (+161 more)
+### Community 4 - "SettingsSheet.tsx"
+Cohesion: 0.05
+Nodes (80): registered, requestId, responseId, DeleteAccount(), EmptyKitchen(), InstallApp(), InstallCard(), wasHidden() (+72 more)
 
 ### Community 5 - "MealLog.tsx"
-Cohesion: 0.06
-Nodes (62): metadata, NotFoundPage(), LiquidBackdrop(), paletteAt(), rgb(), RGB, STOPS, Count() (+54 more)
+Cohesion: 0.05
+Nodes (82): metadata, NotFoundPage(), rgb(), RGB, STOPS, AIScanner(), reset(), start() (+74 more)
 
-### Community 6 - "application/assistant.py"
-Cohesion: 0.07
-Nodes (18): answer(), AssistantModel, ChatStore, _clean(), Done, history_of(), NutritionSearch, profile_text() (+10 more)
+### Community 6 - "answer"
+Cohesion: 0.11
+Nodes (9): answer(), AssistantModel, ChatStore, Done, NutritionSearch, refresh_summary(), Retriever, ShoppingList (+1 more)
 
 ### Community 7 - "plan_router.py"
 Cohesion: 0.07
-Nodes (30): publish(), InvalidInput, kitchen_of(), meal_of(), SqlPlanRepository, AiDishRequest, arrange(), ArrangedRead (+22 more)
+Nodes (28): publish(), InvalidInput, SqlPlanRepository, AiDishRequest, arrange(), ArrangedRead, ArrangeRequest, ask_one_dish() (+20 more)
 
 ### Community 8 - "Identity Use Cases"
 Cohesion: 0.10
-Nodes (24): Conflict, NotFound, delete_account(), _detach(), get_household(), get_me(), google_login(), join_household() (+16 more)
+Nodes (25): Conflict, delete_account(), _detach(), get_household(), get_me(), google_login(), join_household(), leave_household() (+17 more)
 
 ### Community 9 - "advisory/interfaces/router.py"
-Cohesion: 0.10
-Nodes (28): scale(), get_embedder(), calculate_predictions(), get_calendar(), list_notifications(), mark_all_notifications_read(), mark_notification_read(), plan_week() (+20 more)
+Cohesion: 0.04
+Nodes (49): scale(), get_embedder(), SqlAdvisoryRepository, remind_now(), calculate_predictions(), get_calendar(), list_notifications(), mark_all_notifications_read() (+41 more)
 
 ### Community 10 - "onnx.py"
-Cohesion: 0.09
-Nodes (14): candidates(), choose(), decode(), letterbox(), merge_views(), nms(), OnnxClassifier, probabilities() (+6 more)
+Cohesion: 0.12
+Nodes (12): candidates(), choose(), decode(), letterbox(), merge_views(), nms(), probabilities(), touches_inner_edge() (+4 more)
 
 ### Community 11 - "recognition/interfaces/router.py"
-Cohesion: 0.23
-Nodes (9): _run(), BoxRead, ConfirmItem, ConfirmRequest, ConfirmResponse, OpinionRead, ScanItemRead, ScanRead (+1 more)
+Cohesion: 0.07
+Nodes (21): do_run_migrations(), run_async_migrations(), run_migrations_offline(), run_migrations_online(), stream(), ReviewedItem, _keep_crops(), BoxRead (+13 more)
 
-### Community 12 - "Food Safety Guardrail (Rule 4.1)"
-Cohesion: 0.18
-Nodes (6): freshness_routing.json (7 routed classes), Color tokens (canvas #F3F3F1, glass cards, ink, lime, status colours), Design components (pill-nav, left-rail, studio-card, pin-badge, segmented-bar, score-card, buttons), Fridge Preservation Studio (HealthCard, ExpiringPriority, InventoryList, FridgeMap, PreservationInspector), Mesh cards (mesh-fresh / mesh-ripe / mesh-spoil / mesh-scan), Tabs (Overview, Inventory, Calendar, Scanner, Recipes)
+### Community 12 - "SqlShoppingRepository"
+Cohesion: 0.14
+Nodes (7): _shopping(), SqlShoppingRepository, ShoppingItemRead, add_item(), item_read(), _read_all(), update_item()
 
 ### Community 13 - "cook.py"
-Cohesion: 0.23
-Nodes (11): _best_first(), _fits(), _match(), plan_week(), _plannable(), Recipe, suggest(), Suggestion (+3 more)
+Cohesion: 0.18
+Nodes (16): _best_first(), _fits(), Ingredient, _match(), plan_week(), _plannable(), Recipe, Stock (+8 more)
 
 ### Community 15 - "React Best Practices Skill"
 Cohesion: 0.12
 Nodes (19): AGENTS.md (compiled rules output), Rule Impact Levels (CRITICAL..LOW), React Best Practices Repository, test-cases.json (LLM evaluation cases), Advanced Patterns (advanced) [LOW], Eliminating Waterfalls (async) [CRITICAL], Bundle Size Optimization (bundle) [CRITICAL], Client-Side Data Fetching (client) [MEDIUM-HIGH] (+11 more)
 
-### Community 16 - "DetectedFood"
-Cohesion: 0.07
-Nodes (13): analyse(), DetectedFood, FreshnessClassifier, ObjectDetector, VisionInference, is_correction(), needs_confirmation(), get_inference() (+5 more)
+### Community 16 - "test_vision.py"
+Cohesion: 0.03
+Nodes (58): analyse(), Box, DetectedFood, Opinion, FreshnessClassifier, ObjectDetector, VisionInference, is_correction() (+50 more)
 
 ### Community 17 - "application/sessions.py"
-Cohesion: 0.10
-Nodes (16): Unauthorized, create_access_token(), hash_password(), read_access_token(), verify_password(), end_session(), _expiry(), _hash() (+8 more)
+Cohesion: 0.07
+Nodes (21): DomainError, Forbidden, Unauthorized, hash_password(), verify_password(), change_password(), current_id(), end_device() (+13 more)
 
 ### Community 18 - "sqlalchemy"
-Cohesion: 0.05
-Nodes (19): upgrade(), upgrade(), upgrade(), upgrade(), upgrade(), upgrade(), downgrade(), upgrade() (+11 more)
+Cohesion: 0.04
+Nodes (18): upgrade(), upgrade(), upgrade(), upgrade(), upgrade(), upgrade(), upgrade(), downgrade() (+10 more)
 
-### Community 19 - "asyncio"
-Cohesion: 0.05
-Nodes (21): stream(), GeminiEmbedder, download(), main(), embed_with_retry(), Chats, NoStock, Recorder (+13 more)
+### Community 19 - "Recorder"
+Cohesion: 0.10
+Nodes (10): NoStock, Recorder, Talker, test_agent_runs_tools_and_answers_after_the_last_round(), call(), go(), go(), go() (+2 more)
 
 ### Community 20 - "inventory/application/use_cases.py"
-Cohesion: 0.10
-Nodes (19): _check_section(), create_entry(), delete_entry(), history(), list_entries(), list_storage(), NewEntry, _owned_entry() (+11 more)
+Cohesion: 0.09
+Nodes (22): NotFound, _check_section(), create_entry(), delete_entry(), history(), list_catalog_items(), list_categories(), list_entries() (+14 more)
 
 ### Community 21 - "inventory/domain/rules.py"
-Cohesion: 0.14
-Nodes (11): advice(), days_left(), freshness_score(), is_expiring_soon(), take(), urgency_key(), entry(), test_expiring_soon_window() (+3 more)
+Cohesion: 0.18
+Nodes (10): advice(), take(), main(), report(), seed(), entry(), test_expiring_soon_window(), test_no_day_count_for_semi_fresh_or_rotten() (+2 more)
 
 ### Community 22 - "core/gemini.py"
-Cohesion: 0.08
-Nodes (14): ask_json(), _chain(), client(), is_overloaded(), is_rate_limited(), shrink(), GeminiIdeaWriter, DishGuess (+6 more)
+Cohesion: 0.06
+Nodes (17): ask_json(), client(), shrink(), GeminiEmbedder, DishGuess, DishList, GeminiCookWriter, IngredientGuess (+9 more)
 
-### Community 23 - "SqlEntryRepository"
-Cohesion: 0.08
-Nodes (18): remind_now(), SqlStorageRepository, consume_entry(), create_entry(), delete_entry(), discard_entry(), entry_history(), entry_read() (+10 more)
+### Community 23 - "lookup_barcode"
+Cohesion: 0.10
+Nodes (3): SqlBarcodeCache, lookup_barcode(), _now()
 
-### Community 24 - "CookIdeas.tsx"
-Cohesion: 0.09
-Nodes (33): Interface, icons, manifest(), HomePage(), KitchenCanvas, CookDone(), CookIdeas(), DishArt() (+25 more)
+### Community 24 - "KitchenAssistant.tsx"
+Cohesion: 0.22
+Nodes (19): Action(), run(), KitchenAssistant(), select(), send(), Pending, readActive(), Reply() (+11 more)
 
 ### Community 25 - "recognition/application/use_cases.py"
-Cohesion: 0.12
-Nodes (12): confirm_scan(), get_scan(), list_scans(), run_scan(), start_scan(), store_crops(), ReviewedItem, Scan (+4 more)
+Cohesion: 0.13
+Nodes (11): NewEntry, confirm_scan(), get_scan(), list_scans(), run_scan(), start_scan(), store_crops(), Scan (+3 more)
 
 ### Community 26 - "WeekPanes.tsx"
-Cohesion: 0.06
-Nodes (93): Day(), DOT, ExpiryCalendar(), Gone(), Key(), NOTHING, ACT_KIND, ActionCard() (+85 more)
-
-### Community 27 - "fixtures/index.ts"
 Cohesion: 0.05
-Nodes (8): cookDish, cookIdeas, cookPlan, dishDraft, eaten, FIXTURE_DAY, salt, writeRoutes()
+Nodes (113): CookDone(), CookIdeas(), DishArt(), DishCard(), DishDetail(), PEOPLE, round2(), SaveButton() (+105 more)
+
+### Community 27 - "Cited"
+Cohesion: 0.24
+Nodes (4): _clean(), Toolbox, Cited, run()
 
 ### Community 28 - "UUID"
-Cohesion: 0.12
-Nodes (8): add_item(), clear_bought(), delete_item(), _item(), list_items(), update_item(), ShoppingItem, ShoppingRepository
+Cohesion: 0.10
+Nodes (10): activity(), add_item(), clear_bought(), delete_item(), _item(), list_items(), update_item(), MemberActivity (+2 more)
 
 ### Community 29 - "API Body Serializers"
 Cohesion: 0.20
 Nodes (18): createQuerySerializer(), ArraySeparatorStyle, MatrixStyle, ObjectSeparatorStyle, separatorArrayExplode(), separatorArrayNoExplode(), separatorObjectExplode(), serializeArrayParam() (+10 more)
 
-### Community 30 - "build_kitchen_scene_v2.py"
-Cohesion: 0.10
-Nodes (26): bin_(), board(), bottle(), broccoli(), build(), cabinets(), can(), carton() (+18 more)
+### Community 30 - "cabinets"
+Cohesion: 0.14
+Nodes (11): bottle(), broccoli(), cabinets(), can(), carton(), fridge(), glass_jar(), handle() (+3 more)
 
 ### Community 32 - "API Client Types"
 Cohesion: 0.17
@@ -382,27 +380,27 @@ Nodes (19): BuildUrlFn, Client, ClientOptions, Config, CreateClientConfig, Metho
 
 ### Community 33 - "test_sessions.py"
 Cohesion: 0.10
-Nodes (21): available(), configured(), send_reset_code(), AuthSession, PasswordReset, age(), browser(), email() (+13 more)
+Nodes (22): available(), configured(), send_reset_code(), AuthSession, PasswordReset, age(), browser(), email() (+14 more)
 
-### Community 34 - "SqlAdvisoryRepository"
-Cohesion: 0.08
-Nodes (6): SqlAdvisoryRepository, main(), client(), events(), FakeAssistant, test_shelf_life_calendar_reminders_recipes_assistant()
+### Community 34 - "test_shelf_life_calendar_reminders_recipes_assistant"
+Cohesion: 0.29
+Nodes (3): client(), events(), test_shelf_life_calendar_reminders_recipes_assistant()
 
 ### Community 35 - "environment"
-Cohesion: 0.12
-Nodes (17): depends_on, env_file, environment, image, restart, volumes, postgres, AUTH_DEV_FALLBACK (+9 more)
+Cohesion: 0.22
+Nodes (9): environment, AUTH_DEV_FALLBACK, CORS_ORIGINS, DATABASE_URL, ENV, FORWARDED_ALLOW_IPS, ONNX_MODELS_DIR, PUBLIC_BASE_URL (+1 more)
 
 ### Community 36 - "ideas_router.py"
-Cohesion: 0.11
-Nodes (13): get_idea_writer(), IdeaGuess, IdeaList, add_idea(), ask_ideas(), dismiss_idea(), IdeaAdd, IdeaRead (+5 more)
+Cohesion: 0.12
+Nodes (10): add_idea(), ask_ideas(), dismiss_idea(), IdeaAdd, IdeaRead, IdeasRead, list_ideas(), _read() (+2 more)
 
 ### Community 37 - "seed_demo.py"
-Cohesion: 0.14
-Nodes (9): main(), report(), seed(), accounts(), at(), main(), stock(), through_api() (+1 more)
+Cohesion: 0.10
+Nodes (15): digest(), Due, due(), with_meal(), accounts(), at(), main(), stock() (+7 more)
 
-### Community 38 - "screens.test.tsx"
-Cohesion: 0.05
-Nodes (62): Providers(), registered, requestId, responseId, photo(), recheck(), AuthGate(), Errors (+54 more)
+### Community 38 - "fixtures/index.ts"
+Cohesion: 0.04
+Nodes (44): Providers(), LiquidBackdrop(), paletteAt(), body, devices, full, open(), photo() (+36 more)
 
 ### Community 39 - "notification/interfaces/router.py"
 Cohesion: 0.10
@@ -410,55 +408,51 @@ Nodes (9): enabled(), SqlPushSubscriptions, push_status(), PushKeys, PushStatusR
 
 ### Community 40 - "application/shopping_ideas.py"
 Cohesion: 0.12
-Nodes (11): add_idea(), ask_ideas(), dismiss_idea(), IdeaWriter, list_ideas(), clean(), context_text(), Idea (+3 more)
+Nodes (7): add_idea(), ask_ideas(), dismiss_idea(), IdeaWriter, list_ideas(), context_text(), SqlIdeaRepository
 
-### Community 41 - "test_food_just_added_or_changed_is_told_at_once"
-Cohesion: 0.18
-Nodes (3): pushed(), test_food_just_added_or_changed_is_told_at_once(), test_push_subscriptions_and_reminders()
-
-### Community 42 - "Assistant Guardrail (cited figures only, proposals not writes)"
-Cohesion: 0.31
-Nodes (6): Advisory bounded context (FoodKeeper shelf-life, pgvector RAG, recipes), nutrition_foods table, USDA FoodData Central, USDA FoodKeeper, scripts.ingest_fooddata (USDA FoodData Central), scripts.ingest_foodkeeper (needs GEMINI_API_KEY)
+### Community 42 - "assistant_schemas.py"
+Cohesion: 0.23
+Nodes (9): ActionRead, ChatEvent, ConversationDetail, ConversationRead, MessageCreate, MessageRead, NoticeRead, ProfileChanges (+1 more)
 
 ### Community 43 - "API Client Runtime"
 Cohesion: 0.17
 Nodes (20): createClient(), ReqInit, buildUrl(), checkForExistence(), createConfig(), createInterceptors(), defaultHeaders, defaultQuerySerializer (+12 more)
 
-### Community 44 - "tiered.py"
+### Community 44 - "SqlScanRepository"
 Cohesion: 0.13
-Nodes (13): Opinion, _box(), GeminiVisionInference, _probability(), to_detections(), CheckedItem, CrossCheck, GeminiItem (+5 more)
+Nodes (8): ScanItem, AIDetection, AIModelVersion, AIScan, AssessmentCorrection, FreshnessAssessment, _opinion(), SqlScanRepository
 
 ### Community 45 - "FridgeFoods.tsx"
 Cohesion: 0.40
 Nodes (8): kitchenParts(), Part, partName(), partOf(), pieceOf(), STANDS_FOR, room(), three
 
 ### Community 46 - "useFoodStore.ts"
-Cohesion: 0.05
-Nodes (100): CompartmentBar(), ICON, MixBar(), STATES, compartmentOf(), itemsIn(), sectionForZone(), sectionOf() (+92 more)
+Cohesion: 0.04
+Nodes (124): CompartmentBar(), ICON, MixBar(), STATES, compartmentOf(), itemsIn(), sectionForZone(), sectionOf() (+116 more)
 
-### Community 47 - "theme.ts"
-Cohesion: 0.14
-Nodes (19): doto, metadata, RootLayout(), sans, viewport, applyTheme(), BAR, currentTheme() (+11 more)
+### Community 47 - "Part"
+Cohesion: 0.27
+Nodes (10): bin_(), board(), build(), corner_plant(), floor(), island(), Part, room() (+2 more)
 
-### Community 48 - "inventory/infrastructure/repository.py"
-Cohesion: 0.08
-Nodes (24): Base, created_at(), one_of(), UUIDPk, Household, User, BarcodeProduct, FoodCategory (+16 more)
+### Community 48 - "sqlalchemy"
+Cohesion: 0.06
+Nodes (35): downgrade(), upgrade(), Base, created_at(), one_of(), UUIDPk, Idea, ingredient_json() (+27 more)
 
-### Community 50 - "shopping_router.py"
-Cohesion: 0.08
-Nodes (16): _shopping(), SqlShoppingRepository, ShoppingItemRead, add_item(), _cell(), delete_item(), item_read(), kitchen_activity() (+8 more)
+### Community 50 - "SqlRecordRepository"
+Cohesion: 0.13
+Nodes (9): SqlRecordRepository, _cell(), delete_item(), kitchen_activity(), list_items(), list_suggestions(), waste_report(), waste_report_csv() (+1 more)
 
 ### Community 51 - "application/shopping.py"
-Cohesion: 0.08
-Nodes (19): activity(), suggestions(), waste_report(), Activity, CategoryOutcome, Finished, MemberActivity, MemberOutcome (+11 more)
+Cohesion: 0.09
+Nodes (17): suggestions(), waste_report(), Activity, CategoryOutcome, Finished, MemberOutcome, OutcomeRow, WastedFood (+9 more)
 
 ### Community 52 - "tsconfig"
 Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+10 more)
 
 ### Community 53 - "domain/assistant.py"
-Cohesion: 0.16
-Nodes (12): check_reply(), _keeps(), _kinds(), plain_history(), Reply, visible_so_far(), test_a_list_that_lost_every_figure_loses_its_intro_and_says_why(), test_citations_are_renumbered_and_unknown_ones_dropped() (+4 more)
+Cohesion: 0.11
+Nodes (16): check_reply(), _keeps(), _kinds(), plain_history(), Reply, visible_so_far(), nutrients_of(), parse() (+8 more)
 
 ### Community 55 - "docker-compose"
 Cohesion: 0.11
@@ -468,49 +462,49 @@ Nodes (17): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, interval, retries, te
 Cohesion: 0.15
 Nodes (6): 3. Server-Side Performance (HIGH), Vercel Fluid Compute, lru-cache (node-lru-cache), React.cache(), React Server Components (RSC), Next.js Server Actions
 
-### Community 57 - "devDependencies"
-Cohesion: 0.04
-Nodes (67): eslintConfig, CSP, nextConfig, SECURITY_HEADERS, dependencies, gsap@^3.15.1, @gsap/react@^2.1.2, lucide-react@^1.72.0 (+59 more)
+### Community 57 - "package.json"
+Cohesion: 0.08
+Nodes (30): devDependencies, @hey-api/openapi-ts@^0.99.0, jsdom@^26.1.0, tailwindcss@^4, @tailwindcss/turbopack@^4, @testing-library/react@^16.3.3, @testing-library/user-event@^14.6.14, @types/node@^22.20.7 (+22 more)
 
 ### Community 59 - "UserAccount"
-Cohesion: 0.12
-Nodes (7): Household, Member, new_invite_code(), SqlHouseholdRepository, SqlUserRepository, _to_entity(), test_google_taking_over_an_account_signs_out_its_devices()
+Cohesion: 0.08
+Nodes (14): set_body(), BodyProfile, KcalSuggestion, suggest_kcal(), Member, new_invite_code(), SqlHouseholdRepository, SqlUserRepository (+6 more)
 
 ### Community 60 - "KitchenScene.tsx"
-Cohesion: 0.06
-Nodes (46): Action, actionOf(), aim, BAKED_LIGHT, CameraRig(), ExploreControls(), flat, foodOf() (+38 more)
+Cohesion: 0.05
+Nodes (55): DRACO, Food(), FridgeFoods(), Action, actionOf(), aim, BAKED_LIGHT, CameraRig() (+47 more)
 
 ### Community 61 - "Analysis"
 Cohesion: 0.12
 Nodes (16): 1. Nghiêm trọng nhất: phép đo ở bước 1 không trả lời được câu hỏi ở bước 4, 2. Bước 2 sửa tên món nhưng chưa sửa phần ảnh được chấm, 3. Gemini hỏng mà không ai biết, kể cả trong bảng đo, 4. Số liệu cũ không mô tả app hôm nay, 5. 30-40 ảnh chỉ đủ thấy chênh lệch lớn, 6. Buổi demo có vài chỗ dễ vấp dù mô hình chạy đúng, 7. Kế hoạch chưa nhắc tới việc bắt buộc: báo cáo, Alternatives Weighed (+8 more)
 
 ### Community 62 - "identity/interfaces/router.py"
-Cohesion: 0.07
-Nodes (40): delete_me(), _drop_photos(), google_login(), _household(), join_household(), leave_household(), login(), logout() (+32 more)
+Cohesion: 0.06
+Nodes (52): DishIngredient, change_password(), delete_me(), end_session(), google_login(), _household(), join_household(), leave_household() (+44 more)
 
-### Community 64 - "CLAUDE"
-Cohesion: 0.16
-Nodes (6): Context & Memory Routing (PLAN.md, MEMORY.md, sub-CLAUDE.md), Frontend Tech Stack (Next.js App Router, Tailwind + shadcn/ui, TanStack Query, Zustand, Recharts, next-intl, PWA), Desktop layout (rail, top pill nav, 3D studio split), SFG-Bento-3D-Studio-Mesh design system (v4.3), Typography (Plus Jakarta Sans, Doto hero figure, tabular-nums), create-next-app boilerplate README
+### Community 64 - "SFG-Bento-3D-Studio-Mesh design system (v4.3)"
+Cohesion: 0.09
+Nodes (12): Context & Memory Routing (PLAN.md, MEMORY.md, sub-CLAUDE.md), freshness_routing.json (7 routed classes), Frontend Tech Stack (Next.js App Router, Tailwind + shadcn/ui, TanStack Query, Zustand, Recharts, next-intl, PWA), Color tokens (canvas #F3F3F1, glass cards, ink, lime, status colours), Design components (pill-nav, left-rail, studio-card, pin-badge, segmented-bar, score-card, buttons), Desktop layout (rail, top pill nav, 3D studio split), Fridge Preservation Studio (HealthCard, ExpiringPriority, InventoryList, FridgeMap, PreservationInspector), Mesh cards (mesh-fresh / mesh-ripe / mesh-spoil / mesh-scan) (+4 more)
 
-### Community 65 - "BarcodeLookup"
-Cohesion: 0.08
-Nodes (11): barcode(), BarcodeLookup, valid_gtin(), BarcodeCache, SqlBarcodeCache, lookup_barcode(), test_ai_ideas_once_a_day_then_added_or_dismissed(), ideas() (+3 more)
+### Community 65 - "test_shopping.py"
+Cohesion: 0.09
+Nodes (19): clean(), barcode(), BarcodeLookup, category_from_tags(), valid_gtin(), BarcodeCache, _base(), converted() (+11 more)
 
 ### Community 66 - "linear"
-Cohesion: 0.15
-Nodes (8): checker(), gingham(), grain(), granite(), linear(), noise(), stripes(), wood()
+Cohesion: 0.14
+Nodes (10): checker(), gingham(), grain(), granite(), linear(), material(), noise(), normal_from() (+2 more)
 
 ### Community 67 - "assistant_ai.py"
-Cohesion: 0.08
-Nodes (8): get_assistant(), LangChainAssistant, _messages(), State, system_prompt(), _text(), _tool(), run()
+Cohesion: 0.10
+Nodes (6): get_assistant(), LangChainAssistant, _messages(), State, _text(), _tool()
 
 ### Community 68 - "params.gen"
 Cohesion: 0.18
 Nodes (11): buildClientParams(), buildKeyMap(), extraPrefixes, extraPrefixesMap, Field, Fields, FieldsConfig, KeyMap (+3 more)
 
 ### Community 69 - "SettingsSheet.tsx"
-Cohesion: 0.09
-Nodes (47): @tanstack/react-query@^5.108.0, DeleteAccount(), InstallApp(), Change, bodyOf(), keyBytes(), pushSubscribe(), PushToggle() (+39 more)
+Cohesion: 0.05
+Nodes (64): CSP, nextConfig, SECURITY_HEADERS, Interface, doto, metadata, RootLayout(), sans (+56 more)
 
 ### Community 70 - "AGENTS"
 Cohesion: 0.20
@@ -521,28 +515,28 @@ Cohesion: 0.25
 Nodes (3): better-all library, 1. Eliminating Waterfalls (CRITICAL), React Suspense
 
 ### Community 73 - "bake_lightmap"
-Cohesion: 0.17
-Nodes (6): bake_lightmap(), lightmap_uvs(), material(), meshes(), srgb(), texture()
+Cohesion: 0.20
+Nodes (5): bake_lightmap(), lightmap_uvs(), meshes(), srgb(), texture()
 
-### Community 74 - "useFoodState"
-Cohesion: 0.14
-Nodes (14): catalogListItems(), inventoryConsumeEntry(), inventoryCreateEntry(), inventoryDeleteEntry(), inventoryDiscardEntry(), inventoryUpdateEntry(), catalogListItemsOptions(), catalogListItemsQueryKey() (+6 more)
+### Community 74 - "summary"
+Cohesion: 0.18
+Nodes (7): summary(), DayOutcome, Summary, freshness_score(), is_expiring_soon(), urgency_key(), test_freshness_score_ignores_unassessed()
 
 ### Community 75 - "AGENTS"
 Cohesion: 0.24
 Nodes (3): 2. Bundle Size Optimization (CRITICAL), next/dynamic, Next.js optimizePackageImports
 
-### Community 76 - "_gemini_with"
-Cohesion: 0.38
-Nodes (4): _gemini_with(), _Overloaded, _RateLimited, test_gemini_retries_only_when_overloaded()
+### Community 76 - "YoloDetector"
+Cohesion: 0.24
+Nodes (3): OnnxClassifier, _session(), YoloDetector
 
 ### Community 77 - "rag.py"
-Cohesion: 0.09
-Nodes (6): kitchen_line(), Source, FoodKeeperRetriever, test_kitchen_lines(), test_semantic_fallback_needs_a_close_foodkeeper_chunk(), search()
+Cohesion: 0.08
+Nodes (7): history_of(), profile_text(), title_of(), system_prompt(), FoodKeeperRetriever, send_message(), shopping_names()
 
 ### Community 78 - "AppShell.tsx"
-Cohesion: 0.08
-Nodes (53): ApiStatus(), AppShell(), BottomBar(), BottomSheet(), CartButton(), ExploreBar(), ExploreButton(), MealsPanel() (+45 more)
+Cohesion: 0.09
+Nodes (44): KitchenCanvas, ApiStatus(), AppShell(), BottomBar(), BottomSheet(), CartButton(), ExploreBar(), ExploreButton() (+36 more)
 
 ### Community 79 - "scripts"
 Cohesion: 0.22
@@ -557,16 +551,16 @@ Cohesion: 0.15
 Nodes (21): ActivityRead, BarcodeRead, CatalogItemRead, CategoryOutcomeRead, CategoryRead, DayOutcomeRead, EntryCreate, EntryUpdate (+13 more)
 
 ### Community 83 - "AdvisoryRepository"
-Cohesion: 0.10
-Nodes (19): AdvisoryRepository, calculate_predictions(), calendar(), find_record(), generate_notifications(), list_notifications(), mark_all_read(), mark_read() (+11 more)
+Cohesion: 0.09
+Nodes (16): AdvisoryRepository, calculate_predictions(), calendar(), find_record(), generate_notifications(), list_notifications(), mark_all_read(), mark_read() (+8 more)
 
 ### Community 84 - "SFG Setup & Run Guide"
-Cohesion: 0.22
-Nodes (6): backend/Dockerfile (API image, no .env baked in), pnpm gen:api (OpenAPI -> TypeScript client), PostgreSQL dev DB via docker-compose (pgvector/pgvector:pg16), scripts.seed_data (demo account, 23-item catalog, 9 recipes), SFG Setup & Run Guide, Common errors & troubleshooting
+Cohesion: 0.10
+Nodes (17): Advisory bounded context (FoodKeeper shelf-life, pgvector RAG, recipes), Identity bounded context (OAuth2/JWT, Google login, Household, consent), Inventory bounded context (zones, urgency sort, outcome logging), Notification bounded context (Web Push VAPID, Email reminders), nutrition_foods table, Backend Tech Standards (Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 async), USDA FoodData Central, USDA FoodKeeper (+9 more)
 
 ### Community 85 - "with"
-Cohesion: 0.10
-Nodes (23): steps, steps, steps, id, name, run, uses, with (+15 more)
+Cohesion: 0.12
+Nodes (16): with, build-args, cache, cache-dependency-path, cache-from, cache-to, context, enable-cache (+8 more)
 
 ### Community 87 - "queryKeySerializer.gen"
 Cohesion: 0.48
@@ -577,12 +571,12 @@ Cohesion: 0.10
 Nodes (15): Interface, Invariants, Inventory / Application, Overview, Side Effects, Verification, Inventory, Overview (+7 more)
 
 ### Community 91 - "foodModels.ts"
-Cohesion: 0.11
-Nodes (18): Interface, Area, areasOf(), BY_CATEGORY, CRISPERS, DOOR_BINS, FOOD_MODELS, FoodModel (+10 more)
+Cohesion: 0.13
+Nodes (15): areasOf(), BY_CATEGORY, CRISPERS, DOOR_BINS, FOOD_MODELS, FREEZER, inside, modelOf() (+7 more)
 
-### Community 92 - "TieredVisionInference"
-Cohesion: 0.12
-Nodes (12): Box, OnnxItem, TieredVisionInference, _answer(), _check(), test_a_failed_cross_check_keeps_only_the_surer_boxes(), test_a_hanging_cross_check_is_asked_again(), cross_check() (+4 more)
+### Community 92 - "services"
+Cohesion: 0.22
+Nodes (8): image, restart, services, frontend, volumes, caddy_config, caddy_data, pgdata
 
 ### Community 93 - "pnpm-workspace"
 Cohesion: 0.33
@@ -602,7 +596,7 @@ Nodes (15): Advisory / Application, Interface, Invariants, Overview, Side Effect
 
 ### Community 102 - "cook_router.py"
 Cohesion: 0.08
-Nodes (24): Unavailable, get_cook_writer(), _dish(), ingredient_json(), ingredients_of(), SqlCookRepository, CookIdea, ask_ai() (+16 more)
+Nodes (22): stock_key(), get_cook_writer(), _dish(), SqlCookRepository, CookIdea, ask_ai(), ask_cook_ideas(), cook_meal_draft() (+14 more)
 
 ### Community 103 - "badge-96"
 Cohesion: 0.67
@@ -614,31 +608,35 @@ Nodes (3): SFG PWA App Icon 512px (lime leaf on dark rounded square), Leaf Motif
 
 ### Community 105 - "SqlSessionRepository"
 Cohesion: 0.12
-Nodes (5): ResetCode, Session, SqlSessionRepository, forgot_password(), _mail_reset_code()
+Nodes (6): Device, _first(), ResetCode, Session, SqlSessionRepository, test_a_device_is_named_from_its_user_agent()
 
-### Community 113 - "main.py"
-Cohesion: 0.07
-Nodes (9): BodyLimitMiddleware, RateLimitMiddleware, health(), lifespan(), operation_id(), meals_of_food(), raise_reminders(), start() (+1 more)
+### Community 131 - "advisory/application/use_cases.py"
+Cohesion: 0.06
+Nodes (34): _chain(), is_overloaded(), is_rate_limited(), kitchen_line(), Source, describe(), FoodKeeperRecord, match_record() (+26 more)
 
-### Community 131 - "test_advisory_rules.py"
-Cohesion: 0.10
-Nodes (22): Ingredient, _plain(), predict(), StorageWindow, suggest_zone(), to_days(), _vi_target(), zone_advice() (+14 more)
-
-### Community 148 - "OverviewBento.tsx"
-Cohesion: 0.18
-Nodes (18): HealthCard(), Interface, band(), BANDS, CardHead(), ConsumptionChart(), DOT, flow() (+10 more)
+### Community 148 - "backend"
+Cohesion: 0.25
+Nodes (8): depends_on, env_file, image, restart, volumes, postgres, condition, backend
 
 ### Community 151 - "test_plan.py"
-Cohesion: 0.08
-Nodes (29): check(), Checked, clean(), harmful(), Kitchen, stock_key(), usable(), empty_slots() (+21 more)
+Cohesion: 0.09
+Nodes (25): check(), Checked, clean(), harmful(), Kitchen, usable(), empty_slots(), fill() (+17 more)
 
-### Community 157 - "test_delete_account.py"
-Cohesion: 0.10
-Nodes (23): MealLog, GoogleIdentity, delete_accounts(), _delete(), _id(), test_alone_everything_goes(), test_shared_kitchen_keeps_its_food(), test_the_shared_demo_account_cannot_be_deleted() (+15 more)
+### Community 157 - "test_profile.py"
+Cohesion: 0.06
+Nodes (25): create_access_token(), read_access_token(), GoogleIdentity, SqlAccountData, LocalImageStorage, delete_accounts(), _delete(), _id() (+17 more)
+
+### Community 159 - "open_shelves"
+Cohesion: 0.29
+Nodes (4): herb(), open_shelves(), plant(), pot()
+
+### Community 160 - "steps"
+Cohesion: 0.38
+Nodes (7): steps, steps, steps, id, name, run, uses
 
 ### Community 171 - "meals_router.py"
 Cohesion: 0.05
-Nodes (26): TooManyRequests, Limit, SqlMealRepository, DishDraftRead, DraftIngredientRead, FoodRead, MealCreate, MealDayRead (+18 more)
+Nodes (26): portion(), total(), get_dish_reader(), SqlMealRepository, MealLog, DishDraftRead, FoodRead, MealCreate (+18 more)
 
 ### Community 173 - "Part"
 Cohesion: 0.14
@@ -652,17 +650,13 @@ Nodes (16): AuthToken, BodySerializer, formDataBodySerializer, jsonBodySerialize
 Cohesion: 0.15
 Nodes (8): bottle(), broccoli(), can(), carton(), fridge(), glass_jar(), handle(), pantry_cabinet()
 
-### Community 179 - "KitchenSheet.tsx"
-Cohesion: 0.19
-Nodes (16): Feed(), KIND, Kitchen(), KitchenSheet(), fill(), FILLS, initials(), Who() (+8 more)
-
-### Community 185 - "typing"
-Cohesion: 0.04
-Nodes (29): get_session(), SqlAssistantRepository, _words(), ChatConversation, ChatMessage, ChatSummary, FoodKnowledgeChunk, NutritionFood (+21 more)
+### Community 185 - "SqlAssistantRepository"
+Cohesion: 0.09
+Nodes (8): SqlAssistantRepository, ChatConversation, create_conversation(), delete_conversation(), get_conversation(), list_conversations(), _owned(), _quota()
 
 ### Community 186 - "2-Tier AI Architecture for Fresh Food"
-Cohesion: 0.24
-Nodes (6): AgriFreshNET (vegetable / fruit branch), ai_detections table, freshness_assessments table, Monorepo Structure (ml / backend / frontend), Smart Food Guardian (SFG), /vision/scans API
+Cohesion: 0.13
+Nodes (10): Gemini-backed ObjectDetector / FreshnessClassifier (current), Recognition bounded context (inference jobs, HITL correction), AgriFreshNET (vegetable / fruit branch), ai_detections table, freshness_assessments table, Monorepo Structure (ml / backend / frontend), Smart Food Guardian (SFG), /vision/scans API (+2 more)
 
 ### Community 187 - "bake_lightmap"
 Cohesion: 0.18
@@ -672,45 +666,37 @@ Nodes (6): bake_lightmap(), lightmap_uvs(), material(), meshes(), srgb(), textur
 Cohesion: 0.15
 Nodes (11): board(), build(), corner_plant(), fridge_tower(), herb(), hood(), normal_from(), pot() (+3 more)
 
-### Community 190 - "create_scan"
-Cohesion: 0.19
-Nodes (4): create_scan(), get_scan(), list_scans(), _read()
+### Community 190 - "upload_avatar"
+Cohesion: 0.08
+Nodes (12): _avatar(), delete_avatar(), _drop_photos(), forgot_password(), _mail_reset_code(), upload_avatar(), square(), CloudinaryImageStorage (+4 more)
 
 ### Community 191 - "make_icons.py"
 Cohesion: 0.33
 Nodes (4): Interface, leaf(), main(), tile()
 
-### Community 192 - "Backend DDD Structure (app/modules/<context>/domain|application|infrastructure|interfaces)"
-Cohesion: 0.29
-Nodes (5): Identity bounded context (OAuth2/JWT, Google login, Household, consent), Inventory bounded context (zones, urgency sort, outcome logging), Notification bounded context (Web Push VAPID, Email reminders), Backend Tech Standards (Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 async), Alembic migration workflow
+### Community 192 - "eslint.config.mjs"
+Cohesion: 0.33
+Nodes (5): eslintConfig, eslint@^9, eslint-config-next@16.4.5, eslint, eslint-config-next
 
-### Community 195 - "env.py"
-Cohesion: 0.22
-Nodes (4): do_run_migrations(), run_async_migrations(), run_migrations_offline(), run_migrations_online()
+### Community 195 - "frontend/src/app/privacy"
+Cohesion: 0.33
+Nodes (6): frontend/src/app/privacy, Interface, Invariants, Overview, Side Effects, Verification
 
 ### Community 196 - "UUID"
-Cohesion: 0.10
-Nodes (6): Section, zone_of(), _entries(), _entry(), SqlEntryRepository, test_zone_of_section()
+Cohesion: 0.09
+Nodes (5): Section, zone_of(), _entries(), _entry(), test_zone_of_section()
 
-### Community 201 - "cook_ai.py"
+### Community 200 - "frontend/src/components/fridge"
 Cohesion: 0.33
-Nodes (4): DishGuess, DishList, IngredientGuess, kitchen_text()
+Nodes (5): frontend/src/components/fridge, Invariants, Overview, Side Effects, Verification
 
-### Community 202 - "exceptions.py"
-Cohesion: 0.13
-Nodes (7): domain_error_handler(), DomainError, Forbidden, _message(), payload_too_large_handler(), validation_error_handler(), verify_token()
+### Community 204 - "noise"
+Cohesion: 0.40
+Nodes (4): grain(), granite(), noise(), terrazzo()
 
-### Community 203 - "clean_image"
-Cohesion: 0.25
-Nodes (7): clean_image(), crop(), test_crop_is_the_padded_box(), test_photos_are_resized_to_1920(), test_clean_image_drops_exif_and_applies_rotation(), test_clean_image_refuses_non_images(), test_clean_image_refuses_pixel_bombs()
-
-### Community 204 - "Recognition bounded context (inference jobs, HITL correction)"
-Cohesion: 0.22
-Nodes (4): Gemini-backed ObjectDetector / FreshnessClassifier (current), Recognition bounded context (inference jobs, HITL correction), backend/.env configuration (DATABASE_URL, JWT_SECRET, CORS_ORIGINS, optional keys), Anti-overload limits (daily scan/chat quotas, per-IP rate limits, inference concurrency)
-
-### Community 205 - "FridgeFoods.tsx"
-Cohesion: 0.25
-Nodes (8): @react-three/drei@^10.7.9, @react-three/fiber@^9.8.2, Slot, DRACO, Food(), FridgeFoods(), @react-three/drei, @react-three/fiber
+### Community 205 - "dependencies"
+Cohesion: 0.09
+Nodes (22): dependencies, gsap@^3.15.1, @gsap/react@^2.1.2, lucide-react@^1.72.0, next@16.4.5, next-intl@^4.15.1, postprocessing@^6.39.6, react@19.3.0 (+14 more)
 
 ### Community 214 - "linear"
 Cohesion: 0.20
@@ -728,10 +714,6 @@ Nodes (5): cabinets(), front_x(), front_z(), knob(), range_()
 Cohesion: 0.11
 Nodes (15): Identity, Overview, Subdirectories & Boundaries, Identity / Infrastructure, Interface, Invariants, Overview, Side Effects (+7 more)
 
-### Community 228 - "KitchenAssistant.tsx"
-Cohesion: 0.20
-Nodes (21): Action(), run(), KitchenAssistant(), select(), send(), Pending, readActive(), Reply() (+13 more)
-
 ### Community 229 - "Recognition / Domain"
 Cohesion: 0.11
 Nodes (15): Interface, Invariants, Overview, Recognition / Domain, Side Effects, Verification, Overview, Recognition (+7 more)
@@ -745,12 +727,12 @@ Cohesion: 0.11
 Nodes (15): Notification, Overview, Subdirectories & Boundaries, Interface, Invariants, Notification / Infrastructure, Overview, Side Effects (+7 more)
 
 ### Community 232 - "frontend/src/components/fridge"
-Cohesion: 0.11
-Nodes (14): frontend/src/components, Overview, Subdirectories & Boundaries, Verification, frontend/src/components/fridge, Invariants, Overview, Side Effects (+6 more)
+Cohesion: 0.17
+Nodes (9): frontend/src/components, Overview, Subdirectories & Boundaries, Verification, frontend/src/components/ui, Invariants, Overview, Side Effects (+1 more)
 
-### Community 233 - "UUID"
-Cohesion: 0.04
-Nodes (31): max_body(), digest(), Due, due(), with_meal(), category_from_tags(), lookup(), _keep_crops() (+23 more)
+### Community 233 - "main.py"
+Cohesion: 0.03
+Nodes (42): BodyLimitMiddleware, counted(), max_body(), _refuse(), domain_error_handler(), _message(), payload_too_large_handler(), PayloadTooLarge (+34 more)
 
 ### Community 237 - "bake_lightmap"
 Cohesion: 0.14
@@ -765,68 +747,44 @@ Cohesion: 0.14
 Nodes (12): Interface, Invariants, Overview, Recognition / Infrastructure / AI, Side Effects, Verification, Interface, Invariants (+4 more)
 
 ### Community 240 - "Smart Food Guardian Blueprint"
-Cohesion: 0.14
-Nodes (11): Backend, Overview, Subdirectories & Boundaries, Verification, Global Invariants, Global Side Effects, Local Interface & Invariants, Smart Food Guardian Blueprint (+3 more)
+Cohesion: 0.13
+Nodes (12): Global Invariants, Global Side Effects, Local Interface & Invariants, Smart Food Guardian Blueprint, Subdirectories & System Boundaries, System Overview, System Verification, frontend/scripts (+4 more)
 
 ### Community 242 - "frontend/src/app"
 Cohesion: 0.14
-Nodes (11): frontend/src/app, Invariants, Overview, Side Effects, Verification, frontend/src/app/privacy, Interface, Invariants (+3 more)
+Nodes (9): frontend/src/app, Invariants, Overview, Side Effects, Verification, frontend/src, Overview, Subdirectories & Boundaries (+1 more)
 
 ### Community 243 - "postgres"
 Cohesion: 0.15
 Nodes (13): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, interval, retries, test, timeout, environment (+5 more)
 
-### Community 244 - "frontend/scripts"
-Cohesion: 0.15
-Nodes (9): frontend/scripts, Invariants, Overview, Side Effects, Verification, frontend/src, Overview, Subdirectories & Boundaries (+1 more)
-
 ### Community 245 - "caddy"
-Cohesion: 0.17
-Nodes (12): depends_on, environment, image, ports, restart, volumes, DOMAIN, image (+4 more)
+Cohesion: 0.25
+Nodes (8): depends_on, environment, image, ports, restart, volumes, DOMAIN, caddy
 
 ### Community 246 - "frontend/src/lib/api"
 Cohesion: 0.17
 Nodes (10): frontend/src/lib/api, Interface, Invariants, Overview, Side Effects, Verification, frontend/src/lib, Overview (+2 more)
 
 ### Community 247 - "ci.yml"
-Cohesion: 0.22
-Nodes (8): concurrency, cancel-in-progress, group, name, on, pull_request, push, workflow_dispatch
+Cohesion: 0.20
+Nodes (9): concurrency, cancel-in-progress, group, jobs, name, on, pull_request, push (+1 more)
 
-### Community 248 - "inventory/domain/repositories.py"
-Cohesion: 0.15
-Nodes (8): list_catalog_items(), list_categories(), CatalogItem, Category, CatalogRepository, SqlCatalogRepository, _match(), test_scanned_names_find_their_catalogue_food()
-
-### Community 249 - "LiquidGlass.tsx"
-Cohesion: 0.29
-Nodes (9): big, Box, CHANNELS, displacementMap(), keyOf(), LiquidGlass(), maps, skip() (+1 more)
-
-### Community 250 - "PayloadTooLarge"
-Cohesion: 0.21
-Nodes (4): counted(), _refuse(), PayloadTooLarge, bucket()
-
-### Community 252 - "add_meal"
-Cohesion: 0.15
-Nodes (8): portion(), same_food(), streak(), total(), _words(), test_a_match_must_name_the_same_food(), test_portion_and_total_come_from_usda_per_100g(), test_streak_counts_days_in_a_row_up_to_today()
-
-### Community 253 - "fooddata.py"
-Cohesion: 0.23
-Nodes (5): nutrients_of(), parse(), read(), main(), test_fooddata_parser_keeps_known_nutrients_per_100_g()
-
-### Community 254 - "domain/shopping.py"
-Cohesion: 0.31
-Nodes (5): _base(), converted(), merged(), test_amounts_convert_only_within_their_kind(), test_merged_sums_units_that_convert()
+### Community 252 - "with_usda"
+Cohesion: 0.33
+Nodes (4): same_food(), _words(), with_usda(), test_a_match_must_name_the_same_food()
 
 ### Community 255 - "Dish"
 Cohesion: 0.09
-Nodes (12): CookIngredient, Dish, GeminiCookWriter, _coming(), menu_of(), _eaten(), dish(), test_ideas_and_saved() (+4 more)
+Nodes (11): Unavailable, Dish, scaled(), meal_of(), _eaten(), test_ideas_and_saved(), dishes(), test_other_number_of_people() (+3 more)
 
 ### Community 259 - "frontend/src/app/version"
 Cohesion: 0.25
 Nodes (7): frontend/src/app/version, Interface, Invariants, Overview, Side Effects, Verification, GET()
 
 ### Community 260 - "frontend/src/components/canvas"
-Cohesion: 0.25
-Nodes (7): frontend/src/components/canvas, Invariants, Overview, Side Effects, Verification, Grade(), NoNegative
+Cohesion: 0.17
+Nodes (11): frontend/src/components/canvas, Interface, Invariants, Overview, Side Effects, Verification, Area, FoodModel (+3 more)
 
 ### Community 261 - "Advisory / Domain"
 Cohesion: 0.29
@@ -857,12 +815,12 @@ Cohesion: 0.33
 Nodes (6): Interface, Invariants, Overview, Recognition / Application, Side Effects, Verification
 
 ### Community 269 - "Deploy Smart Food Guardian lên VPS"
-Cohesion: 0.13
-Nodes (12): 1. Chuẩn bị trên máy bạn, 2. Cài đặt VPS (chỉ làm một lần), 3. Chạy script cài đặt, 4. Đưa file `.env` và model lên VPS, 5. Khai báo cho GitHub, 6. Deploy lần đầu, Deploy Smart Food Guardian lên VPS, Việc hằng ngày (+4 more)
+Cohesion: 0.25
+Nodes (8): 1. Chuẩn bị trên máy bạn, 2. Cài đặt VPS (chỉ làm một lần), 3. Chạy script cài đặt, 4. Đưa file `.env` và model lên VPS, 5. Khai báo cho GitHub, 6. Deploy lần đầu, Deploy Smart Food Guardian lên VPS, Việc hằng ngày
 
 ### Community 270 - "env"
-Cohesion: 0.33
-Nodes (6): env, AUTH_DEV_FALLBACK, DATABASE_URL, ENV, JWT_SECRET, UV_PYTHON
+Cohesion: 0.22
+Nodes (9): env, runs-on, services, AUTH_DEV_FALLBACK, DATABASE_URL, ENV, JWT_SECRET, UV_PYTHON (+1 more)
 
 ### Community 271 - "deploy"
 Cohesion: 0.25
@@ -873,16 +831,16 @@ Cohesion: 0.25
 Nodes (8): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, env, image, options, ports, postgres
 
 ### Community 273 - "Scripts"
-Cohesion: 0.33
-Nodes (6): Interface, Invariants, Overview, Scripts, Side Effects, Verification
+Cohesion: 0.17
+Nodes (10): Backend, Overview, Subdirectories & Boundaries, Verification, Interface, Invariants, Overview, Scripts (+2 more)
 
 ### Community 274 - "deploy"
-Cohesion: 0.33
+Cohesion: 0.25
 Nodes (6): deploy, Interface, Invariants, Overview, Side Effects, Verification
 
 ### Community 275 - "frontend"
-Cohesion: 0.22
-Nodes (10): defaults, runs-on, services, run, defaults, runs-on, jobs, backend (+2 more)
+Cohesion: 0.33
+Nodes (6): defaults, run, defaults, runs-on, frontend, working-directory
 
 ### Community 276 - "frontend"
 Cohesion: 0.33
@@ -898,23 +856,23 @@ Nodes (5): frontend/src/store, Invariants, Overview, Side Effects, Verification
 
 ## Knowledge Gaps
 - **54 isolated node(s):** `backend`, `Leaf Motif (fresh food symbol)`, `PWA Push Notification Badge`, `Leaf Motif (freshness symbol)`, `Lime-on-Dark Brand Palette` (+49 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1655 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **141 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1692 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **157 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Bento + 3D Studio (v4) layout rules` connect `CLAUDE` to `KitchenScene.tsx`?**
-  _High betweenness centrality (0.328) - this node is a cross-community bridge._
+- **Why does `Bento + 3D Studio (v4) layout rules` connect `SFG-Bento-3D-Studio-Mesh design system (v4.3)` to `KitchenScene.tsx`?**
+  _High betweenness centrality (0.323) - this node is a cross-community bridge._
 - **What connects `backend`, `Leaf Motif (fresh food symbol)`, `PWA Push Notification Badge` to the rest of the system?**
   _54 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `generated/index.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.01528799019607843 - nodes in this community are weakly interconnected._
-- **Why does `build_kitchen_scene.py (Blender-generated 3D kitchen GLB)` connect `CLAUDE` to `build_kitchen_scene.py`?**
-  _High betweenness centrality (0.324) - this node is a cross-community bridge._
+  _Cohesion score 0.010552736694375472 - nodes in this community are weakly interconnected._
+- **Why does `build_kitchen_scene.py (Blender-generated 3D kitchen GLB)` connect `SFG-Bento-3D-Studio-Mesh design system (v4.3)` to `build_kitchen_scene.py`?**
+  _High betweenness centrality (0.323) - this node is a cross-community bridge._
 - **Should `react-query.gen.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.011298191555702285 - nodes in this community are weakly interconnected._
-- **Why does `frontend/scripts` connect `frontend/scripts` to `make_icons.py`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+  _Cohesion score 0.00987627523334057 - nodes in this community are weakly interconnected._
+- **Why does `frontend/scripts` connect `Smart Food Guardian Blueprint` to `make_icons.py`?**
+  _High betweenness centrality (0.065) - this node is a cross-community bridge._
 - **Should `draco_wasm_wrapper.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06963645673323093 - nodes in this community are weakly interconnected._
