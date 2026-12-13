@@ -60,7 +60,7 @@ describe("Providers", () => {
     await shoppingAddItem({ body: { name: "Milk", quantity: 1, unit: "pcs" } as never });
     await waitFor(() => expect(useToasts.getState().list.some((t) => t.text === "Database down")).toBe(true));
     setSignedIn(true);
-    mockApi({ "GET /shopping/items": status(401, { detail: "Not signed in" }) });
+    mockApi({ "GET /shopping/items": status(401, { detail: "Not signed in" }), "POST /auth/refresh": status(401) });
     await shoppingListItems();
     expect(isSignedIn()).toBe(false);
   });

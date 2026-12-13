@@ -158,17 +158,151 @@
         }
       }
     },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Refresh",
+        "description": "Renew the access cookie with the refresh cookie, which is swapped for a new one. 401: sign in again.",
+        "operationId": "auth_refresh",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/options": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Options",
+        "description": "What the sign-in screen can offer on this server.",
+        "operationId": "auth_options",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Forgot Password",
+        "description": "Mail a 6-digit code that works for 15 minutes. The answer is the same, and as fast, whether or not the email has\nan account: the rest happens after it. At most 5 codes per email an hour.",
+        "operationId": "auth_forgot_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Reset Password",
+        "description": "Set a new password with the mailed code and sign in; every other device is signed out. 5 wrong codes cancel it.",
+        "operationId": "auth_reset_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/logout": {
       "post": {
         "tags": [
           "auth"
         ],
         "summary": "Logout",
-        "description": "Sign the browser out: the session cookie is cleared (a script cannot do it, the cookie is httpOnly).",
+        "description": "Sign the browser out: its session is deleted, so a copy of the refresh token is worth nothing, and the cookies are\ncleared (a script cannot do it, they are httpOnly).",
         "operationId": "auth_logout",
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -4350,12 +4484,26 @@
         ],
         "title": "ArrangedRead"
       },
+      "AuthOptions": {
+        "properties": {
+          "password_reset": {
+            "type": "boolean",
+            "title": "Password Reset",
+            "description": "The server can mail a reset code, so the app may offer Forgot password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password_reset"
+        ],
+        "title": "AuthOptions"
+      },
       "AuthResponse": {
         "properties": {
           "access_token": {
             "type": "string",
             "title": "Access Token",
-            "description": "JWT for API clients (`Authorization: Bearer <token>`); the web app uses the httpOnly session cookie set with it"
+            "description": "JWT for API clients (`Authorization: Bearer <token>`), valid for 15 minutes; the web app uses the httpOnly cookies set with it"
           },
           "token_type": {
             "type": "string",
@@ -6163,6 +6311,22 @@
           "quantity"
         ],
         "title": "FoodUse"
+      },
+      "ForgotPasswordRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 120,
+            "format": "email",
+            "title": "Email",
+            "description": "Login email of the account"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "ForgotPasswordRequest"
       },
       "FreshnessEventRead": {
         "properties": {
@@ -8145,6 +8309,37 @@
           "password"
         ],
         "title": "RegisterRequest"
+      },
+      "ResetPasswordRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 120,
+            "format": "email",
+            "title": "Email",
+            "description": "Login email of the account"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "description": "The 6 digits from the mail"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Password",
+            "description": "The new password: 8-64 characters, no space at the start or end"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "code",
+          "password"
+        ],
+        "title": "ResetPasswordRequest"
       },
       "ScanItemRead": {
         "properties": {

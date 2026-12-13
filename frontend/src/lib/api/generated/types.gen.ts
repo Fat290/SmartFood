@@ -171,13 +171,25 @@ export type ArrangedRead = {
 };
 
 /**
+ * AuthOptions
+ */
+export type AuthOptions = {
+    /**
+     * Password Reset
+     *
+     * The server can mail a reset code, so the app may offer Forgot password
+     */
+    password_reset: boolean;
+};
+
+/**
  * AuthResponse
  */
 export type AuthResponse = {
     /**
      * Access Token
      *
-     * JWT for API clients (`Authorization: Bearer <token>`); the web app uses the httpOnly session cookie set with it
+     * JWT for API clients (`Authorization: Bearer <token>`), valid for 15 minutes; the web app uses the httpOnly cookies set with it
      */
     access_token: string;
     /**
@@ -1283,6 +1295,18 @@ export type FoodUse = {
      * In the entry's unit
      */
     quantity: number;
+};
+
+/**
+ * ForgotPasswordRequest
+ */
+export type ForgotPasswordRequest = {
+    /**
+     * Email
+     *
+     * Login email of the account
+     */
+    email: string;
 };
 
 /**
@@ -2572,6 +2596,30 @@ export type RegisterRequest = {
 };
 
 /**
+ * ResetPasswordRequest
+ */
+export type ResetPasswordRequest = {
+    /**
+     * Email
+     *
+     * Login email of the account
+     */
+    email: string;
+    /**
+     * Code
+     *
+     * The 6 digits from the mail
+     */
+    code: string;
+    /**
+     * Password
+     *
+     * The new password: 8-64 characters, no space at the start or end
+     */
+    password: string;
+};
+
+/**
  * ScanItemRead
  */
 export type ScanItemRead = {
@@ -3637,12 +3685,112 @@ export type AuthGoogleLoginResponses = {
 
 export type AuthGoogleLoginResponse = AuthGoogleLoginResponses[keyof AuthGoogleLoginResponses];
 
+export type AuthRefreshData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/refresh';
+};
+
+export type AuthRefreshErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthRefreshError = AuthRefreshErrors[keyof AuthRefreshErrors];
+
+export type AuthRefreshResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AuthRefreshResponse = AuthRefreshResponses[keyof AuthRefreshResponses];
+
+export type AuthOptionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/options';
+};
+
+export type AuthOptionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthOptions;
+};
+
+export type AuthOptionsResponse = AuthOptionsResponses[keyof AuthOptionsResponses];
+
+export type AuthForgotPasswordData = {
+    body: ForgotPasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/forgot-password';
+};
+
+export type AuthForgotPasswordErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthForgotPasswordError = AuthForgotPasswordErrors[keyof AuthForgotPasswordErrors];
+
+export type AuthForgotPasswordResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AuthForgotPasswordResponse = AuthForgotPasswordResponses[keyof AuthForgotPasswordResponses];
+
+export type AuthResetPasswordData = {
+    body: ResetPasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/reset-password';
+};
+
+export type AuthResetPasswordErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthResetPasswordError = AuthResetPasswordErrors[keyof AuthResetPasswordErrors];
+
+export type AuthResetPasswordResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthResponse;
+};
+
+export type AuthResetPasswordResponse = AuthResetPasswordResponses[keyof AuthResetPasswordResponses];
+
 export type AuthLogoutData = {
     body?: never;
     path?: never;
     query?: never;
     url: '/api/v1/auth/logout';
 };
+
+export type AuthLogoutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthLogoutError = AuthLogoutErrors[keyof AuthLogoutErrors];
 
 export type AuthLogoutResponses = {
     /**

@@ -19,7 +19,7 @@ export async function quietly<T>(run: () => Promise<T>): Promise<T> {
 // Requests that say nothing on success (reads, background work, each −/+ step) or whose own screen shows the result
 const QUIET = [/^\/auth\/logout$/, /^\/advisory\//, /^\/assistant\//, /^\/push\//, /^\/recipes\//, /^\/vision\/scans$/, /^\/predictions\//];
 // Requests whose screen already shows the failure in place (an empty result card, the chat bubble, the scan status)
-const OWN_ERROR = [/^\/meals\/analyze$/, /^\/recipes\//, /^\/assistant\//, /^\/vision\/scans$/];
+const OWN_ERROR = [/^\/meals\/analyze$/, /^\/recipes\//, /^\/assistant\//, /^\/vision\/scans$/, /^\/auth\/(?!logout)/];
 
 /** What to tell the user after a write of the API succeeded: your own action, worded in the "toast" messages. */
 export function successNotice(method: string, path: string, body: unknown, data: Data): Notice | null {
@@ -28,6 +28,7 @@ export function successNotice(method: string, path: string, body: unknown, data:
   const ok = (key: string, values: Record<string, string | number> = { name }): Notice => ({ tone: "ok", key: `toast.${key}`, values });
   const is = (m: string, re: RegExp) => method === m && re.test(path);
   if (method === "POST" && /^\/auth\/(login|register|google)$/.test(path)) return ok("signedIn");
+  if (path === "/auth/reset-password") return ok("passwordReset");
   if (path === "/users/me/delete") return ok("accountDeleted");
   if (is("POST", /^\/inventory\/entries$/)) return ok("stockAdded");
   if (is("PATCH", /^\/inventory\/entries\/[^/]+$/)) return ok("stockUpdated");

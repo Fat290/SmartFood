@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { API_URL } from "@/lib/api/client-config";
+import { API_URL, renewSession } from "@/lib/api/client-config";
 import { householdsReadHouseholdOptions, usersReadMeOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { toast } from "@/lib/toast";
 
@@ -11,7 +11,9 @@ type Change = { area: "stock" | "shopping" | "household" | "plan"; action: strin
 
 /** Keeps every member's app live (2026-11-27): a change anyone in the kitchen makes reloads the data at once, and a
  * change by someone else shows as a note at the top right. The browser's EventSource
- * reconnects on its own; each reconnect reloads everything, so nothing missed while offline stays stale. */
+ * reconnects on its own, except after an error answer (the 15-minute access token ran out, or the server is restarting):
+ * then the session is renewed and the stream opened again here. Each reconnect reloads everything, so nothing missed
+ * while offline stays stale. */
 export function KitchenSync() {
   const queryClient = useQueryClient();
   const home = useQuery(householdsReadHouseholdOptions());
@@ -26,13 +28,22 @@ export function KitchenSync() {
   // One stream per kitchen: joining or leaving one opens the new kitchen's stream
   useEffect(() => {
     if (!homeId) return;
-    const source = new EventSource(`${API_URL}/api/v1/households/me/events`, { withCredentials: true });
+    let source: EventSource;
     let opened = false;
-    source.onopen = () => {
+    let retry: ReturnType<typeof setTimeout>;
+    let left = false;
+    const onopen = () => {
       if (opened) void queryClient.invalidateQueries(); // back after a drop: catch up
       opened = true;
     };
-    source.onmessage = (m) => {
+    const onerror = () => {
+      if (source.readyState !== EventSource.CLOSED) return; // the browser is already trying again
+      retry = setTimeout(async () => {
+        await renewSession().catch(() => null);
+        if (!left) open();
+      }, 5000);
+    };
+    const onmessage = (m: MessageEvent<string>) => {
       void queryClient.invalidateQueries();
       const c = JSON.parse(m.data) as Change;
       const own = c.by === people.current.me;
@@ -45,7 +56,16 @@ export function KitchenSync() {
       const who = people.current.names.get(c.by);
       toast({ tone: "info", key: `sync.${c.area}.${c.action}`, values: { who: who ?? "", name: c.name ?? "", count: c.count ?? 0 }, who });
     };
-    return () => source.close();
+    const open = () => {
+      source = new EventSource(`${API_URL}/api/v1/households/me/events`, { withCredentials: true });
+      Object.assign(source, { onopen, onerror, onmessage });
+    };
+    open();
+    return () => {
+      left = true;
+      clearTimeout(retry);
+      source.close();
+    };
   }, [homeId, queryClient]);
 
   return null;

@@ -65,6 +65,8 @@ vi.mock("@/components/canvas/KitchenCanvas", () => ({ KitchenCanvas: () => null 
 /** The live kitchen feed (KitchenSync): tests push events with FakeEventSource.last.emit(data). */
 export class FakeEventSource {
   static last: FakeEventSource | null = null;
+  static CLOSED = 2;
+  readyState = 1;
   onmessage: ((e: MessageEvent) => void) | null = null;
   onerror: (() => void) | null = null;
   constructor(public url: string) {

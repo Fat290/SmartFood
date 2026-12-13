@@ -133,6 +133,23 @@ describe("AppShell", () => {
     expect(useToasts.getState().list.filter((t) => t.key === "sync.stock.reminded").map((t) => t.values)).toEqual([{ name: "Milk, Eggs", count: 2 }]);
   });
 
+  it("renews the session and opens the live feed again after an error answer closed it", async () => {
+    const calls = mockApi({ ...readRoutes(), "POST /auth/refresh": undefined });
+    const { unmount } = renderApp(<AppShell />);
+    await waitFor(() => expect(FakeEventSource.last).toBeTruthy());
+    const first = FakeEventSource.last!;
+    vi.useFakeTimers();
+    act(() => first.onerror!()); // a dropped line: the browser reconnects by itself
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(FakeEventSource.last).toBe(first);
+    first.readyState = FakeEventSource.CLOSED;
+    act(() => first.onerror!());
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(calls.filter((c) => c.path === "/auth/refresh")).toHaveLength(1);
+    expect(FakeEventSource.last).not.toBe(first);
+    unmount();
+  });
+
   it("says when the server cannot be reached and retries", async () => {
     mockApi({ ...readRoutes(), "GET /inventory/entries": () => Promise.reject(new TypeError("Failed to fetch")) });
     const user = userEvent.setup();
