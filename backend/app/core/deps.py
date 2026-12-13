@@ -30,6 +30,8 @@ _bearer = HTTPBearer(auto_error=False)
 # The browser's session: the same JWT in an httpOnly cookie set at sign-in, so page scripts never see it (an XSS
 # cannot read and send it elsewhere). SameSite=Lax keeps it off cross-site POST/PATCH/DELETE (CSRF)
 SESSION_COOKIE = "sfg_session"
+# Renews it (identity/application/sessions.py). The browser sends this one to /auth only
+REFRESH_COOKIE = "sfg_refresh"
 
 
 async def get_current_user_id(

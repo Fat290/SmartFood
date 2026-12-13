@@ -16,7 +16,10 @@ class Settings(BaseSettings):
     timezone: str = "Asia/Ho_Chi_Minh"
     database_url: str
     jwt_secret: str
-    jwt_expire_minutes: int = 60 * 24 * 7
+    # The access token is short: it cannot be taken back. The refresh token renews it and lives in the database, where
+    # signing out deletes it; each use starts its days again, so only a browser unused that long signs in again
+    jwt_expire_minutes: int = 15
+    refresh_expire_days: int = 30
     cors_origins: list[str] = []
     # Dev only: also allow origins matching this regex, e.g. a phone on the Wi-Fi opening http://192.168.x.x:3000
     cors_origin_regex: str | None = None
@@ -25,6 +28,12 @@ class Settings(BaseSettings):
     demo_user_email: str = "demo@example.com"
     # Google sign-in: the OAuth web client id (same value as the frontend's NEXT_PUBLIC_GOOGLE_CLIENT_ID); empty = off
     google_client_id: str | None = None
+    # Mail for the password-reset code (STARTTLS). Gmail: a 16-letter app password, no spaces, not the account's own.
+    # Empty user or password = no "Forgot password" in production; in development the code goes to the server log
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
 
     # Recognition (vision). Empty keys fall back: no GEMINI_API_KEY -> mock inference, no CLOUDINARY_URL -> local files
     gemini_api_key: str | None = None

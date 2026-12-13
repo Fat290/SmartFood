@@ -6,6 +6,8 @@ from app.modules.advisory.infrastructure.models import EMBEDDING_DIM
 TABLES = {
     "households",
     "users",
+    "auth_sessions",
+    "password_resets",
     "chat_conversations",
     "chat_messages",
     "chat_summaries",

@@ -111,6 +111,7 @@ Sao chép từ `backend/.env.example`. Không bao giờ commit file `.env`.
 | `GEMINI_MODEL` | Mặc định `gemini-3.5-flash-lite` |
 | `CLOUDINARY_URL` | Ảnh quét lưu ở `backend/media/`, server dev phục vụ tại `/media` |
 | `GOOGLE_CLIENT_ID` | Ẩn nút đăng nhập Google (phải trùng với `NEXT_PUBLIC_GOOGLE_CLIENT_ID` của frontend) |
+| `SMTP_USER`, `SMTP_PASSWORD` | Bản deploy ẩn "Quên mật khẩu"; ở máy dev mã 6 số được ghi vào log server. Với Gmail: địa chỉ Gmail và mật khẩu ứng dụng 16 chữ, viết liền (Tài khoản Google > Bảo mật > Xác minh 2 bước > Mật khẩu ứng dụng) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Không có Web Push, nhắc nhở chỉ hiện trong app. Tạo khoá: `uv run python -m scripts.gen_vapid` |
 | `AUTH_DEV_FALLBACK` | `.env.example` đặt `true` cho dev: request không có token được tính là tài khoản demo. Khi deploy phải đặt `false` (app từ chối khởi động nếu `ENV=production` mà biến này là `true`) |
 | `TIMEZONE` | Mặc định `Asia/Ho_Chi_Minh`, dùng cho "hôm nay", lịch và nhắc nhở |

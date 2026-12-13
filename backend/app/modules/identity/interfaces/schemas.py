@@ -43,6 +43,20 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128, description="Account password")
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: Email = Field(..., description="Login email of the account")
+
+
+class ResetPasswordRequest(BaseModel):
+    email: Email = Field(..., description="Login email of the account")
+    code: str = Field(..., pattern=r"^[0-9]{6}$", description="The 6 digits from the mail")
+    password: NewPassword = Field(..., description="The new password: 8-64 characters, no space at the start or end")
+
+
+class AuthOptions(BaseModel):
+    password_reset: bool = Field(..., description="The server can mail a reset code, so the app may offer Forgot password")
+
+
 class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -98,7 +112,7 @@ class JoinRequest(BaseModel):
 
 
 class AuthResponse(BaseModel):
-    access_token: str = Field(..., description="JWT for API clients (`Authorization: Bearer <token>`); the web app uses the httpOnly session cookie set with it")
+    access_token: str = Field(..., description="JWT for API clients (`Authorization: Bearer <token>`), valid for 15 minutes; the web app uses the httpOnly cookies set with it")
     token_type: str = Field("bearer", description="Always `bearer`")
     user: UserRead = Field(..., description="The signed-in user")
 

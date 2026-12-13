@@ -9,7 +9,7 @@ from app.core.exceptions import (
     NotFound,
     Unauthorized,
 )
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import hash_password, verify_password
 from app.modules.identity.domain.entities import (
     GoogleIdentity,
     Household,
@@ -22,6 +22,7 @@ from app.modules.identity.domain.repositories import (
     HouseholdRepository,
     UserRepository,
 )
+from app.modules.identity.domain.sessions import SessionRepository
 
 # Ports to the inventory context (same transaction, no commit):
 # give a new household its default fridge and pantry
@@ -48,28 +49,32 @@ async def _new_account(
 
 async def register(
     users: UserRepository, households: HouseholdRepository, init_storage: StorageInitializer, full_name: str, email: str, password: str
-) -> tuple[UserAccount, str]:
+) -> UserAccount:
     email = email.lower()
     if await users.get_by_email(email):
         raise Conflict("An account with this email already exists")
     user = await _new_account(users, households, init_storage, full_name, email, hash_password(password))
     await users.commit()
-    return user, create_access_token(user.id)
+    return user
 
 
-async def login(users: UserRepository, email: str, password: str) -> tuple[UserAccount, str]:
+async def login(users: UserRepository, email: str, password: str) -> UserAccount:
     user = await users.get_by_email(email.lower())
     # One message for every case (unknown email, Google-only account, wrong password): it does not tell which emails exist
     if user is None or user.password_hash is None or not verify_password(password, user.password_hash):
         raise Unauthorized("Wrong email or password")
-    return user, create_access_token(user.id)
+    return user
 
 
 async def google_login(
-    users: UserRepository, households: HouseholdRepository, init_storage: StorageInitializer, google: GoogleIdentity
-) -> tuple[UserAccount, str]:
+    users: UserRepository,
+    households: HouseholdRepository,
+    sessions: SessionRepository,
+    init_storage: StorageInitializer,
+    google: GoogleIdentity,
+) -> UserAccount:
     """Sign in with a verified Google identity. An existing account with the same (Google-verified) email is linked
-    to it and loses its unverified password; otherwise a new account without a password is created."""
+    to it and loses its unverified password and open sessions; otherwise a new account without a password is created."""
     user = await users.get_by_google_sub(google.sub)
     if user is None:
         user = await users.get_by_email(google.email)
@@ -77,13 +82,15 @@ async def google_login(
             if user.google_sub is not None:
                 raise Conflict("This email is linked to another Google account")
             # Registration never verified the email, Google just did: a password set by whoever registered first
-            # could belong to someone else (pre-account takeover), so it stops working
+            # could belong to someone else (pre-account takeover), so it stops working,
+            # and so does every device signed in with it
             await users.update(user.id, {"google_sub": google.sub, "password_hash": None})
+            await sessions.delete_all(user.id)
         else:
             user = await _new_account(users, households, init_storage, google.name, google.email, None, google.sub)
         await users.commit()
         user = await get_me(users, user.id)  # re-read: the link above changed the row
-    return user, create_access_token(user.id)
+    return user
 
 
 async def get_me(users: UserRepository, user_id: uuid.UUID) -> UserAccount:

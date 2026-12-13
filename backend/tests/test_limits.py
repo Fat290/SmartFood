@@ -13,13 +13,19 @@ from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
 from app.core import rate_limit
-from app.core.body_limit import DEFAULT_MAX, MULTIPART_SLACK
+from app.core.body_limit import DEFAULT_MAX, MULTIPART_SLACK, max_body
 from app.core.config import settings
+from app.main import app
 from app.modules.inventory.domain.entities import Unit
 from app.modules.inventory.infrastructure.models import UNITS
 from app.modules.recognition.infrastructure.images import MAX_SIDE, clean_image
 from tests.accounts import delete_accounts
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
+
+
+class AnyId(dict[str, str]):
+    def __missing__(self, key: str) -> str:
+        return str(uuid.uuid4())
 
 
 def test_unit_whitelist_matches_the_database_check() -> None:
@@ -36,6 +42,8 @@ def test_photos_are_resized_to_1920() -> None:
 
 def test_rate_limit_buckets() -> None:
     assert rate_limit.bucket("POST", "/api/v1/auth/login") == "auth"
+    assert rate_limit.bucket("POST", "/api/v1/auth/forgot-password") == "reset"
+    assert rate_limit.bucket("POST", "/api/v1/auth/refresh") == "default"  # every open app renews every 15 minutes
     assert rate_limit.bucket("POST", "/api/v1/vision/scans") == "heavy"
     assert rate_limit.bucket("POST", f"/api/v1/assistant/conversations/{uuid.uuid4()}/messages") == "heavy"
     assert rate_limit.bucket("POST", "/api/v1/recipes/suggest") == "heavy"
@@ -74,6 +82,16 @@ async def test_oversized_bodies_are_refused_with_413(client: httpx.AsyncClient) 
 
     r = await client.post("/auth/login", content=chunks(), headers={"content-type": "application/json"})
     assert r.status_code == 413, r.text
+
+
+def test_every_photo_route_takes_a_full_size_photo() -> None:
+    """Read from the API schema, so a new upload route left at the 1 MiB limit of JSON bodies fails here."""
+    paths = app.openapi()["paths"].items()
+    uploads = [p for p, item in paths if "multipart/form-data" in item.get("post", {}).get("requestBody", {}).get("content", {})]
+    assert len(uploads) >= 4
+    for path in uploads:
+        assert max_body("POST", path.format_map(AnyId())) == settings.scan_max_bytes + MULTIPART_SLACK, path
+    assert max_body("POST", "/api/v1/meals") == max_body("GET", "/api/v1/vision/scans") == DEFAULT_MAX
 
 
 async def test_validation_errors_are_readable_and_never_echo_the_input(client: httpx.AsyncClient) -> None:  # noqa: F811

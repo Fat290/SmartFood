@@ -46,7 +46,7 @@ async def test_web_session_is_an_httponly_cookie(client: httpx.AsyncClient) -> N
             assert (await forged.get("/users/me")).status_code == 401
 
         out = await client.post("/auth/logout")
-        assert out.status_code == 204 and "max-age=0" in out.headers["set-cookie"].lower()  # the browser drops it
+        assert out.status_code == 204 and all("max-age=0" in c.lower() for c in out.headers.get_list("set-cookie"))
         assert SESSION_COOKIE not in client.cookies
     finally:
         await delete_accounts(email)

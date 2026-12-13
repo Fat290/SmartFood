@@ -41,6 +41,7 @@ Chạy trên máy bạn, ở thư mục gốc `d:\DOANTN\apps`:
    - `POSTGRES_PASSWORD`: chạy `openssl rand -hex 24`.
    - `JWT_SECRET`: chạy `openssl rand -hex 32`.
    - `GEMINI_API_KEY`, `CLOUDINARY_URL`, `GOOGLE_CLIENT_ID`, `VAPID_*`: lấy từ `backend/.env` đang dùng ở máy bạn.
+   - `SMTP_USER`, `SMTP_PASSWORD`: địa chỉ Gmail và mật khẩu ứng dụng 16 chữ, viết liền; để trống thì app ẩn "Quên mật khẩu".
 2. Chép lên VPS:
    ```powershell
    scp -i $HOME\.ssh\sfg_deploy d:\sfg.env deploy@<IP>:sfg/.env

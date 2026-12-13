@@ -38,6 +38,8 @@ class Limit:
 # Per client IP and minute, on top of the per-user daily quotas above (uvicorn takes the IP from X-Forwarded-For
 # only when the proxy's address is in FORWARDED_ALLOW_IPS)
 _AUTH_PATHS = {"/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/google"}
+# Counted apart from signing in: whoever gets here has usually just spent those tries on a wrong password
+_RESET_PATHS = {"/api/v1/auth/forgot-password", "/api/v1/auth/reset-password"}
 # The model calls: a photo analysis, a recipe ranking over the whole stock, an assistant reply (Gemini)
 _HEAVY = re.compile(r"^/api/v1/(vision/scans|meals/analyze|recipes/(suggest|plan)|assistant/conversations/[^/]+/messages)$")
 
@@ -48,6 +50,8 @@ def bucket(method: str, path: str) -> str | None:
         return None
     if method == "POST" and path in _AUTH_PATHS:
         return "auth"
+    if method == "POST" and path in _RESET_PATHS:
+        return "reset"
     if method == "POST" and _HEAVY.match(path):
         return "heavy"
     return "default"
@@ -58,6 +62,7 @@ class RateLimitMiddleware:
         self.app = app
         self.limits = {
             "auth": Limit(settings.rate_limit_auth_per_minute, 60, "Too many sign-in attempts from this network; wait a minute"),
+            "reset": Limit(settings.rate_limit_auth_per_minute, 60, "Too many password resets from this network; wait a minute"),
             "heavy": Limit(settings.rate_limit_heavy_per_minute, 60, "Too many AI requests from this network; wait a minute"),
             "default": Limit(settings.rate_limit_default_per_minute, 60, "Too many requests from this network; wait a minute"),
         }
