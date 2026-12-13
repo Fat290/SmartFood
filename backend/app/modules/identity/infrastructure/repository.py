@@ -1,10 +1,13 @@
 import uuid
+from dataclasses import asdict
 from typing import Any
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.identity.domain.body import BodyProfile
 from app.modules.identity.domain.entities import (
     Household,
     HouseholdRole,
@@ -12,8 +15,8 @@ from app.modules.identity.domain.entities import (
     UserAccount,
     new_invite_code,
 )
+from app.modules.identity.infrastructure.models import BodyRow, User
 from app.modules.identity.infrastructure.models import Household as HouseholdRow
-from app.modules.identity.infrastructure.models import User
 
 
 def _to_entity(row: User) -> UserAccount:
@@ -30,6 +33,7 @@ def _to_entity(row: User) -> UserAccount:
         created_at=row.created_at,
         reminder_days_before=row.reminder_days_before,
         reminder_hour=row.reminder_hour,
+        avatar_url=row.avatar_url,
     )
 
 
@@ -69,6 +73,21 @@ class SqlUserRepository:
     async def update(self, user_id: uuid.UUID, values: dict[str, Any]) -> None:
         await self.session.execute(update(User).where(User.id == user_id).values(**values))
 
+    async def body(self, user_id: uuid.UUID) -> BodyProfile:
+        row = await self.session.get(BodyRow, user_id)
+        if row is None:
+            return BodyProfile()
+        weight = None if row.weight_kg is None else float(row.weight_kg)
+        return BodyProfile(row.height_cm, weight, row.birth_year, row.sex, row.activity)  # type: ignore[arg-type]  # CHECKs
+
+    async def set_body(self, user_id: uuid.UUID, body: BodyProfile) -> None:
+        values = asdict(body)
+        if body == BodyProfile():
+            await self.session.execute(delete(BodyRow).where(BodyRow.user_id == user_id))
+        else:
+            stmt = insert(BodyRow).values(user_id=user_id, **values)
+            await self.session.execute(stmt.on_conflict_do_update(index_elements=["user_id"], set_=values))
+
     async def commit(self) -> None:
         await self.session.commit()
 
@@ -92,7 +111,7 @@ class SqlHouseholdRepository:
                 select(User).where(User.household_id == household_id).order_by(User.created_at).execution_options(populate_existing=True)
             )
         ).all()
-        members = [Member(u.id, u.full_name, u.email, u.household_role, u.created_at) for u in users]  # type: ignore[arg-type]
+        members = [Member(u.id, u.full_name, u.email, u.household_role, u.created_at, u.avatar_url) for u in users]  # type: ignore[arg-type]
         return Household(id=row.id, name=row.name, invite_code=row.invite_code, members=members)
 
     async def find_by_code(self, code: str) -> uuid.UUID | None:

@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import (
@@ -11,6 +11,7 @@ from pydantic import (
     StringConstraints,
 )
 
+from app.modules.identity.domain.body import Activity, Sex
 from app.modules.identity.domain.entities import CODE_LENGTH, Equipment, HouseholdRole
 
 
@@ -53,6 +54,22 @@ class ResetPasswordRequest(BaseModel):
     password: NewPassword = Field(..., description="The new password: 8-64 characters, no space at the start or end")
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128, description="The password in use now")
+    new_password: NewPassword = Field(..., description="8-64 characters, no space at the start or end")
+
+
+class DeviceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID = Field(..., description="Session id, to sign this device out")
+    browser: str | None = Field(..., description="e.g. Chrome; null: unknown")
+    system: str | None = Field(..., description="e.g. Windows, iPhone; null: unknown")
+    last_used_at: datetime = Field(..., description="Last time it renewed its sign-in, up to 15 minutes behind")
+    created_at: datetime = Field(..., description="When it signed in")
+    current: bool = Field(False, description="The device asking")
+
+
 class AuthOptions(BaseModel):
     password_reset: bool = Field(..., description="The server can mail a reset code, so the app may offer Forgot password")
 
@@ -63,6 +80,7 @@ class UserRead(BaseModel):
     id: uuid.UUID = Field(..., description="User id")
     full_name: str = Field(..., description="Display name")
     email: str = Field(..., description="Login email")
+    avatar_url: str | None = Field(..., description="Profile picture, square; null: show the initials")
     consent_store_crops: bool = Field(..., description="UC14: user allows keeping corrected crops for retraining")
     household_id: uuid.UUID = Field(..., description="The household whose kitchen this user sees (UC10)")
     household_role: HouseholdRole = Field(..., description="owner or member")
@@ -84,6 +102,39 @@ class UserUpdate(BaseModel):
     reminder_hour: int | None = Field(None, ge=0, le=23, description="Raise reminders from this hour of the day, local time")
 
 
+def _past_year(v: int | None) -> int | None:
+    if v is not None and v > date.today().year:
+        raise ValueError("the birth year is in the future")
+    return v
+
+
+class BodyProfileIn(BaseModel):
+    """Replaces what was stored: a figure left out is forgotten."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    height_cm: int | None = Field(None, ge=100, le=250, description="Height, cm")
+    weight_kg: float | None = Field(None, ge=30, le=300, description="Weight, kg")
+    birth_year: Annotated[int | None, AfterValidator(_past_year)] = Field(None, ge=1900, description="Year of birth")
+    sex: Sex | None = Field(None, description="The formula differs between the two")
+    activity: Activity | None = Field(None, description="How active most days are")
+
+
+class KcalSuggestionRead(BaseModel):
+    lose: int | None = Field(..., description="kcal/day for a light loss; null when already underweight")
+    keep: int = Field(..., description="kcal/day to stay at this weight")
+    gain: int = Field(..., description="kcal/day for a light gain")
+
+
+class BodyProfileRead(BodyProfileIn):
+    kcal: KcalSuggestionRead | None = Field(..., description="An estimate; null while a figure is missing or under 18")
+
+
+class UsageStats(BaseModel):
+    used_up: int = Field(..., description="Foods this person finished by using them up")
+    thrown_away: int = Field(..., description="Foods this person ended by throwing them away")
+
+
 class AccountDeletion(BaseModel):
     email: str = Field(..., min_length=3, max_length=320, description="The account's own email, typed again to confirm")
 
@@ -92,6 +143,7 @@ class MemberRead(BaseModel):
     id: uuid.UUID = Field(..., description="User id")
     full_name: str = Field(..., description="Display name")
     email: str = Field(..., description="Login email")
+    avatar_url: str | None = Field(..., description="Profile picture, square; null: show the initials")
     role: HouseholdRole = Field(..., description="owner or member")
     joined_at: datetime = Field(..., description="Account creation time; members are listed oldest first")
 
@@ -129,7 +181,7 @@ class KitchenProfile(BaseModel):
     # Nutrition profile for the kitchen assistant (2026-11-21: no health conditions, those are medical data)
     allergies: list[str] = Field(default_factory=list, description="Food allergies or intolerances, e.g. shrimp, lactose")
     goals: list[str] = Field(default_factory=list, description="Eating goals, e.g. lose weight, more protein")
-    # Meal log (2026-11-26): typed by the user, never worked out from body data (no weight, height or age is stored)
+    # Meal log (2026-11-26): typed by the user, or taken over with a tap from the body-data suggestion (2026-12-13)
     daily_kcal_target: int | None = Field(None, ge=800, le=6000, description="The user's own kcal/day target; null: none")
 
 

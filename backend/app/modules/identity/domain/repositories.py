@@ -1,6 +1,7 @@
 import uuid
 from typing import Any, Protocol
 
+from app.modules.identity.domain.body import BodyProfile
 from app.modules.identity.domain.entities import Household, HouseholdRole, UserAccount
 
 
@@ -16,6 +17,12 @@ class UserRepository(Protocol):
     ) -> UserAccount: ...
 
     async def update(self, user_id: uuid.UUID, values: dict[str, Any]) -> None: ...
+
+    async def body(self, user_id: uuid.UUID) -> BodyProfile: ...
+
+    async def set_body(self, user_id: uuid.UUID, body: BodyProfile) -> None:
+        """Replaces everything; an empty one leaves nothing stored."""
+        ...
 
     async def commit(self) -> None: ...
 

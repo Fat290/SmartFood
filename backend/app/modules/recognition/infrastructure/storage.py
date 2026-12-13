@@ -27,12 +27,12 @@ class CloudinaryImageStorage:
         return str(result["secure_url"])
 
     async def delete(self, url: str) -> None:
-        # .../image/upload/v123/sfg/meals/<id>.jpg -> public id "sfg/meals/<id>"
+        # .../image/upload/v123/sfg/meals/<id>.jpg -> public id "sfg/meals/<id>"; invalidate: the delivery cache forgets it too
         path = urlparse(url).path
         if "/sfg/" not in path:
             return
         public_id = "sfg/" + path.split("/sfg/", 1)[1].rsplit(".", 1)[0]
-        await asyncio.to_thread(cloudinary.uploader.destroy, public_id, resource_type="image")
+        await asyncio.to_thread(cloudinary.uploader.destroy, public_id, resource_type="image", invalidate=True)
 
 
 class LocalImageStorage:

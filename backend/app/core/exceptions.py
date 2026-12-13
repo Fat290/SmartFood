@@ -94,7 +94,10 @@ _MESSAGES: dict[str, tuple[str, str]] = {
 
 
 # The app's own validator messages (and email-validator's), in Vietnamese
-_VALUE_ERRORS_VI = {"the password cannot start or end with a space": "Mật khẩu không được bắt đầu hoặc kết thúc bằng khoảng trắng"}
+_VALUE_ERRORS_VI = {
+    "the password cannot start or end with a space": "Mật khẩu không được bắt đầu hoặc kết thúc bằng khoảng trắng",
+    "the birth year is in the future": "Năm sinh không thể ở tương lai",
+}
 
 
 def _message(error: dict[str, Any], vietnamese: bool) -> str:

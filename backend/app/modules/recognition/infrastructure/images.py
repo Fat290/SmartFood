@@ -32,6 +32,14 @@ def clean_image(data: bytes) -> tuple[bytes, str]:
     return out.getvalue(), "image/jpeg"
 
 
+def square(image: bytes, side: int) -> bytes:
+    """The middle of a cleaned photo as a square JPEG, for a profile picture."""
+    out = io.BytesIO()
+    with Image.open(io.BytesIO(image)) as img:
+        ImageOps.fit(img, (side, side)).save(out, format="JPEG", quality=88)
+    return out.getvalue()
+
+
 def crop(image: bytes, box: Box, pad: float = 0.05) -> bytes:
     """The JPEG of one detection, its normalised box grown by `pad` of its size on each side (clamped to the photo)."""
     with Image.open(io.BytesIO(image)) as img:

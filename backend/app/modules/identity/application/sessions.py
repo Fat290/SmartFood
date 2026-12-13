@@ -7,11 +7,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.core.config import settings
-from app.core.exceptions import InvalidInput, Unauthorized
+from app.core.exceptions import Forbidden, InvalidInput, NotFound, Unauthorized
 from app.core.security import create_access_token, hash_password, verify_password
 from app.modules.identity.domain.entities import UserAccount
 from app.modules.identity.domain.repositories import UserRepository
-from app.modules.identity.domain.sessions import RESET_CODE_TTL, SessionRepository
+from app.modules.identity.domain.sessions import (
+    RESET_CODE_TTL,
+    Device,
+    SessionRepository,
+)
 
 
 @dataclass(frozen=True)
@@ -43,14 +47,14 @@ def _expiry(now: datetime) -> datetime:
     return now + timedelta(days=settings.refresh_expire_days)
 
 
-async def start_session(sessions: SessionRepository, user_id: uuid.UUID) -> Tokens:
+async def start_session(sessions: SessionRepository, user_id: uuid.UUID, user_agent: str | None) -> Tokens:
     secret, token_hash = _new_secret()
-    session_id = await sessions.add(user_id, token_hash, _expiry(datetime.now(UTC)))
+    session_id = await sessions.add(user_id, token_hash, _expiry(datetime.now(UTC)), user_agent)
     await sessions.commit()
     return Tokens(create_access_token(user_id), f"{session_id.hex}.{secret}")
 
 
-async def refresh_session(sessions: SessionRepository, token: str | None) -> Tokens:
+async def refresh_session(sessions: SessionRepository, token: str | None, user_agent: str | None) -> Tokens:
     """Swap the refresh token for a new pair; each works once. One that was used before means a copy is going round,
     and nobody can tell whose it is: the whole session ends and its owner signs in again.
     shortcut: an answer lost on the way leaves the browser with a used token, which signs it out; rare enough."""
@@ -66,7 +70,7 @@ async def refresh_session(sessions: SessionRepository, token: str | None) -> Tok
         await sessions.commit()
         raise Unauthorized("This session has ended, sign in again")
     secret, new_hash = _new_secret()
-    await sessions.rotate(session, new_hash, now, _expiry(now))
+    await sessions.rotate(session, new_hash, now, _expiry(now), user_agent)
     await sessions.commit()
     return Tokens(create_access_token(session.user_id), f"{session.id.hex}.{secret}")
 
@@ -114,3 +118,40 @@ async def reset_password(
     await sessions.delete_all(user.id)
     await sessions.commit()
     return user
+
+
+def current_id(token: str | None) -> uuid.UUID | None:
+    """Which session a refresh token belongs to. Not a proof: only use it on the signed-in user's own sessions."""
+    try:
+        return _read(token)[0]
+    except Unauthorized:
+        return None
+
+
+async def list_devices(sessions: SessionRepository, user: UserAccount, current: uuid.UUID | None) -> list[Device]:
+    """Where this account is signed in. The demo account is shared by strangers, who see only their own device."""
+    devices = await sessions.devices(user.id)
+    return [d for d in devices if d.id == current] if user.email == settings.demo_user_email else devices
+
+
+async def end_device(sessions: SessionRepository, user: UserAccount, session_id: uuid.UUID) -> None:
+    """Sign one device out. What it already opened works on for the up to 15 minutes its access token lives."""
+    if user.email == settings.demo_user_email:
+        raise Forbidden("The demo account is shared by everyone who tries the app")
+    if session_id not in {d.id for d in await sessions.devices(user.id)}:
+        raise NotFound("This device is not signed in")
+    await sessions.delete(session_id)
+    await sessions.commit()
+
+
+async def change_password(
+    users: UserRepository, sessions: SessionRepository, user: UserAccount, current: uuid.UUID | None, old: str, new: str
+) -> None:
+    """Set a new password, proved by the old one; every other device is signed out."""
+    if user.email == settings.demo_user_email:
+        raise Forbidden("The demo account is shared by everyone who tries the app and keeps its password")
+    if user.password_hash is None or not verify_password(old, user.password_hash):
+        raise InvalidInput("Wrong current password")
+    await users.update(user.id, {"password_hash": hash_password(new)})
+    await sessions.delete_all(user.id, keep=current)
+    await sessions.commit()

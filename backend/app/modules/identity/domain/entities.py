@@ -41,6 +41,7 @@ class UserAccount:
     created_at: datetime
     reminder_days_before: int = 2
     reminder_hour: int = 8
+    avatar_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class Member:
     email: str
     role: HouseholdRole
     joined_at: datetime  # account creation; members are listed oldest first
+    avatar_url: str | None = None
 
 
 @dataclass(frozen=True)

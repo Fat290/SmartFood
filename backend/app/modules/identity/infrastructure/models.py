@@ -1,11 +1,13 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Numeric,
     SmallInteger,
     String,
     false,
@@ -16,6 +18,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UUIDPk, created_at, one_of
+from app.modules.identity.domain.body import ACTIVITY_FACTORS, SEXES
 
 HOUSEHOLD_ROLES = ("owner", "member")
 
@@ -40,6 +43,7 @@ class User(UUIDPk, Base):
 
     full_name: Mapped[str] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(320), unique=True)
+    avatar_url: Mapped[str | None] = mapped_column(String(500))
     password_hash: Mapped[str | None] = mapped_column(String(255))  # None: the account only signs in with Google
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)  # Google's stable account id
     # Exactly one household per user (decided 2026-11-20); RESTRICT: a household is deleted only once it is empty
@@ -65,6 +69,7 @@ class AuthSession(UUIDPk, Base):
     previous_hash: Mapped[str | None] = mapped_column(String(64))  # the token used last: seen again = a copy is going round
     rotated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    user_agent: Mapped[str | None] = mapped_column(String(300))  # names the device in Settings
     created_at: Mapped[datetime] = created_at()
 
 
@@ -77,3 +82,21 @@ class PasswordReset(Base):
     code_hash: Mapped[str] = mapped_column(String(255))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     tries: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+
+
+class BodyRow(Base):
+    """Body data (user decision 2026-12-13), a table of its own so nothing that reads the user or the kitchen profile
+    carries it along. Read only by its owner, for the kcal suggestion."""
+
+    __tablename__ = "body_profiles"
+    __table_args__ = (
+        CheckConstraint(one_of("sex", SEXES), name="sex"),
+        CheckConstraint(one_of("activity", tuple(ACTIVITY_FACTORS)), name="activity"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    height_cm: Mapped[int | None] = mapped_column(SmallInteger)
+    weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    birth_year: Mapped[int | None] = mapped_column(SmallInteger)
+    sex: Mapped[str | None] = mapped_column(String(10))
+    activity: Mapped[str | None] = mapped_column(String(12))

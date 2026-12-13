@@ -8,6 +8,7 @@ TABLES = {
     "users",
     "auth_sessions",
     "password_resets",
+    "body_profiles",
     "chat_conversations",
     "chat_messages",
     "chat_summaries",

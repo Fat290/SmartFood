@@ -25,8 +25,9 @@ class SqlAccountData:
         await self.session.execute(select(Household.id).where(Household.id == household_id).with_for_update())
 
     async def photos(self, user_id: uuid.UUID) -> list[str]:
-        """Every stored photo of theirs: scans, kept crops, meals, cooked dishes."""
+        """Every stored photo of theirs: their avatar, scans, kept crops, meals, cooked dishes."""
         queries = (
+            select(User.avatar_url).where(User.id == user_id),
             select(AIScan.image_url).where(AIScan.user_id == user_id),
             select(AIDetection.crop_image_url).join(AIScan, AIScan.id == AIDetection.scan_id).where(AIScan.user_id == user_id),
             select(MealLog.photo_url).where(MealLog.user_id == user_id),

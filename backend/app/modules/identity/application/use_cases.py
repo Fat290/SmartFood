@@ -10,6 +10,7 @@ from app.core.exceptions import (
     Unauthorized,
 )
 from app.core.security import hash_password, verify_password
+from app.modules.identity.domain.body import BodyProfile
 from app.modules.identity.domain.entities import (
     GoogleIdentity,
     Household,
@@ -115,6 +116,19 @@ async def update_kitchen_profile(users: UserRepository, user_id: uuid.UUID, chan
     await users.update(user_id, {"kitchen_profile": profile})
     await users.commit()
     return profile
+
+
+async def set_avatar(users: UserRepository, user_id: uuid.UUID, url: str | None) -> str | None:
+    """Returns the photo it replaces, to delete from the store."""
+    old = (await get_me(users, user_id)).avatar_url
+    await users.update(user_id, {"avatar_url": url})
+    await users.commit()
+    return old
+
+
+async def set_body(users: UserRepository, user_id: uuid.UUID, body: BodyProfile) -> None:
+    await users.set_body(user_id, body)
+    await users.commit()
 
 
 # Households (UC10) ------------------------------------------------------------------------------------------------

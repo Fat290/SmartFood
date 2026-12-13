@@ -2,18 +2,22 @@ import asyncio
 import logging
 import uuid
 from dataclasses import asdict
+from datetime import date
 from typing import Annotated
 
 from fastapi import (
     APIRouter,
     BackgroundTasks,
     Cookie,
+    File,
     Header,
     Request,
     Response,
+    UploadFile,
     status,
 )
 from fastapi.responses import StreamingResponse
+from pydantic import AfterValidator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import events
@@ -26,8 +30,10 @@ from app.core.deps import (
     CurrentUserId,
     SessionDep,
 )
+from app.core.exceptions import PayloadTooLarge
 from app.core.rate_limit import Limit
 from app.modules.identity.application import sessions, use_cases
+from app.modules.identity.domain.body import BodyProfile, suggest_kcal
 from app.modules.identity.domain.entities import Household, UserAccount
 from app.modules.identity.infrastructure import google, mail
 from app.modules.identity.infrastructure.account_data import SqlAccountData
@@ -40,6 +46,10 @@ from app.modules.identity.interfaces.schemas import (
     AccountDeletion,
     AuthOptions,
     AuthResponse,
+    BodyProfileIn,
+    BodyProfileRead,
+    ChangePasswordRequest,
+    DeviceRead,
     ForgotPasswordRequest,
     GoogleLoginRequest,
     HouseholdRead,
@@ -50,12 +60,17 @@ from app.modules.identity.interfaces.schemas import (
     LoginRequest,
     RegisterRequest,
     ResetPasswordRequest,
+    UsageStats,
     UserRead,
     UserUpdate,
 )
 
 # Identity -> inventory is the only direction: inventory never imports identity, so there is no import cycle
-from app.modules.inventory.infrastructure.repository import SqlStorageRepository
+from app.modules.inventory.infrastructure.repository import (
+    SqlRecordRepository,
+    SqlStorageRepository,
+)
+from app.modules.recognition.infrastructure.images import clean_image, square
 from app.modules.recognition.infrastructure.storage import get_storage
 
 log = logging.getLogger(__name__)
@@ -67,6 +82,8 @@ RESET_MAILS = Limit(5, 60 * 60, "Too many reset codes for this email; wait an ho
 JOINS = Limit(10, 60 * 60, "Too many invite codes tried; wait an hour")
 # Keyed by client IP: uvicorn takes it from X-Forwarded-For only when the proxy's address is in FORWARDED_ALLOW_IPS
 REGISTRATIONS = Limit(settings.register_hourly_limit, 60 * 60, "Too many new accounts from this network; wait an hour")
+
+AVATAR_SIDE = 256  # px: the biggest one on screen is 72 px, at up to 3x
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 users_router = APIRouter(prefix="/users", tags=["users"])
@@ -89,6 +106,8 @@ def _household(h: Household) -> HouseholdRead:
     return HouseholdRead.model_validate(asdict(h))
 
 
+# Names the device in Settings; cut to its column
+UserAgent = Annotated[str | None, Header(alias="User-Agent", include_in_schema=False), AfterValidator(lambda v: v and v[:300])]
 RefreshToken = Annotated[str | None, Cookie(alias=REFRESH_COOKIE, include_in_schema=False)]
 _AUTH_PATH = "/api/v1/auth"
 
@@ -110,43 +129,45 @@ def _signed_out(response: Response) -> None:
         response.delete_cookie(name, httponly=True, secure=settings.env == "production", samesite="lax", path=path)
 
 
-async def _sign_in(session: AsyncSession, response: Response, user: UserAccount) -> AuthResponse:
-    tokens = await sessions.start_session(SqlSessionRepository(session), user.id)
+async def _sign_in(session: AsyncSession, response: Response, user: UserAccount, agent: str | None) -> AuthResponse:
+    tokens = await sessions.start_session(SqlSessionRepository(session), user.id, agent)
     _set_cookies(response, tokens)
     return AuthResponse(access_token=tokens.access, user=_user(user))
 
 
 @auth_router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-async def register(body: RegisterRequest, request: Request, response: Response, session: SessionDep) -> AuthResponse:
+async def register(
+    body: RegisterRequest, request: Request, response: Response, session: SessionDep, agent: UserAgent = None
+) -> AuthResponse:
     """Create an account with its own household (default Refrigerator and Pantry), and sign in.
     At most REGISTER_HOURLY_LIMIT new accounts per client IP an hour."""
     REGISTRATIONS.hit(request.client.host if request.client else "unknown")
     users, households, storage = _repos(session)
     user = await use_cases.register(users, households, storage.create_default, body.full_name, body.email, body.password)
-    return await _sign_in(session, response, user)
+    return await _sign_in(session, response, user, agent)
 
 
 @auth_router.post("/login", response_model=AuthResponse)
-async def login(body: LoginRequest, response: Response, session: SessionDep) -> AuthResponse:
+async def login(body: LoginRequest, response: Response, session: SessionDep, agent: UserAgent = None) -> AuthResponse:
     """Exchange email and password for a JWT. At most 10 attempts per email in 15 minutes."""
     LOGINS.hit(body.email.lower())
     user = await use_cases.login(SqlUserRepository(session), body.email, body.password)
-    return await _sign_in(session, response, user)
+    return await _sign_in(session, response, user, agent)
 
 
 @auth_router.post("/google", response_model=AuthResponse)
-async def google_login(body: GoogleLoginRequest, response: Response, session: SessionDep) -> AuthResponse:
+async def google_login(body: GoogleLoginRequest, response: Response, session: SessionDep, agent: UserAgent = None) -> AuthResponse:
     """Sign in with Google: verify the ID token, link it to the account with the same verified email or create one."""
     identity = await asyncio.to_thread(google.verify_token, body.id_token)
     users, households, storage = _repos(session)
     user = await use_cases.google_login(users, households, SqlSessionRepository(session), storage.create_default, identity)
-    return await _sign_in(session, response, user)
+    return await _sign_in(session, response, user, agent)
 
 
 @auth_router.post("/refresh", status_code=status.HTTP_204_NO_CONTENT)
-async def refresh(response: Response, session: SessionDep, token: RefreshToken = None) -> None:
+async def refresh(response: Response, session: SessionDep, token: RefreshToken = None, agent: UserAgent = None) -> None:
     """Renew the access cookie with the refresh cookie, which is swapped for a new one. 401: sign in again."""
-    _set_cookies(response, await sessions.refresh_session(SqlSessionRepository(session), token))
+    _set_cookies(response, await sessions.refresh_session(SqlSessionRepository(session), token, agent))
 
 
 @auth_router.get("/options", response_model=AuthOptions)
@@ -177,12 +198,12 @@ async def forgot_password(
 
 
 @auth_router.post("/reset-password", response_model=AuthResponse)
-async def reset_password(body: ResetPasswordRequest, response: Response, session: SessionDep) -> AuthResponse:
+async def reset_password(body: ResetPasswordRequest, response: Response, session: SessionDep, agent: UserAgent = None) -> AuthResponse:
     """Set a new password with the mailed code and sign in; every other device is signed out. 5 wrong codes cancel it."""
     user = await sessions.reset_password(
         SqlUserRepository(session), SqlSessionRepository(session), body.email, body.code, body.password
     )
-    return await _sign_in(session, response, user)
+    return await _sign_in(session, response, user, agent)
 
 
 @auth_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -191,6 +212,37 @@ async def logout(response: Response, session: SessionDep, token: RefreshToken = 
     cleared (a script cannot do it, they are httpOnly)."""
     await sessions.end_session(SqlSessionRepository(session), token)
     _signed_out(response)
+
+
+# Under /auth like the rest: the refresh cookie, which tells the asking device from the others, goes nowhere else
+@auth_router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(
+    body: ChangePasswordRequest, session: SessionDep, user_id: CurrentUserId, token: RefreshToken = None
+) -> None:
+    """Set a new password, proved by the current one; every other device is signed out. An account without a password
+    sets its first one with a mailed code (/auth/forgot-password). Tries count as sign-in attempts."""
+    users = SqlUserRepository(session)
+    user = await use_cases.get_me(users, user_id)
+    LOGINS.hit(user.email)
+    await sessions.change_password(
+        users, SqlSessionRepository(session), user, sessions.current_id(token), body.current_password, body.new_password
+    )
+
+
+@auth_router.get("/sessions", response_model=list[DeviceRead])
+async def list_sessions(session: SessionDep, user_id: CurrentUserId, token: RefreshToken = None) -> list[DeviceRead]:
+    """The devices this account is signed in on, the last used first."""
+    user = await use_cases.get_me(SqlUserRepository(session), user_id)
+    current = sessions.current_id(token)
+    devices = await sessions.list_devices(SqlSessionRepository(session), user, current)
+    return [DeviceRead.model_validate(d).model_copy(update={"current": d.id == current}) for d in devices]
+
+
+@auth_router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def end_session(session_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> None:
+    """Sign one of your devices out; it is out within 15 minutes, when its access token runs out."""
+    user = await use_cases.get_me(SqlUserRepository(session), user_id)
+    await sessions.end_device(SqlSessionRepository(session), user, session_id)
 
 
 @users_router.get("/me", response_model=UserRead)
@@ -207,13 +259,70 @@ async def update_me(body: UserUpdate, session: SessionDep, user_id: CurrentUserI
 
 
 async def _drop_photos(urls: list[str]) -> None:
-    """After the account is gone. One failure must not keep the rest: it is logged, to be deleted by hand."""
+    """Once no row points at them. One failure must not keep the rest: it is logged, to be deleted by hand."""
     store = get_storage()
     for url in urls:
         try:
             await store.delete(url)
         except Exception:
-            log.exception("Could not delete a photo of a deleted account: %s", url)
+            log.exception("Could not delete a photo nothing uses any more: %s", url)
+
+
+def _avatar(data: bytes) -> bytes:
+    return square(clean_image(data)[0], AVATAR_SIDE)
+
+
+@users_router.post("/me/avatar", response_model=UserRead)
+async def upload_avatar(
+    file: Annotated[UploadFile, File(description="JPEG, PNG or WebP, at most 10 MB")],
+    background: BackgroundTasks,
+    session: SessionDep,
+    user_id: CurrentUserId,
+) -> UserRead:
+    """Set the profile picture: the middle of the photo as a small square, EXIF stripped. People in the same kitchen see it."""
+    data = await file.read(settings.scan_max_bytes + 1)
+    if len(data) > settings.scan_max_bytes:
+        raise PayloadTooLarge("The photo is larger than 10 MB")
+    image = await asyncio.to_thread(_avatar, data)
+    # A new name each time: browsers and the CDN keep the old one by its URL
+    url = await get_storage().save(image, f"{uuid.uuid4().hex}.jpg", "image/jpeg", folder="avatars")
+    users = SqlUserRepository(session)
+    old = await use_cases.set_avatar(users, user_id, url)
+    background.add_task(_drop_photos, [old] if old else [])
+    return _user(await use_cases.get_me(users, user_id))
+
+
+@users_router.delete("/me/avatar", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_avatar(background: BackgroundTasks, session: SessionDep, user_id: CurrentUserId) -> None:
+    """Back to the initials."""
+    old = await use_cases.set_avatar(SqlUserRepository(session), user_id, None)
+    background.add_task(_drop_photos, [old] if old else [])
+
+
+def _body(body: BodyProfile) -> BodyProfileRead:
+    kcal = suggest_kcal(body, date.today().year)
+    return BodyProfileRead.model_validate({**asdict(body), "kcal": asdict(kcal) if kcal else None})
+
+
+@users_router.get("/me/body", response_model=BodyProfileRead)
+async def read_body(session: SessionDep, user_id: CurrentUserId) -> BodyProfileRead:
+    """Body data and the kcal/day it suggests. The user's own: no other route, kitchen member or prompt reads it."""
+    return _body(await SqlUserRepository(session).body(user_id))
+
+
+@users_router.put("/me/body", response_model=BodyProfileRead)
+async def save_body(body: BodyProfileIn, session: SessionDep, user_id: CurrentUserId) -> BodyProfileRead:
+    """Replace the body data; sending nothing forgets it all. The kcal target itself is set in the kitchen profile."""
+    saved = BodyProfile(**body.model_dump())
+    await use_cases.set_body(SqlUserRepository(session), user_id, saved)
+    return _body(saved)
+
+
+@users_router.get("/me/stats", response_model=UsageStats)
+async def read_stats(session: SessionDep, user_id: CurrentUserId) -> UsageStats:
+    """How the foods this person finished ended, since they joined."""
+    used, thrown = await SqlRecordRepository(session).finished_by(user_id)
+    return UsageStats(used_up=used, thrown_away=thrown)
 
 
 # POST, not DELETE: it carries a body, which some proxies drop from a DELETE

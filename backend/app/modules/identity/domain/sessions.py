@@ -24,6 +24,39 @@ class Session:
         return token_hash == self.previous_hash and now - self.rotated_at <= RACE
 
 
+# First match wins: most browsers also name the ones they descend from
+_BROWSERS = (
+    ("coc_coc_browser", "Cốc Cốc"), ("Edg", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung Internet"),
+    ("Firefox", "Firefox"), ("FxiOS", "Firefox"), ("Chrome", "Chrome"), ("CriOS", "Chrome"), ("Safari", "Safari"),
+)  # fmt: skip
+_SYSTEMS = (
+    ("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"), ("Mac OS X", "macOS"),
+    ("CrOS", "ChromeOS"), ("Linux", "Linux"),
+)  # fmt: skip
+
+
+def _first(names: tuple[tuple[str, str], ...], user_agent: str | None) -> str | None:
+    return next((name for mark, name in names if mark in (user_agent or "")), None)
+
+
+@dataclass(frozen=True)
+class Device:
+    """One signed-in device, as its owner sees it in Settings."""
+
+    id: uuid.UUID
+    user_agent: str | None
+    last_used_at: datetime  # its last renewal, so up to 15 minutes old
+    created_at: datetime
+
+    @property
+    def browser(self) -> str | None:
+        return _first(_BROWSERS, self.user_agent)
+
+    @property
+    def system(self) -> str | None:
+        return _first(_SYSTEMS, self.user_agent)
+
+
 @dataclass(frozen=True)
 class ResetCode:
     code_hash: str
@@ -38,17 +71,23 @@ class SessionRepository(Protocol):
     """Sessions and password-reset codes. The reads lock the row, so two requests with one token (or two guesses of
     one code) are judged one after the other."""
 
-    async def add(self, user_id: uuid.UUID, token_hash: str, expires_at: datetime) -> uuid.UUID:
+    async def add(self, user_id: uuid.UUID, token_hash: str, expires_at: datetime, user_agent: str | None) -> uuid.UUID:
         """Also drops this user's expired sessions, so the table does not grow with old sign-ins."""
         ...
 
     async def get(self, session_id: uuid.UUID) -> Session | None: ...
 
-    async def rotate(self, session: Session, token_hash: str, now: datetime, expires_at: datetime) -> None: ...
+    async def rotate(
+        self, session: Session, token_hash: str, now: datetime, expires_at: datetime, user_agent: str | None
+    ) -> None: ...
+
+    async def devices(self, user_id: uuid.UUID) -> list[Device]:
+        """Sessions still open, the last used first."""
+        ...
 
     async def delete(self, session_id: uuid.UUID) -> None: ...
 
-    async def delete_all(self, user_id: uuid.UUID) -> None: ...
+    async def delete_all(self, user_id: uuid.UUID, keep: uuid.UUID | None = None) -> None: ...
 
     async def set_code(self, user_id: uuid.UUID, code_hash: str, expires_at: datetime) -> None:
         """Replaces the user's earlier code."""

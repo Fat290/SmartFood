@@ -390,6 +390,19 @@ class SqlRecordRepository:
                 out.append(OutcomeRow(row.recorded_at, kind, row.name, row.category, row.quantity, row.unit, row.reason, row.doer))
         return sorted(out, key=lambda r: r.at)
 
+    async def finished_by(self, user_id: uuid.UUID) -> tuple[int, int]:
+        """Foods this person finished, ever: used up, thrown away. A food counts once, by how it ended."""
+
+        async def ended(status: Outcome, record: type[UsageRecord | WasteRecord]) -> int:
+            q = (
+                select(func.count(func.distinct(InventoryEntry.id)))
+                .join(record, record.inventory_entry_id == InventoryEntry.id)
+                .where(record.user_id == user_id, InventoryEntry.status == status)
+            )
+            return await self.session.scalar(q) or 0
+
+        return await ended("consumed", UsageRecord), await ended("discarded", WasteRecord)
+
     async def finished_since(self, household_id: uuid.UUID, since: date) -> list[Finished]:
         out: list[Finished] = []
         kinds: tuple[tuple[Outcome, type[UsageRecord | WasteRecord]], ...] = (("consumed", UsageRecord), ("discarded", WasteRecord))

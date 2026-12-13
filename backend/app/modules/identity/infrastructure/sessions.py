@@ -5,7 +5,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.domain.sessions import ResetCode, Session
+from app.modules.identity.domain.sessions import Device, ResetCode, Session
 from app.modules.identity.infrastructure.models import AuthSession, PasswordReset
 
 
@@ -13,9 +13,9 @@ class SqlSessionRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def add(self, user_id: uuid.UUID, token_hash: str, expires_at: datetime) -> uuid.UUID:
+    async def add(self, user_id: uuid.UUID, token_hash: str, expires_at: datetime, user_agent: str | None) -> uuid.UUID:
         await self.session.execute(delete(AuthSession).where(AuthSession.user_id == user_id, AuthSession.expires_at < func.now()))
-        row = AuthSession(user_id=user_id, token_hash=token_hash, expires_at=expires_at)
+        row = AuthSession(user_id=user_id, token_hash=token_hash, expires_at=expires_at, user_agent=user_agent)
         self.session.add(row)
         await self.session.flush()
         return row.id
@@ -26,18 +26,33 @@ class SqlSessionRepository:
             return None
         return Session(row.id, row.user_id, row.token_hash, row.previous_hash, row.rotated_at, row.expires_at)
 
-    async def rotate(self, session: Session, token_hash: str, now: datetime, expires_at: datetime) -> None:
+    async def rotate(
+        self, session: Session, token_hash: str, now: datetime, expires_at: datetime, user_agent: str | None
+    ) -> None:
         await self.session.execute(
             update(AuthSession)
             .where(AuthSession.id == session.id)
-            .values(token_hash=token_hash, previous_hash=session.token_hash, rotated_at=now, expires_at=expires_at)
+            .values(
+                token_hash=token_hash, previous_hash=session.token_hash, rotated_at=now, expires_at=expires_at, user_agent=user_agent
+            )
         )
+
+    async def devices(self, user_id: uuid.UUID) -> list[Device]:
+        rows = await self.session.scalars(
+            select(AuthSession)
+            .where(AuthSession.user_id == user_id, AuthSession.expires_at > func.now())
+            .order_by(AuthSession.rotated_at.desc())
+        )
+        return [Device(r.id, r.user_agent, r.rotated_at, r.created_at) for r in rows]
 
     async def delete(self, session_id: uuid.UUID) -> None:
         await self.session.execute(delete(AuthSession).where(AuthSession.id == session_id))
 
-    async def delete_all(self, user_id: uuid.UUID) -> None:
-        await self.session.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
+    async def delete_all(self, user_id: uuid.UUID, keep: uuid.UUID | None = None) -> None:
+        # IS DISTINCT FROM: without one to keep, every session goes
+        await self.session.execute(
+            delete(AuthSession).where(AuthSession.user_id == user_id, AuthSession.id.is_distinct_from(keep))
+        )
 
     async def set_code(self, user_id: uuid.UUID, code_hash: str, expires_at: datetime) -> None:
         values = {"code_hash": code_hash, "expires_at": expires_at, "tries": 0}
