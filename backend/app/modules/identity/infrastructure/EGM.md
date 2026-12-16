@@ -7,21 +7,22 @@ Depends on: app.core.db; app.core.config; app.core.exceptions; app.modules.ident
 
 ## Interface
 - Household, table households: id (UUID), name (80), invite_code (12, unique), created_at. [models.py:Household]
-- User, table users: id, full_name (120), email (320, unique), password_hash (nullable), google_sub (64, unique, nullable), household_id, household_role, kitchen_profile (JSONB), consent_store_crops, avatar_url (nullable), reminder_days_before, reminder_hour, created_at. Other contexts import it directly. [models.py:User]
+- User, table users: id, full_name (120), email (320, unique), household_id, household_role, kitchen_profile (JSONB), consent_store_crops, avatar_url (nullable), reminder_days_before, reminder_hour, created_at. Other contexts import it directly. [models.py:User]
+- AuthIdentity, table auth_identities: user_id (cascade), provider, subject, email, email_verified, password_hash; unique (provider, subject) and (user_id, provider). PendingSignupRow, table pending_signups: email, full_name, password_hash, code_hash, expires_at, tries. auth_sessions has auth_method and idp, password_resets a purpose. [models.py:AuthIdentity] [models.py:PendingSignupRow]
 - HOUSEHOLD_ROLES: the values allowed by the role check constraint. [models.py:HOUSEHOLD_ROLES]
 - BodyRow, table body_profiles: one optional row per user with height, weight, birth year, sex and activity. auth_sessions.user_agent names the device. [models.py:BodyRow]
-- SqlUserRepository(session) implements get, get_by_email, get_by_google_sub, add, update, body, set_body and commit. [repository.py:SqlUserRepository]
+- SqlUserRepository(session) implements get, get_by_email, add, update, body, set_body and commit. SqlIdentityRepository(session) implements the identity port; get_pending locks the row. [repository.py:SqlUserRepository] [repository.py:SqlIdentityRepository]
 - SqlHouseholdRepository(session) implements create, get, find_by_code, rename, regenerate_code, set_member and delete. [repository.py:SqlHouseholdRepository]
 - SqlAccountData(session) implements lock, photos, hand_over and delete_user. [account_data.py:SqlAccountData]
 - SqlSessionRepository(session) implements the sessions and reset codes over auth_sessions and password_resets; get and get_code lock the row. [sessions.py:SqlSessionRepository]
-- mail.send_reset_code(to, code, language) sends over SMTP with STARTTLS and blocks. Without an account set it logs the code, never in production. mail.available() says whether a reset can be offered. [mail.py:send_reset_code] [mail.py:available]
+- mail.send(to, kind, language, code) sends a reset code, a verify code, an "exists" notice or an "unlinked" notice over SMTP with STARTTLS and blocks. Without an account set it logs the code, never in production. mail.available() says whether a reset or a password sign-up can be offered. [mail.py:send] [mail.py:available]
 - verify_token(token) returns a GoogleIdentity. It raises InvalidInput when Google is not configured and Unauthorized for a bad token or an unverified email. [google.py:verify_token]
 
 ## Invariants
 - Each user has exactly one household: household_id is required. The foreign key is RESTRICT, so a household can be deleted only when it has no users. [models.py:User]
 - Check constraints: household_role is owner or member, reminder_days_before is 1 to 3, reminder_hour is 0 to 23. [models.py:User]
 - Server defaults: role owner, empty profile, no crop consent, reminder 2 days before at hour 8. [models.py:User]
-- email, google_sub and invite_code are unique in the database. [models.py:User] [models.py:Household]
+- email, invite_code and (provider, subject) are unique in the database. [models.py:User] [models.py:Household] [models.py:AuthIdentity]
 - Repository methods do not commit, except SqlUserRepository.commit. All repositories of one use case must share the session. [repository.py:SqlUserRepository.commit] [repository.py:SqlHouseholdRepository]
 - update and set_member are bulk SQL updates. The get methods use populate_existing, so a read after them returns fresh rows. [repository.py:SqlUserRepository.get] [repository.py:SqlHouseholdRepository.get] [repository.py:SqlHouseholdRepository.set_member]
 - get_by_email compares exactly and does not lower-case. Callers must pass a lower-case email. [repository.py:SqlUserRepository.get_by_email]

@@ -1,7 +1,7 @@
 # Recognition / Interfaces
 
 ## Overview
-The HTTP layer of the recognition context. router.py has the four /vision routes, the scan quotas, the background jobs and the work after a confirm (shopping list, live event, shelf life, reminders, crops). schemas.py has the Pydantic request and response models.
+The HTTP layer of the recognition context. router.py has the /vision routes of the shopping scan and the freshness tab, the quotas, the background jobs and the work after a confirm (shopping list, live event, shelf life, reminders, crops). schemas.py has the Pydantic request and response models.
 
 Depends on: app.core.events (live household feed); app.core.config (settings); app.core.db (SessionLocal); app.core.deps (session, current user, current household, paging); app.core.exceptions (PayloadTooLarge); app.core.rate_limit (Limit); app.modules.advisory (calculate_predictions, shelf_life, foodkeeper, get_embedder, SqlAdvisoryRepository, remind_now, ZoneAdviceRead); app.modules.identity.infrastructure.models (User); app.modules.inventory (shopping use cases, CatalogItem, Unit, Zone, ADVICE, SQL repositories, entry_read, EntryRead and its limits); app.modules.recognition (application, domain, infrastructure); FastAPI; Pydantic; httpx (fetches the stored photo).
 
@@ -11,8 +11,11 @@ Depends on: app.core.events (live household feed); app.core.config (settings); a
 - GET /api/v1/vision/scans: 200, the user's scan history, newest first. Query limit 1-100 (default 20) and offset from 0. [router.py:list_scans]
 - GET /api/v1/vision/scans/{scan_id}: 200, one scan with its detections; clients poll it until done or failed. 404 when it is not the user's scan. [router.py:get_scan]
 - POST /api/v1/vision/scans/{scan_id}/confirm: 201 with the created entries; also needs CurrentHouseholdId. 404 unknown scan or detection, 409 already stored, 422 scan not done, spoiled item or invalid body. [router.py:confirm_scan]
-- Quota counters: SCANS per user and SERVER_SCANS for everyone. [router.py:SCANS] [router.py:SERVER_SCANS]
+- GET /api/v1/vision/freshness/foods: 200, the foods the freshness model on this server names, the states it tells apart (both empty without a model), guide (the judged square's first share of the shorter side), and smallest (the shortest side the user may drag the frame to, same share). [router.py:list_freshness_foods]
+- POST /api/v1/vision/freshness: multipart photo (+ optional `x`, `y`, and `width`, `height` as shares of the photo's width and height, each above 0 and at most 1, grown to `smallest`; left out: the guide square); 200 with FreshnessCheckRead (the food the model named or null for other, its probability, the state or null for other or under 0.7, confidence, every state's probability, hard-coded advice). Nothing is stored. 413 over 10 MB, 422 no model on the server or unusable image. [router.py:check_freshness]
+- Quota counters: SCANS per user and SERVER_SCANS for everyone. The freshness check has no daily quota (user decision 2026-12-15), only the per-IP default rate limit. [router.py:SCANS] [router.py:SERVER_SCANS]
 - Scan responses: ScanRead, ScanItemRead, ScanSummaryRead, BoxRead, OpinionRead. [schemas.py:ScanRead] [schemas.py:ScanItemRead] [schemas.py:ScanSummaryRead] [schemas.py:BoxRead] [schemas.py:OpinionRead]
+- Freshness models: FreshnessFoodsRead, FreshnessCheckRead, StateProbabilityRead. [schemas.py:FreshnessCheckRead]
 - Confirm models: ConfirmRequest with ConfirmItem rows, and ConfirmResponse with inventory EntryRead items. [schemas.py:ConfirmRequest] [schemas.py:ConfirmItem] [schemas.py:ConfirmResponse]
 
 ## Invariants

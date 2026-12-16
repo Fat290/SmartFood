@@ -9,6 +9,7 @@ Depends on: app.core.config (settings); app.core.db (Base, UUIDPk, created_at, o
 - clean_image(data) -> (JPEG bytes, 'image/jpeg'): validates, rotates, strips metadata and shrinks an upload. Also used by the meals and cook routers. [images.py:clean_image]
 - crop(image, box, pad=0.05) -> JPEG bytes of one detection, the box grown by 5% of its size on each side. [images.py:crop]
 - square(image, side) -> JPEG bytes of the middle of a photo, for the profile picture. [images.py:square]
+- framed(image, share, x=0.5, y=0.5, width=None, height=None, smallest=0) -> JPEG bytes of the frame the freshness tab judges, centred on (x, y) as shares of the photo and moved back inside it: `width` x `height` shares of the photo (each side at least `smallest` of the shorter side), or a square of `share` of the shorter side; a rectangle is padded to a square in its own mean colour, so the model does not squash it. [images.py:framed]
 - Limits: ALLOWED (JPEG, PNG, WEBP), MAX_SIDE = 1920, MAX_PIXELS = 50,000,000. [images.py:ALLOWED] [images.py:MAX_SIDE] [images.py:MAX_PIXELS]
 - AIModelVersion, table ai_model_versions: name, task_type, version_tag, is_active. [models.py:AIModelVersion]
 - AIScan, table ai_scans: user_id, image_url, scan_status, model_version_id, error_message, created_at. [models.py:AIScan]
@@ -19,7 +20,7 @@ Depends on: app.core.config (settings); app.core.db (Base, UUIDPk, created_at, o
 - SqlScanRepository(session): SQLAlchemy implementation of ScanRepository. [repository.py:SqlScanRepository]
 - get_storage() -> ImageStorage: Cloudinary when settings.cloudinary_url is set, else local files. [storage.py:get_storage]
 - CloudinaryImageStorage(url) and LocalImageStorage(directory, base_url): each has save and delete. [storage.py:CloudinaryImageStorage] [storage.py:LocalImageStorage]
-- Subdirectory `ai`: [./ai/EGM.md](./ai/EGM.md) - the scan pipeline: ONNX detector and classifier, Gemini cross-check, mock
+- Subdirectory `ai`: [./ai/EGM.md](./ai/EGM.md) - the shopping scan (Gemini, mock) and the freshness classifiers (ONNX)
 
 ## Invariants
 - The image format is read from the bytes, never from the client's content type. Other formats and unreadable files raise InvalidInput (422). [images.py:clean_image]

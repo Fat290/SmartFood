@@ -7,7 +7,7 @@ The Next.js App Router folder: the main page, the root layout, the 404 page, the
 - `/`: `HomePage()` renders `AppShell` inside `AuthGate`, inside a `Suspense` with a skeleton. [page.tsx:HomePage]
 - `RootLayout({ children })` sets the fonts (Be Vietnam Pro, Doto), the theme script and `Providers`; `metadata` and `viewport` set the title and the theme colour. [layout.tsx:RootLayout] [layout.tsx:viewport]
 - `Providers({ children })` supplies TanStack Query and the language, and mounts `Toaster` and `LiquidGlass`. [providers.tsx:Providers]
-- `manifest()` returns the PWA manifest with the shortcuts `/?open=scanner`, `/?open=inventory` and `/?open=cart`. [manifest.ts:manifest]
+- `manifest()` returns the PWA manifest with four shortcuts: `/?open=freshness` (Scan, freshness check), `/?open=expiring` (Fridge, expiring filter), `/?open=week` (this week's menu) and `/?open=meals`. [manifest.ts:manifest]
 - `NotFoundPage()` is the 404 page. [not-found.tsx:NotFoundPage]
 - Colour tokens: surfaces and text (`--color-canvas`, `--color-pill`, `--color-tile`, `--color-ink`, `--color-body`, `--color-muted`, `--color-lime`, `--color-paper`, `--color-coal`), and states (`--color-fresh`, `--color-semi`, `--color-rotten`, `--color-soon`, each with an `-ink` step for text). [globals.css:--color-canvas] [globals.css:--color-fresh-ink]
 - Utilities for surfaces (`card`, `panel`, `glass`, `well`, `field`, `focus-ring`, `skeleton`) and gradients (`mesh-fresh`, `mesh-ripe`, `mesh-spoil`, `mesh-scan`), and the variants `dark` and `short` (a phone held sideways). [globals.css:card] [globals.css:mesh-fresh] [globals.css:short]

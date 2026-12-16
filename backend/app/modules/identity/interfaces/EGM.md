@@ -7,9 +7,12 @@ Depends on: app.core.events; app.core.config; app.core.deps; app.core.rate_limit
 
 ## Interface
 - auth_router (/auth), users_router (/users) and households_router (/households) are the three exported routers. [router.py:auth_router] [router.py:users_router] [router.py:households_router]
-- POST /auth/register: no auth, 201. Creates the account and signs in. 409 email exists, 422 invalid body, 429 rate limit. [router.py:register]
+- POST /auth/register: no auth, 202, the same for every email. Mails a code (or, to an address with a verified password, a notice) after answering. 422 invalid body, 429 rate limit, 503 the server cannot mail. [router.py:register]
+- POST /auth/verify-email: no auth, 200 and signed in. 422 wrong or expired code. [router.py:verify_email]
 - POST /auth/login: no auth, 200. 401 wrong email or password, 429 rate limit. [router.py:login]
-- POST /auth/google: no auth, 200. 401 invalid token or unverified email, 409 email linked to another Google account, 422 Google not configured. [router.py:google_login]
+- POST /auth/login: 403 `email_unverified` for a right password never verified, after mailing a code. [router.py:login]
+- POST /auth/google: no auth, 200, an sso session. 401 invalid token or unverified email, 409 account linked to another Google account, 422 Google not configured. [router.py:google_login]
+- POST /auth/google/link (auth, UserRead; 409 Google account used elsewhere or one already linked) and DELETE /auth/methods/{provider} (auth, UserRead; 404 not linked, 422 the last one). [router.py:link_google] [router.py:remove_method]
 - POST /auth/logout: no auth, 204. Deletes the session of the refresh cookie and clears both cookies. [router.py:logout]
 - POST /auth/refresh: refresh cookie, 204 with new cookies. 401 when the session is over. [router.py:refresh]
 - GET /auth/options: no auth. password_reset says whether the server can mail a code. [router.py:options]
@@ -33,14 +36,14 @@ Depends on: app.core.events; app.core.config; app.core.deps; app.core.rate_limit
 - POST /households/me/leave: CurrentUserId, 200, returns the new household. 409 owner with members, 422 only member. [router.py:leave_household]
 - DELETE /households/me/members/{member_id}: CurrentUserId, owner only, 200. 403 not owner, 404 not in household, 422 removing yourself. [router.py:remove_member]
 - LOGINS, JOINS and REGISTRATIONS are the in-process rate limits. [router.py:LOGINS] [router.py:JOINS] [router.py:REGISTRATIONS]
-- Request models: RegisterRequest, LoginRequest, GoogleLoginRequest, UserUpdate, AccountDeletion, HouseholdUpdate, JoinRequest, KitchenProfileUpdate, ChangePasswordRequest, BodyProfileIn. [schemas.py:RegisterRequest] [schemas.py:LoginRequest] [schemas.py:GoogleLoginRequest] [schemas.py:UserUpdate] [schemas.py:AccountDeletion] [schemas.py:HouseholdUpdate] [schemas.py:JoinRequest] [schemas.py:KitchenProfileUpdate]
+- Request models: RegisterRequest, VerifyEmailRequest, LoginRequest, GoogleLoginRequest, UserUpdate, AccountDeletion, HouseholdUpdate, JoinRequest, KitchenProfileUpdate, ChangePasswordRequest, BodyProfileIn. [schemas.py:RegisterRequest] [schemas.py:LoginRequest] [schemas.py:GoogleLoginRequest] [schemas.py:UserUpdate] [schemas.py:AccountDeletion] [schemas.py:HouseholdUpdate] [schemas.py:JoinRequest] [schemas.py:KitchenProfileUpdate]
 - Response models: AuthResponse (access_token, token_type, user), UserRead, HouseholdRead, MemberRead, KitchenProfile, DeviceRead, BodyProfileRead, UsageStats. The advisory routers also import KitchenProfile. [schemas.py:AuthResponse] [schemas.py:UserRead] [schemas.py:HouseholdRead] [schemas.py:MemberRead] [schemas.py:KitchenProfile]
 
 ## Invariants
 - Login limit: 10 attempts per lower-case email in 15 minutes. Successful logins count too, and so do password changes, or a stolen session could guess the password. [router.py:LOGINS] [router.py:login] [router.py:change_password]
 - Join limit: 10 codes per user per hour. Registration limit: settings.register_hourly_limit per client IP per hour. [router.py:JOINS] [router.py:REGISTRATIONS]
 - Both cookies are httpOnly and SameSite=Lax, and Secure only when env is production; the refresh cookie is sent to /api/v1/auth only. Both last refresh_expire_days: an expired access token must arrive to get its 401. Clearing uses the same attributes. [router.py:_set_cookies] [router.py:_signed_out]
-- password_hash and google_sub never leave the API. The client gets has_password and google_linked instead. [router.py:_user] [schemas.py:UserRead]
+- Password hashes and Google subs never leave the API. The client gets has_password, google_linked and methods (provider, email, email_verified). Devices carry auth_method and idp, and the JWT has auth_method and idp claims. [router.py:_user] [schemas.py:UserRead] [schemas.py:DeviceRead]
 - A profile picture is a 256 px square without metadata, under a new name each time because browsers and the CDN keep a URL; the old one is deleted. Everyone in the kitchen sees it. [router.py:upload_avatar]
 - PUT /users/me/body replaces everything: a figure left out is forgotten. No other route and no prompt reads body data. [router.py:save_body] [router.py:read_body]
 - A device signed out from afar still works for the up to 15 minutes its access token lives. [router.py:end_session]
@@ -61,7 +64,7 @@ Depends on: app.core.events; app.core.config; app.core.deps; app.core.rate_limit
 
 ## Side Effects
 - Database writes and commits happen through the use cases, in the request session. [router.py:_repos]
-- Sets both cookies on register, login, Google login, refresh and password reset. Clears them on logout and account deletion. [router.py:_set_cookies] [router.py:_signed_out]
+- Sets both cookies on verify-email, login, Google login, refresh and password reset. Clears them on logout and account deletion. [router.py:_set_cookies] [router.py:_signed_out]
 - Publishes household events: joined, left, removed. [router.py:join_household] [router.py:leave_household] [router.py:delete_me] [router.py:remove_member]
 - Deletes photos from object storage in a background task and logs failures. [router.py:_drop_photos]
 - Keeps rate-limit counters in process memory. [router.py:LOGINS] [router.py:JOINS] [router.py:REGISTRATIONS]

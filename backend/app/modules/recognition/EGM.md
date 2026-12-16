@@ -1,7 +1,7 @@
 # Recognition
 
 ## Overview
-Photo scans of fresh food. A photo is cleaned, stored and analysed in the background by ONNX models with a Gemini cross-check; the user then reviews the result, and the confirmed items become inventory entries. Only the fruit and vegetable classifier sets a freshness state; every other food stays unchecked until the user sets one.
+Two photo tasks (user decision 2026-12-15). The shopping scan: a photo is cleaned, stored and named in the background by Gemini; the user reviews the result, and the confirmed items become inventory entries, unchecked unless the user sets a state. The freshness check: the user picks a food and photographs one piece; that food's ONNX classifier judges a square of the photo, in the middle or around the point the user tapped, and nothing is stored.
 
 ## Subdirectories & Boundaries
 - application: [./application/EGM.md](./application/EGM.md) - open, run, read and confirm a scan; keep corrected crops

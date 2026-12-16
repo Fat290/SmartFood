@@ -6,5 +6,5 @@ Accounts with their profile, sign-in (password or Google) and shared households.
 ## Subdirectories & Boundaries
 - application: [./application/EGM.md](./application/EGM.md) - sign-up, sign-in, profile, household membership and account deletion use cases
 - domain: [./domain/EGM.md](./domain/EGM.md) - account and household entities, invite codes and the repository ports
-- infrastructure: [./infrastructure/EGM.md](./infrastructure/EGM.md) - users and households tables, their repositories, account-data handover and Google token check
+- infrastructure: [./infrastructure/EGM.md](./infrastructure/EGM.md) - users, sign-in identities and households tables, their repositories, mail, account-data handover and Google token check
 - interfaces: [./interfaces/EGM.md](./interfaces/EGM.md) - the /auth, /users and /households routes, the session cookie and the live-event stream
