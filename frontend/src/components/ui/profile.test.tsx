@@ -10,10 +10,16 @@ import { mockApi, renderApp, status } from "@/test/render";
 const body = { height_cm: null, weight_kg: null, birth_year: null, sex: null, activity: null, kcal: null };
 const full = { height_cm: 170, weight_kg: 65.5, birth_year: 1990, sex: "female", activity: "light", kcal: { lose: 1600, keep: 1900, gain: 2200 } };
 const day = "2026-12-13T08:00:00Z";
+const googleOnly = {
+  ...fx.me,
+  has_password: false,
+  google_linked: true,
+  methods: [{ provider: "google", email: "me@gmail.com", email_verified: true, created_at: day }],
+};
 const devices = [
-  { id: "d1", browser: "Chrome", system: "Windows", last_used_at: day, created_at: day, current: true },
-  { id: "d2", browser: "Safari", system: "iPhone", last_used_at: day, created_at: day, current: false },
-  { id: "d3", browser: null, system: null, last_used_at: day, created_at: day, current: false },
+  { id: "d1", browser: "Chrome", system: "Windows", last_used_at: day, created_at: day, current: true, auth_method: "password", idp: null },
+  { id: "d2", browser: "Safari", system: "iPhone", last_used_at: day, created_at: day, current: false, auth_method: "sso", idp: "google" },
+  { id: "d3", browser: null, system: null, last_used_at: day, created_at: day, current: false, auth_method: "password", idp: null },
 ];
 
 function open(routes: Record<string, unknown> = {}, locale: "en" | "vi" = "en", onClose = () => {}) {
@@ -142,7 +148,7 @@ describe("Password", () => {
   });
 
   it("a Google account sets its first one by mail, where the server can send mail", async () => {
-    const google = { "GET /users/me": { ...fx.me, has_password: false, google_linked: true } };
+    const google = { "GET /users/me": googleOnly };
     const { sent, user } = await start("Set a password", { ...google, "POST /auth/forgot-password": status(429, { code: "rate_limited", detail: "Wait" }) });
     await user.click(screen.getByRole("button", { name: "Send code" }));
     await screen.findByText(/tried too many times|too many/i);
@@ -150,9 +156,34 @@ describe("Password", () => {
   });
 
   it("offers nothing to a Google account on a server that cannot send mail", async () => {
-    open({ "GET /users/me": { ...fx.me, has_password: false, google_linked: true }, "GET /auth/options": { password_reset: false } });
-    await screen.findByText("Signs in with Google");
+    open({ "GET /users/me": googleOnly, "GET /auth/options": { password_reset: false } });
+    await screen.findByText("No password yet");
+    screen.getByText("Linked to me@gmail.com");
     expect(screen.queryByRole("button", { name: "Set a password" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull(); // the only way in stays
+  });
+});
+
+describe("Ways to sign in", () => {
+  const both = { ...fx.me, google_linked: true, methods: [...fx.me.methods, googleOnly.methods[0]] };
+
+  it("removes either one while both are there, and says why it could not", async () => {
+    const { user, sent } = open({
+      "GET /users/me": both,
+      "DELETE /auth/methods/:provider": (c: { path: string }) => (c.path.endsWith("password") ? status(422, { detail: "Keep at least one way to sign in" }) : both),
+    });
+    await screen.findByText("Linked to me@gmail.com");
+    screen.getByText(/Removing a way to sign in signs out/);
+    await user.click(screen.getByRole("button", { name: "Remove Google" }));
+    await waitFor(() => expect(sent("DELETE", "/auth/methods/google")).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Remove Password" }));
+    await screen.findByText("Keep at least one way to sign in");
+  });
+
+  it("shows Google as not linked only where this server offers it", async () => {
+    open();
+    await screen.findByText("Signs in with email and password");
+    expect(screen.queryByText("Not linked")).toBeNull(); // no Google client id in tests
   });
 });
 
@@ -162,7 +193,8 @@ describe("Devices", () => {
     await user.click(await screen.findByRole("button", { name: /Devices/ }));
     const rows = screen.getAllByRole("listitem").filter((li) => /Chrome|Safari|Unknown/.test(li.textContent!));
     expect(rows.map((r) => r.querySelector("span span")!.textContent)).toEqual(["Chrome on Windows", "Safari on iPhone", "Unknown device"]);
-    within(rows[0]).getByText("This device");
+    within(rows[0]).getByText("This device · via password");
+    within(rows[1]).getByText(/· via Google$/);
     expect(within(rows[0]).queryByRole("button")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Sign out Safari on iPhone" }));
     await waitFor(() => expect(sent("DELETE", "/auth/sessions/d2")).toHaveLength(1));

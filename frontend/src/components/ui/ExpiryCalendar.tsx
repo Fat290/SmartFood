@@ -15,6 +15,7 @@ import { cookGetPlanOptions } from "@/lib/api/generated/@tanstack/react-query.ge
 import type { CalendarDay } from "@/lib/api/generated/types.gen";
 import { dayDate, mealAt, mealsByFood, SLOTS, useCalendar, weekOf } from "@/lib/plan";
 import { useIsSmall } from "@/lib/useIsMobile";
+import { useSwipe } from "@/lib/useSwipe";
 import { byUrgency, daysUntil, showsDays, toFoodItem, useFoodStore, type ItemState } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 
@@ -70,6 +71,14 @@ export function ExpiryCalendar() {
     d.setMonth(d.getMonth() + by);
     setMonth(isoDay(d).slice(0, 7));
   };
+  // A swipe slides the grid in itself, so the arrows' slide-in below stays out of it
+  const swipe = useSwipe(
+    () => true,
+    (by) => {
+      shiftMonth(by);
+      direction.current = 0;
+    },
+  );
 
   useGSAP(
     () => {
@@ -135,7 +144,7 @@ export function ExpiryCalendar() {
               <span key={d}>{format.dateTime(dayDate(d), { weekday: small ? "short" : "long" })}</span>
             ))}
           </div>
-          <div className="cal-grid grid grid-cols-7 gap-1">
+          <div ref={swipe} className="cal-grid grid grid-cols-7 gap-1">
             {cells.map((key) => {
               const d = byDay.get(key) ?? NOTHING;
               const due = d.entries.map(toFoodItem).toSorted(byUrgency);

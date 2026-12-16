@@ -40,6 +40,24 @@ describe("Toaster", () => {
     await user.click(screen.getAllByLabelText("Close notification")[0]);
     expect(useToasts.getState().list).toHaveLength(0);
   });
+
+  it("moves the notes into the modal dialog on top, so × works and a tap does not close the dialog", async () => {
+    const matches = Element.prototype.matches;
+    const spy = vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, s: string) {
+      return s === ":modal" ? true : matches.call(this, s);
+    });
+    const dialog = document.createElement("dialog");
+    document.body.append(dialog);
+    renderApp(<Toaster />);
+    const region = () => screen.getByRole("region", { hidden: true });
+    await waitFor(() => expect(region().parentElement).toBe(document.body));
+    dialog.setAttribute("open", "");
+    await waitFor(() => expect(dialog.contains(region())).toBe(true));
+    dialog.removeAttribute("open");
+    await waitFor(() => expect(region().parentElement).toBe(document.body));
+    dialog.remove();
+    spy.mockRestore();
+  });
 });
 
 describe("Providers", () => {
@@ -182,8 +200,10 @@ describe("AuthGate", () => {
     await user.type(screen.getByLabelText("Email"), "two@example.com");
     await user.type(screen.getByLabelText(/^Password/), "demo12345");
     await user.click(screen.getAllByRole("button", { name: "Create account" }).at(-1)!);
+    await user.type(await screen.findByLabelText("6-digit code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
     await screen.findByText("the app");
-    expect(calls.some((c) => c.path === "/auth/register")).toBe(true);
+    expect(calls.map((c) => c.path)).toEqual(expect.arrayContaining(["/auth/register", "/auth/verify-email"]));
   });
 });
 

@@ -73,8 +73,30 @@ const cookPlan: PlanRead = {
 };
 const eaten = [{ meal_id: "b0000000-0000-4000-8000-000000000001", name: "Phở bò", ingredients: ["Bánh phở", "Thịt bò"], eaten_on: "2026-12-03" }];
 
+/** The freshness tab: the two-output model's 21 foods (no meat / fish model yet), and a spoiled papaya */
+const freshnessFoods = {
+  guide: 0.7,
+  smallest: 0.3,
+  states: ["Fresh", "Rotten"],
+  foods: ["apple", "banana", "bell pepper", "bitter gourd", "carrot", "cucumber", "grape", "guava", "jujube", "kaki", "lime"].concat(
+    ["mango", "orange", "papaya", "peach", "pear", "pomegranate", "potato", "strawberry", "tomato", "watermelon"],
+  ),
+};
+const freshnessCheck = {
+  food: "papaya",
+  food_confidence: 0.99,
+  freshness: "Rotten",
+  confidence: 0.82,
+  probabilities: [
+    { state: "Fresh", probability: 0.18 },
+    { state: "Rotten", probability: 0.82 },
+  ],
+  advice: "Discard, do not eat",
+  model: "fresh44 r1 mobilenet_v3_large",
+};
+
 export const fx = {
-  activity, calendar, catalog, categories, conversation, conversations, cookIdeas, cookPlan, eaten, entries, history, household,
+  activity, calendar, catalog, categories, conversation, conversations, cookIdeas, cookPlan, eaten, entries, freshnessCheck, freshnessFoods, history, household,
   kitchenProfile, locations, me, mealFoods, mealSummary, meals, notifications, push, report, scan, scans, shoppingIdeas,
   shoppingItems, shoppingSuggestions, storageAdvice, summary,
 };
@@ -101,6 +123,7 @@ export const readRoutes = () => ({
   "GET /shopping/suggestions": shoppingSuggestions,
   "GET /vision/scans": scans,
   "GET /vision/scans/:id": scan,
+  "GET /vision/freshness/foods": freshnessFoods,
   "GET /advisory/entries/:id/storage": storageAdvice,
   "GET /advisory/calendar": calendar,
   "GET /advisory/notifications": notifications,
@@ -127,7 +150,8 @@ export const dishDraft = {
 /** Plausible answers for every write, so a screen's buttons can be pressed without a backend. */
 export const writeRoutes = () => ({
   "POST /auth/login": { access_token: "t", token_type: "bearer" },
-  "POST /auth/register": { access_token: "t", token_type: "bearer" },
+  "POST /auth/register": undefined,
+  "POST /auth/verify-email": { access_token: "t", token_type: "bearer" },
   "POST /auth/google": { access_token: "t", token_type: "bearer" },
   "POST /auth/logout": undefined,
   "PATCH /users/me": me,
@@ -152,6 +176,7 @@ export const writeRoutes = () => ({
   "DELETE /shopping/items/:id": undefined,
   "POST /vision/scans": { ...scan, status: "pending" },
   "POST /vision/scans/:id/confirm": { entries: [entries[0]] },
+  "POST /vision/freshness": freshnessCheck,
   "PATCH /advisory/notifications/:id/read": notifications[0],
   "POST /advisory/notifications/read-all": undefined,
   "POST /assistant/conversations": conversation,

@@ -11,6 +11,7 @@ import { gsap, motionDuration, popIn, useGSAP } from "@/lib/motion";
 import { canCook, dayDate, isOpen, mealAt, mealsByFood, notInCart, shoppingOf, SLOTS, useCalendar, weekOf, type Slot } from "@/lib/plan";
 import { quietly } from "@/lib/notices";
 import { useIsSmall } from "@/lib/useIsMobile";
+import { useSwipe } from "@/lib/useSwipe";
 import { isoDay, shiftDay } from "@/components/ui/MealLog";
 import { Bone } from "@/components/ui/Skeleton";
 import { BTN, DARK, statusOf, WeekPanes } from "@/components/ui/WeekPanes";
@@ -86,17 +87,20 @@ export function WeekMenu({ lead }: { lead: ReactNode }) {
 
   const root = useRef<HTMLDivElement>(null);
   useGSAP(() => void (plan.isSuccess && popIn(".week-in", { stagger: 0.015 })), { dependencies: [plan.isSuccess, days[0], small && day], scope: root });
-  useGSAP(() => void gsap.from(".week-day", { autoAlpha: 0, y: -6, duration: motionDuration(0.3), stagger: 0.03 }), { dependencies: [days[0]], scope: root });
+  // fromTo: a second run while the first still plays (it happens on opening) would take its half-way place as the end
+  useGSAP(() => void gsap.fromTo(".week-day", { autoAlpha: 0, y: -6 }, { autoAlpha: 1, y: 0, duration: motionDuration(0.3), stagger: 0.03, clearProps: "transform" }), { dependencies: [days[0]], scope: root });
 
   const [monday] = weekOf(today);
+  const canWeek = (by: 1 | -1) => (by < 0 ? days[0] > shiftDay(monday, -7 * WEEKS_AHEAD) : days[0] < shiftDay(monday, 7 * WEEKS_AHEAD));
+  const swipe = useSwipe(canWeek, setOffset);
   const range = format.dateTimeRange(dayDate(days[0]), dayDate(days[6]), { day: "numeric", month: "long" });
   const weekNav = (
     <div className={`flex items-center rounded-full ${small ? "w-full justify-between" : "well bg-ink/6 px-1"}`}>
-      <button type="button" onClick={() => setOffset(-1)} disabled={days[0] <= shiftDay(monday, -7 * WEEKS_AHEAD)} aria-label={t("prevWeek")} className={`${ROUND} ${small ? MILKY : "size-9"}`}>
+      <button type="button" onClick={() => setOffset(-1)} disabled={!canWeek(-1)} aria-label={t("prevWeek")} className={`${ROUND} ${small ? MILKY : "size-9"}`}>
         <ChevronLeft size={18} strokeWidth={1.5} aria-hidden />
       </button>
       <span aria-live="polite" className="px-2 text-center text-[13px] font-medium tabular-nums">{range}</span>
-      <button type="button" onClick={() => setOffset(1)} disabled={days[0] >= shiftDay(monday, 7 * WEEKS_AHEAD)} aria-label={t("nextWeek")} className={`${ROUND} ${small ? MILKY : "size-9"}`}>
+      <button type="button" onClick={() => setOffset(1)} disabled={!canWeek(1)} aria-label={t("nextWeek")} className={`${ROUND} ${small ? MILKY : "size-9"}`}>
         <ChevronRight size={18} strokeWidth={1.5} aria-hidden />
       </button>
     </div>
@@ -152,7 +156,7 @@ export function WeekMenu({ lead }: { lead: ReactNode }) {
 
       {small ? (
         <>
-          <div role="group" aria-label={t("days")} className="grid grid-cols-7 gap-1">
+          <div ref={swipe} role="group" aria-label={t("days")} className="grid grid-cols-7 gap-1">
             {days.map((d) => (
               <button
                 key={d}
@@ -192,7 +196,7 @@ export function WeekMenu({ lead }: { lead: ReactNode }) {
           </ul>
         </>
       ) : (
-        <div role="table" aria-label={t("title")} className="grid grid-cols-[3.25rem_repeat(7,minmax(0,1fr))] gap-1.5">
+        <div ref={swipe} role="table" aria-label={t("title")} className="grid grid-cols-[3.25rem_repeat(7,minmax(0,1fr))] gap-1.5">
           <div role="row" className="contents">
             <span role="columnheader"><span className="sr-only">{t("meal")}</span></span>
             {days.map((d) => (

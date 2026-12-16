@@ -12,7 +12,7 @@ import { CardHead, StatusPill } from "@/components/ui/OverviewBento";
 import { compartmentOf } from "@/components/fridge/compartments";
 import { priorityOf } from "@/components/fridge/ExpiringPriority";
 import { byUrgency, useFoodStore, type FoodItem, type ItemState } from "@/store/useFoodStore";
-import { COMPARTMENTS, COMPARTMENT_IDS, useSceneStore, type Compartment } from "@/store/useSceneStore";
+import { COMPARTMENTS, COMPARTMENT_IDS, FRIDGE_FILTERS, useSceneStore, type Compartment } from "@/store/useSceneStore";
 
 // The quick state filter under the search (v6): the states that ask for something, with their dot
 const STATUS: [ItemState, string][] = [
@@ -20,10 +20,6 @@ const STATUS: [ItemState, string][] = [
   ["Rotten", "bg-rotten"],
   ["Unchecked", "bg-muted"],
 ];
-
-// "mine" (the foods I put in) only in a shared kitchen
-const FILTERS = ["all", "expiring", "scanned", "packaged", "mine"] as const;
-type Filter = (typeof FILTERS)[number];
 
 // A choice in the Filters box: the chosen one is ink (it reads at a glance on the white box)
 const CHIP =
@@ -117,7 +113,8 @@ export function InventoryList({
   const t = useTranslations("fridge");
   const L = useLabels();
   const root = useRef<HTMLElement>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  const filter = useSceneStore((s) => s.fridgeFilter);
+  const setFilter = useSceneStore((s) => s.setFridgeFilter);
   const [query, setQuery] = useState("");
   const f = useTranslations("food");
   const compartment = useSceneStore((s) => s.compartment);
@@ -182,7 +179,7 @@ export function InventoryList({
               <div role="group" aria-label={t("filter")} className="flex flex-col gap-1.5">
                 <span className="px-1 text-[12px] font-medium leading-4 text-body">{t("filters.kind")}</span>
                 <div className="flex flex-wrap gap-1.5">
-                  {FILTERS.filter((k) => k !== "mine" || shared).map((k) => (
+                  {FRIDGE_FILTERS.filter((k) => k !== "mine" || shared).map((k) => (
                     <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={CHIP}>
                       {t(`filters.${k}`)}
                     </button>

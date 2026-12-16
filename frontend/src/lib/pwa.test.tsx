@@ -61,8 +61,8 @@ describe("install", () => {
       window.history.replaceState(null, "", s.url);
       return openedAt()!;
     });
-    expect(targets).toEqual(["scanner", "inventory", "cart"]);
-    expect(targets.every((t) => t === "cart" || (TAB_IDS as string[]).includes(t))).toBe(true);
+    expect(targets).toEqual(["freshness", "expiring", "week", "meals"]);
+    expect(targets.every((t) => ["freshness", "expiring", "week"].includes(t) || (TAB_IDS as string[]).includes(t))).toBe(true);
   });
 });
 

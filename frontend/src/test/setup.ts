@@ -1,6 +1,10 @@
 // Browser APIs jsdom lacks, set once for every test file (vitest.config.ts setupFiles)
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+
+// findBy / waitFor wait 5 s, not 1: in the full run with coverage the heavy screens (Settings > Profile) sometimes
+// took longer than 1 s to answer, and a different test failed each time (2026-12-16)
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

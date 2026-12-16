@@ -643,7 +643,6 @@ function CookDone({ dish, factor, onClose }: { dish: CookDishRead; factor: numbe
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
-          capture="environment"
           className="sr-only"
           onChange={async (e) => {
             const file = e.target.files?.[0];

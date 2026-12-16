@@ -117,6 +117,10 @@ describe("notices", () => {
   it("words each write the app reports, and stays quiet for the rest", () => {
     const n = (m: string, p: string, body: unknown = null, data: unknown = { name: "Milk" }) => successNotice(m, p, body, data as never);
     expect(n("POST", "/auth/login")?.key).toBe("toast.signedIn");
+    expect(n("POST", "/auth/verify-email")?.key).toBe("toast.signedIn");
+    expect(n("POST", "/auth/register")).toBeNull(); // not in before the code
+    expect(n("POST", "/auth/google/link")?.key).toBe("toast.saved");
+    expect(n("DELETE", "/auth/methods/google")?.key).toBe("toast.saved");
     expect(n("POST", "/auth/reset-password")?.key).toBe("toast.passwordReset");
     expect(n("POST", "/auth/change-password")?.key).toBe("toast.passwordReset");
     expect(n("DELETE", "/auth/sessions/1")?.key).toBe("toast.deviceOut");

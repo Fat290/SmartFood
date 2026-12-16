@@ -39,7 +39,7 @@ export async function installApp() {
   await prompt.prompt();
 }
 
-/** Where a shortcut on the app's icon wants to go (app/manifest.ts): `/?open=scanner`, `inventory` or `cart`. */
+/** Where a shortcut on the app's icon wants to go (app/manifest.ts): `/?open=freshness`, `expiring`, `week`, a tab id or `cart`. */
 export const openedAt = () => new URLSearchParams(window.location.search).get("open");
 
 const VERSION = process.env.NEXT_PUBLIC_VERSION; // the commit the image was built from; unset in development

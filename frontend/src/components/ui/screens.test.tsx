@@ -2,9 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AIScanner } from "@/components/ui/AIScanner";
-import { BarcodeAdd } from "@/components/ui/BarcodeAdd";
 import { CookIdeas } from "@/components/ui/CookIdeas";
 import { EntryCheck } from "@/components/ui/EntryCheck";
+import { FreshnessCheck, foodKeyOf } from "@/components/ui/FreshnessCheck";
 import { HomePanel } from "@/components/ui/HomePanel";
 import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
 import { MealJourney } from "@/components/ui/MealJourney";
@@ -20,25 +20,149 @@ import { toFoodItem } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 import type { EntryRead } from "@/lib/api/generated/types.gen";
 
-/** Open a food's recheck and give it a photo; the scan answers with the fixture's items. */
-async function recheck(name: string) {
-  mockApi(allRoutes());
+/** Open a food's recheck and give it a photo; the freshness classifier answers with `check`. */
+async function recheck(name: string, check: unknown = fx.freshnessCheck) {
+  const calls = mockApi({ ...allRoutes(), "POST /vision/freshness": check });
   const item = toFoodItem(fx.entries.find((e) => e.name === name) as EntryRead);
   const { container } = renderApp(<EntryCheck item={item} />);
+  await screen.findByRole("button", { name: "New photo" });
   await userEvent.setup().upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
+  return calls;
 }
 
 describe("EntryCheck", () => {
-  it("suggests the state of the same food under its Vietnamese name", async () => {
-    await recheck("Cà tím"); // the scan calls it Eggplant
-    expect((await screen.findByRole("status")).textContent).toContain("Fresh (Eggplant)");
-    expect(screen.queryByRole("alert")).toBeNull();
+  it("suggests the model's state when it names this food, and saves the state the user taps", async () => {
+    const calls = await recheck("Đu đủ"); // a Vietnamese name, the model's papaya
+    expect((await screen.findByRole("status")).textContent).toContain("Spoiled (82 %)");
+    expect(String(calls.find((c) => c.path === "/vision/freshness")?.body)).not.toContain('name="food"');
+    await userEvent.setup().click(screen.getByRole("button", { name: "Spoiled" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
   });
 
-  it("never suggests another food's state", async () => {
-    await recheck("Đu đủ"); // no papaya in the scan
-    expect((await screen.findByRole("alert")).textContent).toContain("Đu đủ was not recognised in that photo");
-    expect(screen.queryByRole("status")).toBeNull();
+  it("gives no state when the model is unsure", async () => {
+    await recheck("Đu đủ", { ...fx.freshnessCheck, freshness: null, confidence: 0.54, advice: null });
+    expect((await screen.findByRole("status")).textContent).toContain("not sure (54 %)");
+  });
+
+  it("suggests nothing when the photo shows another food", async () => {
+    await recheck("Cà chua"); // the model sees a papaya
+    expect((await screen.findByRole("status")).textContent).toBe("The photo looks more like Papaya, so no suggestion.");
+    expect(screen.getByRole("button", { name: "Spoiled" }).className).not.toContain("border-ink ");
+  });
+
+  it("suggests nothing for a food the model does not know", async () => {
+    await recheck("Cà chua", { ...fx.freshnessCheck, food: null, freshness: null });
+    expect((await screen.findByRole("status")).textContent).toContain("does not know the food");
+  });
+
+  it("offers no photo for a food the model does not know", async () => {
+    mockApi(allRoutes());
+    const { container } = renderApp(<EntryCheck item={toFoodItem(fx.entries.find((e) => e.name === "Đậu hũ") as EntryRead)} />);
+    await screen.findByText(/No model judges Đậu hũ/);
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+  });
+});
+
+describe("FreshnessCheck", () => {
+  it("finds the model's food in a kitchen item's name", () => {
+    const key = (name: string, category = "Vegetables") => foodKeyOf({ name, category });
+    expect([key("Cam", "Fruit"), key("Dưa leo"), key("Bitter melon"), key("Táo tàu", "Fruit"), key("Red apples", "Fruit"), key("Ớt chuông đỏ")]).toEqual([
+      "orange",
+      "cucumber",
+      "bitter gourd",
+      "jujube",
+      "apple",
+      "bell pepper",
+    ]);
+    expect([key("Thịt gà", "Meat"), key("Cá hồi", "Seafood"), key("Camembert", "Dairy & Eggs"), key("Cà tím")]).toEqual([null, null, null, null]);
+  });
+
+  it("names the food and judges a photo, and moves the frame", async () => {
+    const calls = mockApi(allRoutes());
+    const user = userEvent.setup();
+    const { container } = renderApp(<FreshnessCheck />);
+    expect(await screen.findByText("Put one piece in the frame")).toBeTruthy();
+    expect(screen.getByText(/knows 21 foods: Apple, Banana, Bell pepper/)).toBeTruthy();
+    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
+    const result = await screen.findByRole("status");
+    expect(result.textContent).toContain("Papaya99 % sure");
+    expect(result.textContent).toContain("Spoiled82 %");
+    expect(screen.getByText(/Do not eat or cook it/)).toBeTruthy();
+    expect(calls.some((c) => c.method !== "GET" && c.path !== "/vision/freshness")).toBe(false); // nothing stored
+    // Arrow keys move the frame, Enter judges that square again
+    const frame = screen.getByRole("button", { name: /^Move the frame/ });
+    frame.focus();
+    await user.keyboard("{ArrowRight}{Enter}");
+    await waitFor(() => expect(calls.filter((c) => c.path === "/vision/freshness")).toHaveLength(2));
+    expect(String(calls.at(-1)?.body)).toMatch(/name="x"\s+0\.6/);
+    // + and - change its size (0.7 at first), within 0.3 to 1
+    await user.keyboard("{-}{-}{-}{-}{-}{Enter}");
+    await waitFor(() => expect(calls.filter((c) => c.path === "/vision/freshness")).toHaveLength(3));
+    expect(String(calls.at(-1)?.body)).toMatch(/name="width"\s+0\.3\b[\s\S]*name="height"\s+0\.3\b/);
+  });
+
+  it("resizes the frame by a corner (both sides) or an edge (one side) and judges it on letting go", async () => {
+    const calls = mockApi(allRoutes());
+    const user = userEvent.setup();
+    const { container } = renderApp(<FreshnessCheck />);
+    await screen.findByText("Put one piece in the frame");
+    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
+    await screen.findByRole("status");
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 200, height: 200 } as DOMRect);
+    const on = (handle: HTMLElement) => (type: string, x: number, y: number) =>
+      act(() => void handle.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y })));
+    const corner = on(container.querySelector<HTMLElement>(".cursor-nwse-resize")!);
+    corner("pointerdown", 30, 30);
+    corner("pointermove", 10, 20); // 90 and 80 px from the centre of a 200 px photo
+    corner("pointerup", 10, 20);
+    await waitFor(() => expect(calls.filter((c) => c.path === "/vision/freshness")).toHaveLength(2));
+    expect(String(calls.at(-1)?.body)).toMatch(/name="width"\s+0\.9\b[\s\S]*name="height"\s+0\.8\b/);
+    const top = on(container.querySelector<HTMLElement>(".cursor-ns-resize")!);
+    top("pointerdown", 100, 20);
+    top("pointermove", 100, 50); // the top edge: only the height
+    top("pointerup", 100, 50);
+    await waitFor(() => expect(calls.filter((c) => c.path === "/vision/freshness")).toHaveLength(3));
+    expect(String(calls.at(-1)?.body)).toMatch(/name="width"\s+0\.9\b[\s\S]*name="height"\s+0\.5\b/);
+    top("pointerdown", 100, 50);
+    top("pointerup", 100, 50); // a tap on a handle changes nothing and asks nothing
+    expect(calls.filter((c) => c.path === "/vision/freshness")).toHaveLength(3);
+  });
+
+  it("says unclear under the threshold, and Other for a food it does not know", async () => {
+    let check: unknown = { ...fx.freshnessCheck, freshness: null, confidence: 0.54, advice: null };
+    mockApi({ ...allRoutes(), "POST /vision/freshness": () => check });
+    const user = userEvent.setup();
+    const { container } = renderApp(<FreshnessCheck />);
+    await screen.findByText("Put one piece in the frame");
+    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
+    expect((await screen.findByRole("status")).textContent).toContain("Unclear");
+    check = { ...fx.freshnessCheck, food: null, food_confidence: 0.4, freshness: null, advice: null };
+    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
+    await screen.findByText("This food is not one the model knows, so it is not judged.");
+    expect(screen.queryByText("Model scores")).toBeNull();
+  });
+
+  it("has no meat and fish model yet", async () => {
+    mockApi(allRoutes());
+    renderApp(<FreshnessCheck />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Meat and fish" }));
+    expect(screen.getByText(/No model for meat and fish yet/)).toBeTruthy();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it("reports a server without freshness models and a refused photo", async () => {
+    mockApi({ ...allRoutes(), "GET /vision/freshness/foods": { guide: 0.7, states: [], foods: [] } });
+    renderApp(<FreshnessCheck />);
+    await screen.findByText("This server has no freshness model yet.");
+    mockApi({ ...allRoutes(), "POST /vision/freshness": status(429, { detail: "Daily scan limit reached" }) });
+    const user = userEvent.setup({ applyAccept: false });
+    const { container } = renderApp(<FreshnessCheck />);
+    await screen.findByText("Put one piece in the frame");
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input, new File(["x"], "a.gif", { type: "image/gif" }));
+    await screen.findByRole("alert");
+    await user.upload(input, photo());
+    await screen.findByText("Daily scan limit reached");
   });
 });
 
@@ -46,7 +170,7 @@ const photo = (name = "food.jpg") => new File(["jpeg"], name, { type: "image/jpe
 
 beforeEach(() => {
   pinDay();
-  useSceneStore.setState({ tab: "overview", mealDraft: null, cookDish: null, inspected: null });
+  useSceneStore.setState({ tab: "overview", mealDraft: null, cookDish: null, inspected: null, fridgeFilter: "all" });
 });
 
 describe("AIScanner", () => {
@@ -57,7 +181,7 @@ describe("AIScanner", () => {
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
     await user.upload(input, photo());
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/vision/scans")).toBe(true));
-    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(8), { timeout: 4000 });
+    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(7), { timeout: 4000 });
     await user.click(screen.getByRole("button", { name: /^Confirm all/ }));
     for (const box of screen.getAllByRole("checkbox")) if (!(box as HTMLInputElement).checked) await user.click(box);
     const name = screen.getAllByLabelText(/Food name/i)[0];
@@ -78,29 +202,6 @@ describe("AIScanner", () => {
     await waitFor(() => expect(screen.getByRole("status").className).toContain("text-rotten-ink"));
     await user.upload(input, photo());
     await screen.findByText("Daily scan limit reached");
-  });
-});
-
-describe("BarcodeAdd", () => {
-  it("looks a typed barcode up and adds the product", async () => {
-    const calls = mockApi({ ...allRoutes(), "GET /catalog/barcode/:code": { barcode: "8934563138165", found: true, name: "Sữa tươi", brand: "Vinamilk", category: "Dairy & Eggs", image_url: null, quantity: "1 L" } });
-    const user = userEvent.setup();
-    const { container } = renderApp(<BarcodeAdd />);
-    const field = container.querySelector("input")!;
-    await user.type(field, "8934563138165{Enter}");
-    await screen.findByDisplayValue(/Sữa tươi/, undefined, { timeout: 3000 });
-    for (const input of container.querySelectorAll('input[type="date"]')) fireEvent.change(input, { target: { value: "2026-12-20" } });
-    await sweep(container);
-    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/inventory/entries")).toBe(true));
-  });
-
-  it("says when a barcode is unknown", async () => {
-    mockApi({ ...allRoutes(), "GET /catalog/barcode/:code": status(404, { detail: "Not found" }) });
-    const user = userEvent.setup();
-    const { container } = renderApp(<BarcodeAdd />);
-    await user.type(container.querySelector("input")!, "123{Enter}");
-    await act(async () => {});
-    await sweep(container);
   });
 });
 

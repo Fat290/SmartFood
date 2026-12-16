@@ -20,11 +20,13 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
-    // Press and hold the icon (user decision 2026-12-11); AppShell reads `open` (lib/pwa.ts openedAt)
+    // Press and hold the icon; AppShell reads `open` (lib/pwa.ts openedAt). Four, as most Android launchers show no
+    // more (user decision 2026-12-16; were Scan, Fridge, Shopping list, whose `open` values still work)
     shortcuts: [
-      { name: "Scan food", short_name: "Scan", url: "/?open=scanner", icons },
-      { name: "My fridge", short_name: "Fridge", url: "/?open=inventory", icons },
-      { name: "Shopping list", short_name: "Shopping", url: "/?open=cart", icons },
+      { name: "Check freshness", short_name: "Freshness", url: "/?open=freshness", icons },
+      { name: "Food to use soon", short_name: "Use soon", url: "/?open=expiring", icons },
+      { name: "This week's menu", short_name: "Menu", url: "/?open=week", icons },
+      { name: "Today's meals", short_name: "Meals", url: "/?open=meals", icons },
     ],
   };
 }

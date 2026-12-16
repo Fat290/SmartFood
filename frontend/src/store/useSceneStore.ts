@@ -14,6 +14,11 @@ export const TABS = {
   scanner: { panel: 800 },
 } satisfies Record<string, { panel: number }>;
 export type Tab = keyof typeof TABS;
+/** The Scan tab's two modes: the shopping scan, and the freshness check. */
+export type ScanMode = "photo" | "freshness";
+/** The Fridge list's filter. "mine" (the foods I put in) only in a shared kitchen. */
+export const FRIDGE_FILTERS = ["all", "expiring", "scanned", "packaged", "mine"] as const;
+export type FridgeFilter = (typeof FRIDGE_FILTERS)[number];
 /** The Cook tab's two views: the suggested dishes, and the kitchen's week menu. */
 export type CookView = "today" | "week";
 /** A tab's panel on a desktop: the Cook tab is as wide as the calendar while the week menu is open. */
@@ -106,6 +111,11 @@ type SceneStore = {
   setWeekDay: (weekDay: string) => void;
   /** Open the Cook tab on the week menu, with one of its panes or none, on the week of `day`. */
   openWeek: (weekPane?: WeekPane, day?: string) => void;
+  /** In the store so a shortcut on the app's icon can open them (user decision 2026-12-16) */
+  scanMode: ScanMode;
+  setScanMode: (scanMode: ScanMode) => void;
+  fridgeFilter: FridgeFilter;
+  setFridgeFilter: (fridgeFilter: FridgeFilter) => void;
 };
 
 // Scan has no station: the camera stays where it was (CameraRig skips it)
@@ -157,4 +167,8 @@ export const useSceneStore = create<SceneStore>((set) => ({
   weekDay: null,
   setWeekDay: (weekDay) => set({ weekDay }),
   openWeek: (weekPane, day) => set({ tab: "recipes", cookView: "week", weekPane: weekPane ?? null, weekDay: day ?? null, explore: false, sheet: weekPane ? "half" : "full" }),
+  scanMode: "photo",
+  setScanMode: (scanMode) => set({ scanMode }),
+  fridgeFilter: "all",
+  setFridgeFilter: (fridgeFilter) => set({ fridgeFilter }),
 }));

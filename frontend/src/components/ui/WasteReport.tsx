@@ -10,6 +10,7 @@ import { inventoryWasteReportOptions } from "@/lib/api/generated/@tanstack/react
 import { inventoryWasteReportCsv } from "@/lib/api/generated/sdk.gen";
 import { useLabels } from "@/lib/i18n";
 import { gsap, motionDuration, POP, popIn, useGSAP } from "@/lib/motion";
+import { useSwipe } from "@/lib/useSwipe";
 import { Count } from "@/components/ui/Count";
 
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -35,6 +36,7 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
   const report = useQuery({ ...inventoryWasteReportOptions({ query: { month } }), enabled: open, placeholderData: (prev) => prev });
   const r = report.data;
   const thisMonth = monthKey(new Date());
+  const swipe = useSwipe((by) => by < 0 || month < thisMonth, (by) => setMonth((m) => shift(m, by)));
 
   useEffect(() => {
     const d = dialog.current;
@@ -105,7 +107,7 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
           </div>
 
           {/* Header and month switch stay put; the report scrolls under a faded edge */}
-          <div className="-mx-5 -mb-5 -mt-4 flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 masked-edges">
+          <div ref={swipe} className="-mx-5 -mb-5 -mt-4 flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 masked-edges">
           {!r ? (
             report.isError ? (
               <p className="rounded-2xl bg-tile p-4 text-[13px] text-body">{t("failed")}</p>

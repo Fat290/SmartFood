@@ -38,7 +38,7 @@
           "auth"
         ],
         "summary": "Register",
-        "description": "Create an account with its own household (default Refrigerator and Pantry), and sign in.\nAt most REGISTER_HOURLY_LIMIT new accounts per client IP an hour.",
+        "description": "Mail a 6-digit code to the address; the account exists once it comes back (/auth/verify-email). The answer is\nthe same, and as fast, whatever the email: an address that already signs in with a password gets a notice instead\nof a code. At most REGISTER_HOURLY_LIMIT sign-ups per client IP and 5 mails per email an hour.",
         "operationId": "auth_register",
         "requestBody": {
           "content": {
@@ -51,7 +51,47 @@
           "required": true
         },
         "responses": {
-          "201": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Verify Email",
+        "description": "Prove the email with the mailed code and sign in. It finishes a sign-up (a new account, or a password for the\naccount with this email) or a first sign-in with a password never verified. 5 wrong codes cancel it.",
+        "operationId": "auth_verify_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -80,7 +120,7 @@
           "auth"
         ],
         "summary": "Login",
-        "description": "Exchange email and password for a JWT. At most 10 attempts per email in 15 minutes.",
+        "description": "Exchange email and password for a JWT. At most 10 attempts per email in 15 minutes. 403 `email_unverified`:\nthe password is right but its email was never proved; a code was mailed for /auth/verify-email.",
         "operationId": "auth_login",
         "requestBody": {
           "content": {
@@ -122,7 +162,7 @@
           "auth"
         ],
         "summary": "Google Login",
-        "description": "Sign in with Google: verify the ID token, link it to the account with the same verified email or create one.",
+        "description": "Sign in with Google: the account linked to this Google account, else the one with its (verified) email, else a\nnew one. Joining an account removes a password never verified, and mails its owner about it.",
         "operationId": "auth_google_login",
         "requestBody": {
           "content": {
@@ -141,6 +181,105 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google/link": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Link Google",
+        "description": "Add a Google account as a way into the signed-in account; its email may be another one.",
+        "operationId": "auth_link_google",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/methods/{provider}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Remove Method",
+        "description": "Stop signing in this way; one must stay. Other devices signed in this way are signed out.",
+        "operationId": "auth_remove_method",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "password",
+                "google"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
                 }
               }
             }
@@ -246,7 +385,7 @@
           "auth"
         ],
         "summary": "Reset Password",
-        "description": "Set a new password with the mailed code and sign in; every other device is signed out. 5 wrong codes cancel it.",
+        "description": "Set a new password with the mailed code (a first one for a Google-only account) and sign in; every other device\nis signed out. 5 wrong codes cancel it.",
         "operationId": "auth_reset_password",
         "requestBody": {
           "content": {
@@ -2591,6 +2730,90 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/vision/freshness/foods": {
+      "get": {
+        "tags": [
+          "vision"
+        ],
+        "summary": "List Freshness Foods",
+        "description": "Foods the freshness model on this server names, and the states it tells apart; none without a model.",
+        "operationId": "vision_list_freshness_foods",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreshnessFoodsRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/vision/freshness": {
+      "post": {
+        "tags": [
+          "vision"
+        ],
+        "summary": "Check Freshness",
+        "description": "The freshness tab: one model names the food and judges a frame of the photo: a square of `guide` of its\nshorter side until the user drags its corners or edges (`width`, `height`, each side at least `smallest` of the\nshorter side), in the middle or where the user tapped (x, y), kept inside the photo. A food it does not know (other) gets no state.\nNothing is stored. Under 0.7 sure there is no state and the user judges (rule 1). No daily quota (user decision\n2026-12-15): it runs on this server's CPU; only the per-IP default rate limit applies.",
+        "operationId": "vision_check_freshness",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_vision_check_freshness"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreshnessCheckRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/advisory/predictions/calculate": {
@@ -5166,6 +5389,65 @@
         ],
         "title": "Body_users_upload_avatar"
       },
+      "Body_vision_check_freshness": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Photo of one piece of produce, JPEG, PNG or WebP, at most 10 MB"
+          },
+          "x": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X",
+            "description": "Centre of the judged square, share of the photo's width",
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "description": "Centre of the judged square, share of the photo's height",
+            "default": 0.5
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width",
+            "description": "Width of the judged frame, share of the photo's width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height",
+            "description": "Height of the judged frame, share of the photo's height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_vision_check_freshness"
+      },
       "Body_vision_create_scan": {
         "properties": {
           "file": {
@@ -6225,6 +6507,27 @@
             "title": "Created At",
             "description": "When it signed in"
           },
+          "auth_method": {
+            "type": "string",
+            "enum": [
+              "password",
+              "sso"
+            ],
+            "title": "Auth Method",
+            "description": "How it signed in: password, or sso (an identity provider)"
+          },
+          "idp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idp",
+            "description": "The identity provider of an sso sign-in: google"
+          },
           "current": {
             "type": "boolean",
             "title": "Current",
@@ -6238,7 +6541,9 @@
           "browser",
           "system",
           "last_used_at",
-          "created_at"
+          "created_at",
+          "auth_method",
+          "idp"
         ],
         "title": "DeviceRead"
       },
@@ -6926,6 +7231,85 @@
         ],
         "title": "ForgotPasswordRequest"
       },
+      "FreshnessCheckRead": {
+        "properties": {
+          "food": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food",
+            "description": "Food the model named; null for one it does not know (other), which gets no state"
+          },
+          "food_confidence": {
+            "type": "number",
+            "title": "Food Confidence",
+            "description": "0-1: probability of the food the model named"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Fresh",
+                  "Semi-Fresh",
+                  "Rotten"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness",
+            "description": "The model's state; null for other, or when it is under 0.7 sure: the user judges"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence",
+            "description": "0-1: probability of the most likely state"
+          },
+          "probabilities": {
+            "items": {
+              "$ref": "#/components/schemas/StateProbabilityRead"
+            },
+            "type": "array",
+            "title": "Probabilities",
+            "description": "Every state, in the classifier's order"
+          },
+          "advice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice",
+            "description": "Hard-coded advice for the state (never generated); null without a state"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "Classifier version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "food",
+          "food_confidence",
+          "freshness",
+          "confidence",
+          "probabilities",
+          "advice",
+          "model"
+        ],
+        "title": "FreshnessCheckRead"
+      },
       "FreshnessEventRead": {
         "properties": {
           "kind": {
@@ -7036,6 +7420,49 @@
           "unit"
         ],
         "title": "FreshnessEventRead"
+      },
+      "FreshnessFoodsRead": {
+        "properties": {
+          "foods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Foods",
+            "description": "Foods the freshness model names, e.g. banana, bell pepper; empty when this server has none"
+          },
+          "states": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "Fresh",
+                "Semi-Fresh",
+                "Rotten"
+              ]
+            },
+            "type": "array",
+            "title": "States",
+            "description": "States the model tells apart"
+          },
+          "guide": {
+            "type": "number",
+            "title": "Guide",
+            "description": "Side of the judged square at first, as a share of the photo's shorter side"
+          },
+          "smallest": {
+            "type": "number",
+            "title": "Smallest",
+            "description": "Shortest side the user may drag the frame to, same share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "foods",
+          "states",
+          "guide",
+          "smallest"
+        ],
+        "title": "FreshnessFoodsRead"
       },
       "GoogleLoginRequest": {
         "properties": {
@@ -9641,6 +10068,43 @@
         "title": "ShoppingItemUpdate",
         "description": "Partial update: only the fields sent change."
       },
+      "SignInMethodRead": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "password",
+              "google"
+            ],
+            "title": "Provider",
+            "description": "password or google"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "The email of this way in; a linked Google account may have its own"
+          },
+          "email_verified": {
+            "type": "boolean",
+            "title": "Email Verified",
+            "description": "The email was proved by a mailed code or by Google"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was added"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "email",
+          "email_verified",
+          "created_at"
+        ],
+        "title": "SignInMethodRead"
+      },
       "SourceRead": {
         "properties": {
           "index": {
@@ -9685,6 +10149,31 @@
           "content"
         ],
         "title": "SourceRead"
+      },
+      "StateProbabilityRead": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "Fresh",
+              "Semi-Fresh",
+              "Rotten"
+            ],
+            "title": "State",
+            "description": "A state the classifier tells apart"
+          },
+          "probability": {
+            "type": "number",
+            "title": "Probability",
+            "description": "0-1, calibrated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "probability"
+        ],
+        "title": "StateProbabilityRead"
       },
       "StorageAdviceRead": {
         "properties": {
@@ -10233,6 +10722,14 @@
             "title": "Google Linked",
             "description": "Signs in with Google"
           },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/SignInMethodRead"
+            },
+            "type": "array",
+            "title": "Methods",
+            "description": "Every way to sign in, the oldest first"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -10261,6 +10758,7 @@
           "household_role",
           "has_password",
           "google_linked",
+          "methods",
           "created_at",
           "reminder_days_before",
           "reminder_hour"
@@ -10368,6 +10866,29 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerifyEmailRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 120,
+            "format": "email",
+            "title": "Email",
+            "description": "The email the code was mailed to"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "description": "The 6 digits from the mail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "code"
+        ],
+        "title": "VerifyEmailRequest"
       },
       "WasteReportRead": {
         "properties": {

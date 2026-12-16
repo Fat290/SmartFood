@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Flame } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { mealsMealSummaryOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { isoDay, shiftDay } from "@/components/ui/MealLog";
+import { useSwipe } from "@/lib/useSwipe";
 
 /** Meals tab, "Journey" (user decision 2026-12-05): a month of dish photos, one tile a day (its first photo, number
  * of meals, kcal), the logging streak on top; a tap opens that day's log. Days with nothing logged stay plain. */
@@ -27,6 +28,7 @@ export function MealJourney({ onPick }: { onPick: (day: string) => void }) {
     setMonth(isoDay(d).slice(0, 7));
   };
   const streak = summary.data?.streak ?? 0;
+  const swipe = useSwipe((by) => by < 0 || month < today.slice(0, 7), moveMonth);
 
   return (
     <section aria-label={t("journey")} className="card flex flex-col gap-3 p-3 @lg:p-4">
@@ -55,7 +57,7 @@ export function MealJourney({ onPick }: { onPick: (day: string) => void }) {
         </p>
       </div>
 
-      <ol className="grid grid-cols-7 gap-1 @lg:gap-1.5" aria-busy={summary.isPending}>
+      <ol ref={swipe} className="grid grid-cols-7 gap-1 @lg:gap-1.5" aria-busy={summary.isPending}>
         {cells.slice(0, 7).map((d) => (
           <li key={`h${d}`} aria-hidden className="pb-0.5 text-center text-[12px] font-medium text-body">
             {format.dateTime(new Date(`${d}T00:00`), { weekday: "short" })}

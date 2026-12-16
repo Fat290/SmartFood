@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Camera, Check, ChevronDown, Image as ImageIcon, Minus, Pencil, Plus, Trash2, Undo2, Upload } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
-import { foodIcon, FRESH_DOT } from "@/components/ui/FridgeInventory";
+import { foodIcon } from "@/components/ui/FridgeInventory";
 import { ScanParticles, type ParticleBox } from "@/components/ui/ScanParticles";
 import {
   storageListLocationsOptions,
@@ -15,20 +15,20 @@ import {
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import type { BoxRead, ConfirmItem, ScanItemRead, ZoneAdviceRead } from "@/lib/api/generated/types.gen";
 import { gsap, motionDuration, POP, popIn, useGSAP } from "@/lib/motion";
-import { CATEGORIES, FRESHNESS, LOCATIONS, type FoodLocation, type Freshness } from "@/store/useFoodStore";
+import { CATEGORIES, LOCATIONS, type FoodLocation } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 import { errorText } from "@/lib/auth";
 import { toast } from "@/lib/toast";
 import { preparePhoto } from "@/lib/image";
 
-/** A row on the review list: an AI detection (assessmentId) or an item the user added by hand. */
+/** A row on the review list: an AI detection (assessmentId) or an item the user added by hand. The shopping scan judges
+ * no freshness (user decision 2026-12-15): that is the freshness tab's job, so a row has no state. */
 type Row = {
   id: string;
   assessmentId?: string;
   foodItemId?: string | null;
   name: string;
   category: string;
-  freshness: Freshness | null; // null: not judged from the photo (packaged, dry goods)
   bestBefore: string; // "" lets the backend use the catalogue shelf life
   confidence?: number;
   confirmed: boolean;
@@ -37,7 +37,6 @@ type Row = {
   storage: ZoneAdviceRead[]; // USDA FoodKeeper per zone, from the backend
   unit: NonNullable<ConfirmItem["unit"]>;
   dateTouched?: boolean; // the user picked a date: a zone change no longer replaces it
-  disagree?: boolean; // the backend found the detector and Gemini gave a different food or state
   mergedIds: string[]; // other detections of the same food shown as this row ("Apple x 10")
   quantity: number;
   boxes: BoxRead[]; // where each detection of this row is on the photo, drawn only while the row is picked
@@ -54,7 +53,6 @@ const fromItem = (i: ScanItemRead): Row => ({
   foodItemId: i.food_item_id,
   name: i.name.charAt(0).toUpperCase() + i.name.slice(1), // detector classes and some Gemini names come lowercase
   category: i.category ?? "Other",
-  freshness: i.freshness ?? null,
   bestBefore: zoneDate(i.storage, i.suggested_zone),
   confidence: Math.min(i.detection_confidence, i.freshness_confidence ?? i.detection_confidence),
   zone: i.suggested_zone,
@@ -62,7 +60,6 @@ const fromItem = (i: ScanItemRead): Row => ({
   storage: i.storage,
   // Rule 1 human-in-the-loop: the backend decides which detections the user must confirm
   confirmed: !i.needs_confirmation,
-  disagree: i.disagree,
   mergedIds: [],
   quantity: 1,
   unit: i.default_unit ?? "pcs",
@@ -72,12 +69,11 @@ const fromItem = (i: ScanItemRead): Row => ({
 const UNITS = ["pcs", "g", "kg", "ml", "l", "pack", "bunch", "bulb"] as const satisfies readonly Row["unit"][];
 const LOW_CONFIDENCE = 0.6; // under this the card shows its one warning pill
 
-/** Same food in the same state is one row with a count: a market photo gives 29 detections but about 6 foods.
- * The state stays part of the key, so 8 fresh and 2 spoiling apples are two rows with their own advice. */
+/** Same food is one row with a count: a market photo gives 29 detections but about 6 foods. */
 function groupItems(items: ScanItemRead[]): Row[] {
   const rows = new Map<string, Row>();
   for (const i of items) {
-    const key = `${i.name.trim().toLowerCase()}|${i.freshness ?? ""}`;
+    const key = i.name.trim().toLowerCase();
     const row = rows.get(key);
     if (!row) {
       rows.set(key, fromItem(i));
@@ -91,7 +87,6 @@ function groupItems(items: ScanItemRead[]): Row[] {
       boxes: [...row.boxes, i.box],
       confidence: Math.min(row.confidence ?? 1, next.confidence ?? 1),
       confirmed: row.confirmed && next.confirmed,
-      disagree: row.disagree || next.disagree,
     });
   }
   return [...rows.values()];
@@ -153,8 +148,8 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
   ];
   const [picked, setPicked] = useState<string | null>(null); // the row whose boxes are drawn on the photo
   const pickedBoxes = rows.find((r) => r.id === picked)?.boxes ?? [];
-  // "Confirm all" ticks what the user has looked over; a row where the two models disagree is still ticked by hand
-  const easy = rows.filter((r) => r.assessmentId !== undefined && !r.confirmed && !r.disagree);
+  // "Confirm all" ticks what the user has looked over
+  const easy = rows.filter((r) => r.assessmentId !== undefined && !r.confirmed);
 
   useEffect(() => {
     if (!photo || photo.sample) return;
@@ -232,12 +227,11 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
     else setRemoved((ids) => [...ids, id]);
   };
 
-  const keep = rows.filter((r) => r.freshness !== "Rotten"); // spoiled food is never stored (the backend refuses it too)
   const unnamed = rows.some((r) => !r.name.trim());
   const unconfirmed = rows.some((r) => !r.confirmed);
   const sections = storage.data?.flatMap((l) => l.sections) ?? [];
   const sectionOf = (z: FoodLocation) => sections.find((s) => s.zone === z);
-  const noPlace = keep.some((r) => !sectionOf(r.zone));
+  const noPlace = rows.some((r) => !sectionOf(r.zone));
   const blocked = unnamed || unconfirmed || noPlace || confirm.isPending;
 
   function save() {
@@ -245,7 +239,7 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
     confirm.mutate({
       path: { scan_id: scanId },
       body: {
-        items: keep.map((r) => ({
+        items: rows.map((r) => ({
           assessment_id: r.assessmentId ?? null,
           merged_assessment_ids: r.mergedIds,
           name: r.name.trim(),
@@ -253,9 +247,8 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
           storage_section_id: sectionOf(r.zone)!.id,
           quantity: r.quantity,
           unit: r.unit,
-          // Rule 1: no date is stored for Use soon or Spoiled food, even one picked before the state changed
-          expiry_date: r.freshness === "Fresh" || r.freshness === null ? r.bestBefore || null : null,
-          freshness: r.freshness,
+          expiry_date: r.bestBefore || null,
+          freshness: null,
           category: r.category,
         })),
       },
@@ -330,7 +323,6 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              capture="environment"
               className="sr-only"
               disabled={analysing}
               onChange={(e) => {
@@ -340,15 +332,8 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
               }}
             />
             <Upload size={16} strokeWidth={1.5} aria-hidden />
-            {photo && !photo.sample ? (
-              t("retake")
-            ) : (
-              <>
-                {/* capture="environment": a phone opens the rear camera straight away */}
-                <span className="lg:hidden">{t("take")}</span>
-                <span className="max-lg:hidden">{t("takeOrUpload")}</span>
-              </>
-            )}
+            {/* no capture attribute: a phone offers camera or photo library (user, 2026-12-15) */}
+            {photo && !photo.sample ? t("retake") : t("takeOrUpload")}
           </label>
           <button
             type="button"
@@ -409,16 +394,9 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
             {rows.map((r) => {
               const Icon = foodIcon(r);
               const name = r.name || t("thisItem");
-              const dated = r.freshness === "Fresh" || r.freshness === null; // rule 1: no date for Use soon / Spoiled
-              const review = r.assessmentId !== undefined && !r.confirmed && ((r.confidence ?? 1) < LOW_CONFIDENCE || !!r.disagree);
-              // One pill at most under the name: spoiled food shows its hard-coded advice (food-safety rule), else a
-              // low-confidence or models-disagree item asks for a second look
-              const warning =
-                r.freshness === "Rotten"
-                  ? { dot: "bg-rotten", ink: "text-rotten-ink", text: L.advice("Rotten") }
-                  : review
-                    ? { dot: "bg-semi", ink: "text-semi-ink", text: t("aiReview", { value: Math.round((r.confidence ?? 0) * 100) }) }
-                    : null;
+              const review = r.assessmentId !== undefined && !r.confirmed && (r.confidence ?? 1) < LOW_CONFIDENCE;
+              // One pill at most under the name: a low-confidence item asks for a second look
+              const warning = review ? { dot: "bg-semi", ink: "text-semi-ink", text: t("aiReview", { value: Math.round((r.confidence ?? 0) * 100) }) } : null;
               const step = (by: number) => update(r.id, { quantity: Math.max(1, Math.min(999, r.quantity + by)) });
               const pillBox = "focus-ring relative flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/80 pl-3 pr-8 ring-1 ring-ink/8";
               // Laid over its pill, clear (not opacity 0, which would hide the styled list too); the pill shows the value
@@ -518,26 +496,8 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
                     </div>
                   </div>
 
-                  {/* Row 2: freshness, where it goes, category, and the best-before date USDA FoodKeeper suggests there */}
+                  {/* Row 2: where it goes, category, and the best-before date USDA FoodKeeper suggests there */}
                   <div className="flex flex-wrap items-center gap-2 border-t border-ink/6 pt-2">
-                    <label className={pillBox}>
-                      <span aria-hidden className={`size-2 rounded-full ${r.freshness ? FRESH_DOT[r.freshness] : "bg-muted"}`} />
-                      <span className="text-[12px] font-medium">{r.freshness ? L.state(r.freshness) : L.state("Unchecked")}</span>
-                      <select
-                        aria-label={t("freshnessOf", { name })}
-                        value={r.freshness ?? ""}
-                        onChange={(e) => update(r.id, { freshness: (e.target.value || null) as Freshness | null })}
-                        className={pillSelect}
-                      >
-                        {FRESHNESS.map((st) => (
-                          <option key={st} value={st}>
-                            {L.state(st)}
-                          </option>
-                        ))}
-                        <option value="">{L.state("Unchecked")}</option>
-                      </select>
-                      {chevron}
-                    </label>
                     <label className={pillBox}>
                       <span className="text-[12px] font-medium">{L.zone(r.zone)}</span>
                       <select
@@ -570,9 +530,8 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
                       </select>
                       {chevron}
                     </label>
-                    {dated ? (
-                      // Best before: FoodKeeper's date for this zone until the user picks another
-                      <label className={`${pillBox} pr-3!`}>
+                    {/* Best before: FoodKeeper's date for this zone until the user picks another */}
+                    <label className={`${pillBox} pr-3!`}>
                         <CalendarDays size={14} strokeWidth={1.5} aria-hidden className="text-body" />
                         <span className="text-[12px] font-medium tabular-nums">
                           {r.bestBefore ? format.dateTime(new Date(`${r.bestBefore}T00:00`), { day: "2-digit", month: "2-digit" }) : t("noDate")}
@@ -586,7 +545,6 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
                           className="absolute inset-0 cursor-pointer opacity-0"
                         />
                       </label>
-                    ) : null}
                   </div>
                 </li>
               );
@@ -596,7 +554,7 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
         {photo && !analysing && scan.data?.status === "done" ? (
           <button
             type="button"
-            onClick={() => setManual((rs) => [...rs, { id: Date.now().toString(36), name: "", category: "Other", freshness: null, bestBefore: "", confirmed: true, zone: "Fridge", storage: [], mergedIds: [], quantity: 1, unit: "pcs", boxes: [] }])}
+            onClick={() => setManual((rs) => [...rs, { id: Date.now().toString(36), name: "", category: "Other", bestBefore: "", confirmed: true, zone: "Fridge", storage: [], mergedIds: [], quantity: 1, unit: "pcs", boxes: [] }])}
             className="drawer-row flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/15 text-[13px] text-body transition-colors hover:bg-tile"
           >
             <Plus size={16} strokeWidth={1.5} aria-hidden />
@@ -606,7 +564,7 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
         {rows.length ? (
           <button
             type="button"
-            disabled={blocked || keep.length === 0}
+            disabled={blocked}
             onClick={save}
             className="drawer-row flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-[14px] font-medium text-white transition-[transform,background-color,opacity] hover:bg-ink/85 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -617,7 +575,7 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
                 ? t("confirmFirst")
                 : unnamed
                   ? t("nameFirst")
-                  : t("save", { count: keep.length })}
+                  : t("save", { count: rows.length })}
           </button>
         ) : null}
         {aside ? <div className="mt-4 @2xl:hidden">{aside}</div> : null}

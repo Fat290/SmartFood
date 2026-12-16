@@ -72,7 +72,6 @@ describe("Sign-in screen", () => {
     ];
     const { user } = open({
       "POST /auth/login": () => answers.shift() ?? Promise.reject(new TypeError("Failed to fetch")),
-      "POST /auth/register": status(409, { detail: "An account with this email already exists", code: "conflict" }),
     });
     await user.type(input("Email"), "a@example.com");
     await user.type(input("Password"), "whatever1");
@@ -88,12 +87,41 @@ describe("Sign-in screen", () => {
     await waitFor(() => expect(errorOf(input("Email"))).toBe("Not a valid email address"));
     await user.click(submit());
     await waitFor(() => expect(alert.textContent).toMatch(/Cannot reach the server/));
+  });
 
+  it("creates an account once the mailed code comes back", async () => {
+    let right = false;
+    const { calls, user } = open({
+      "POST /auth/verify-email": () => (right ? { access_token: "t" } : status(422, { detail: "Wrong or expired code", code: "invalid_input" })),
+    });
     await user.click(screen.getByRole("button", { name: "Create account" }));
-    await user.type(input("Your name"), "Demo");
+    await user.type(input("Your name"), " Demo ");
+    await user.type(input("Email"), "a@example.com");
     await user.type(input("Password"), "whatever1");
     await user.click(submit());
-    await waitFor(() => expect(errorOf(input("Email"))).toBe("This email already has an account"));
+    await screen.findByText(/Enter the 6-digit code just sent to a@example.com/);
+    await user.type(input("6-digit code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
+    await waitFor(() => expect(errorOf(input("6-digit code"))).toBe("Wrong or expired code"));
+    await user.click(screen.getByRole("button", { name: "Send a new code" }));
+    await waitFor(() => expect(calls.filter((c) => c.path === "/auth/register")).toHaveLength(2));
+    expect(calls.find((c) => c.path === "/auth/register")?.body).toEqual({ full_name: "Demo", email: "a@example.com", password: "whatever1" });
+    right = true;
+    await user.click(submit());
+    await screen.findByText("the app");
+    expect(calls.find((c) => c.path === "/auth/verify-email")?.body).toEqual({ email: "a@example.com", code: "123456" });
+  });
+
+  it("asks for a code when a password's email was never confirmed", async () => {
+    const { calls, user } = open({ "POST /auth/login": status(403, { detail: "Confirm this email first", code: "email_unverified" }) });
+    await user.type(input("Email"), "old@example.com");
+    await user.type(input("Password"), "whatever1");
+    await user.click(submit());
+    await screen.findByText("Confirm your email");
+    await user.click(screen.getByRole("button", { name: "Send a new code" }));
+    await waitFor(() => expect(calls.filter((c) => c.path === "/auth/login")).toHaveLength(2));
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(input("Password")).toBeTruthy();
   });
 
   it("resets a forgotten password with the mailed code and signs in", async () => {

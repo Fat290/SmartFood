@@ -436,6 +436,15 @@ body {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
   }
+  /* iOS zooms the page into a field whose text is under 16 px, and stays zoomed (2026-12-16). !important in this
+     first layer beats every utility, also text-[15px]!; maximum-scale would also stop people pinching to zoom */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
 }
 
 /* A field made of a pill and a bare control inside it (search, the scan row's name, a select or date laid over a

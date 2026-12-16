@@ -20,6 +20,7 @@ import type { FoodRead, MealRead } from "@/lib/api/generated/types.gen";
 import { errorText } from "@/lib/auth";
 import { preparePhoto } from "@/lib/image";
 import { gsap, leave, motionDuration, POP, popIn, useGSAP, useListMotion } from "@/lib/motion";
+import { useSwipe } from "@/lib/useSwipe";
 import { Count } from "@/components/ui/Count";
 import { useSceneStore } from "@/store/useSceneStore";
 
@@ -168,7 +169,6 @@ export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => v
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                capture="environment"
                 className="sr-only"
                 disabled={shot !== null}
                 onChange={(e) => {
@@ -340,10 +340,12 @@ function WeekStrip({ day, onDay, target }: { day: string; onDay: (day: string) =
   const week = useQuery(mealsMealSummaryOptions({ query: { start: days[0], end: days[6] } }));
   const kcal = new Map(week.data?.days.map((d) => [d.day, d.kcal]));
   const top = Math.max(target ?? 0, ...kcal.values(), 1);
+  const move = (by: 1 | -1) => onDay(by < 0 ? shiftDay(day, -7) : shiftDay(day, 7) > today ? today : shiftDay(day, 7));
+  const swipe = useSwipe((by) => by < 0 || days[6] < today, move);
   return (
     <div className="card flex flex-col gap-2 p-3">
       <div className="flex items-center justify-between gap-2">
-        <button type="button" aria-label={t("prevWeek")} onClick={() => onDay(shiftDay(day, -7))} className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-pill transition-colors hover:bg-ink/10">
+        <button type="button" aria-label={t("prevWeek")} onClick={() => move(-1)} className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-pill transition-colors hover:bg-ink/10">
           <ChevronLeft size={16} strokeWidth={1.5} aria-hidden />
         </button>
         <span className="text-[13px] font-medium tabular-nums">
@@ -353,13 +355,13 @@ function WeekStrip({ day, onDay, target }: { day: string; onDay: (day: string) =
           type="button"
           aria-label={t("nextWeek")}
           disabled={days[6] >= today}
-          onClick={() => onDay(shiftDay(day, 7) > today ? today : shiftDay(day, 7))}
+          onClick={() => move(1)}
           className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-pill transition-colors hover:bg-ink/10 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronRight size={16} strokeWidth={1.5} aria-hidden />
         </button>
       </div>
-      <ul className="grid grid-cols-7 gap-1">
+      <ul ref={swipe} className="grid grid-cols-7 gap-1">
         {days.map((d) => {
           const k = kcal.get(d) ?? 0;
           return (

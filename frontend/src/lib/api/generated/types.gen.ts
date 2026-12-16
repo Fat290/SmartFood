@@ -379,6 +379,42 @@ export type BodyUsersUploadAvatar = {
 };
 
 /**
+ * Body_vision_check_freshness
+ */
+export type BodyVisionCheckFreshness = {
+    /**
+     * File
+     *
+     * Photo of one piece of produce, JPEG, PNG or WebP, at most 10 MB
+     */
+    file: Blob | File;
+    /**
+     * X
+     *
+     * Centre of the judged square, share of the photo's width
+     */
+    x?: number;
+    /**
+     * Y
+     *
+     * Centre of the judged square, share of the photo's height
+     */
+    y?: number;
+    /**
+     * Width
+     *
+     * Width of the judged frame, share of the photo's width
+     */
+    width?: number | null;
+    /**
+     * Height
+     *
+     * Height of the judged frame, share of the photo's height
+     */
+    height?: number | null;
+};
+
+/**
  * Body_vision_create_scan
  */
 export type BodyVisionCreateScan = {
@@ -1064,6 +1100,18 @@ export type DeviceRead = {
      */
     created_at: string;
     /**
+     * Auth Method
+     *
+     * How it signed in: password, or sso (an identity provider)
+     */
+    auth_method: 'password' | 'sso';
+    /**
+     * Idp
+     *
+     * The identity provider of an sso sign-in: google
+     */
+    idp: string | null;
+    /**
      * Current
      *
      * The device asking
@@ -1460,6 +1508,54 @@ export type ForgotPasswordRequest = {
 };
 
 /**
+ * FreshnessCheckRead
+ */
+export type FreshnessCheckRead = {
+    /**
+     * Food
+     *
+     * Food the model named; null for one it does not know (other), which gets no state
+     */
+    food: string | null;
+    /**
+     * Food Confidence
+     *
+     * 0-1: probability of the food the model named
+     */
+    food_confidence: number;
+    /**
+     * Freshness
+     *
+     * The model's state; null for other, or when it is under 0.7 sure: the user judges
+     */
+    freshness: 'Fresh' | 'Semi-Fresh' | 'Rotten' | null;
+    /**
+     * Confidence
+     *
+     * 0-1: probability of the most likely state
+     */
+    confidence: number;
+    /**
+     * Probabilities
+     *
+     * Every state, in the classifier's order
+     */
+    probabilities: Array<StateProbabilityRead>;
+    /**
+     * Advice
+     *
+     * Hard-coded advice for the state (never generated); null without a state
+     */
+    advice: string | null;
+    /**
+     * Model
+     *
+     * Classifier version
+     */
+    model: string;
+};
+
+/**
  * FreshnessEventRead
  */
 export type FreshnessEventRead = {
@@ -1505,6 +1601,36 @@ export type FreshnessEventRead = {
      * Unit of quantity
      */
     unit: 'pcs' | 'g' | 'kg' | 'ml' | 'l' | 'pack' | 'bunch' | 'bulb' | null;
+};
+
+/**
+ * FreshnessFoodsRead
+ */
+export type FreshnessFoodsRead = {
+    /**
+     * Foods
+     *
+     * Foods the freshness model names, e.g. banana, bell pepper; empty when this server has none
+     */
+    foods: Array<string>;
+    /**
+     * States
+     *
+     * States the model tells apart
+     */
+    states: Array<'Fresh' | 'Semi-Fresh' | 'Rotten'>;
+    /**
+     * Guide
+     *
+     * Side of the judged square at first, as a share of the photo's shorter side
+     */
+    guide: number;
+    /**
+     * Smallest
+     *
+     * Shortest side the user may drag the frame to, same share
+     */
+    smallest: number;
 };
 
 /**
@@ -3168,6 +3294,36 @@ export type ShoppingItemUpdate = {
 };
 
 /**
+ * SignInMethodRead
+ */
+export type SignInMethodRead = {
+    /**
+     * Provider
+     *
+     * password or google
+     */
+    provider: 'password' | 'google';
+    /**
+     * Email
+     *
+     * The email of this way in; a linked Google account may have its own
+     */
+    email: string;
+    /**
+     * Email Verified
+     *
+     * The email was proved by a mailed code or by Google
+     */
+    email_verified: boolean;
+    /**
+     * Created At
+     *
+     * When it was added
+     */
+    created_at: string;
+};
+
+/**
  * SourceRead
  */
 export type SourceRead = {
@@ -3201,6 +3357,24 @@ export type SourceRead = {
      * The source text the reply was written from
      */
     content: string;
+};
+
+/**
+ * StateProbabilityRead
+ */
+export type StateProbabilityRead = {
+    /**
+     * State
+     *
+     * A state the classifier tells apart
+     */
+    state: 'Fresh' | 'Semi-Fresh' | 'Rotten';
+    /**
+     * Probability
+     *
+     * 0-1, calibrated
+     */
+    probability: number;
 };
 
 /**
@@ -3583,6 +3757,12 @@ export type UserRead = {
      */
     google_linked: boolean;
     /**
+     * Methods
+     *
+     * Every way to sign in, the oldest first
+     */
+    methods: Array<SignInMethodRead>;
+    /**
      * Created At
      *
      * Account creation time
@@ -3660,6 +3840,24 @@ export type ValidationError = {
     ctx?: {
         [key: string]: unknown;
     };
+};
+
+/**
+ * VerifyEmailRequest
+ */
+export type VerifyEmailRequest = {
+    /**
+     * Email
+     *
+     * The email the code was mailed to
+     */
+    email: string;
+    /**
+     * Code
+     *
+     * The 6 digits from the mail
+     */
+    code: string;
 };
 
 /**
@@ -3834,10 +4032,33 @@ export type AuthRegisterResponses = {
     /**
      * Successful Response
      */
-    201: AuthResponse;
+    202: unknown;
 };
 
-export type AuthRegisterResponse = AuthRegisterResponses[keyof AuthRegisterResponses];
+export type AuthVerifyEmailData = {
+    body: VerifyEmailRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/verify-email';
+};
+
+export type AuthVerifyEmailErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthVerifyEmailError = AuthVerifyEmailErrors[keyof AuthVerifyEmailErrors];
+
+export type AuthVerifyEmailResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthResponse;
+};
+
+export type AuthVerifyEmailResponse = AuthVerifyEmailResponses[keyof AuthVerifyEmailResponses];
 
 export type AuthLoginData = {
     body: LoginRequest;
@@ -3888,6 +4109,61 @@ export type AuthGoogleLoginResponses = {
 };
 
 export type AuthGoogleLoginResponse = AuthGoogleLoginResponses[keyof AuthGoogleLoginResponses];
+
+export type AuthLinkGoogleData = {
+    body: GoogleLoginRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/google/link';
+};
+
+export type AuthLinkGoogleErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthLinkGoogleError = AuthLinkGoogleErrors[keyof AuthLinkGoogleErrors];
+
+export type AuthLinkGoogleResponses = {
+    /**
+     * Successful Response
+     */
+    200: UserRead;
+};
+
+export type AuthLinkGoogleResponse = AuthLinkGoogleResponses[keyof AuthLinkGoogleResponses];
+
+export type AuthRemoveMethodData = {
+    body?: never;
+    path: {
+        /**
+         * Provider
+         */
+        provider: 'password' | 'google';
+    };
+    query?: never;
+    url: '/api/v1/auth/methods/{provider}';
+};
+
+export type AuthRemoveMethodErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthRemoveMethodError = AuthRemoveMethodErrors[keyof AuthRemoveMethodErrors];
+
+export type AuthRemoveMethodResponses = {
+    /**
+     * Successful Response
+     */
+    200: UserRead;
+};
+
+export type AuthRemoveMethodResponse = AuthRemoveMethodResponses[keyof AuthRemoveMethodResponses];
 
 export type AuthRefreshData = {
     body?: never;
@@ -5371,6 +5647,56 @@ export type VisionConfirmScanResponses = {
 };
 
 export type VisionConfirmScanResponse = VisionConfirmScanResponses[keyof VisionConfirmScanResponses];
+
+export type VisionListFreshnessFoodsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/vision/freshness/foods';
+};
+
+export type VisionListFreshnessFoodsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type VisionListFreshnessFoodsError = VisionListFreshnessFoodsErrors[keyof VisionListFreshnessFoodsErrors];
+
+export type VisionListFreshnessFoodsResponses = {
+    /**
+     * Successful Response
+     */
+    200: FreshnessFoodsRead;
+};
+
+export type VisionListFreshnessFoodsResponse = VisionListFreshnessFoodsResponses[keyof VisionListFreshnessFoodsResponses];
+
+export type VisionCheckFreshnessData = {
+    body: BodyVisionCheckFreshness;
+    path?: never;
+    query?: never;
+    url: '/api/v1/vision/freshness';
+};
+
+export type VisionCheckFreshnessErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type VisionCheckFreshnessError = VisionCheckFreshnessErrors[keyof VisionCheckFreshnessErrors];
+
+export type VisionCheckFreshnessResponses = {
+    /**
+     * Successful Response
+     */
+    200: FreshnessCheckRead;
+};
+
+export type VisionCheckFreshnessResponse = VisionCheckFreshnessResponses[keyof VisionCheckFreshnessResponses];
 
 export type AdvisoryCalculatePredictionsData = {
     body: PredictRequest;

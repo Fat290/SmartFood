@@ -10,7 +10,7 @@ import { panelWidth, useSceneStore } from "@/store/useSceneStore";
 import { useToasts } from "@/lib/toast";
 
 const reset = () =>
-  useSceneStore.setState({ tab: "overview", angle: "front", sheet: "peek", explore: false, recentered: 0, compartment: null, inspected: null, tour: null, cookDish: null, mealDraft: null });
+  useSceneStore.setState({ tab: "overview", angle: "front", sheet: "peek", explore: false, recentered: 0, compartment: null, inspected: null, tour: null, cookDish: null, mealDraft: null, scanMode: "photo", fridgeFilter: "all", cookView: "today" });
 
 const phone = (on: boolean) =>
   vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({ matches: on && q.includes("max-width"), media: q, addEventListener() {}, removeEventListener() {} }) as never);
@@ -64,9 +64,24 @@ describe("AppShell", () => {
     unmount();
     reset();
     window.history.replaceState(null, "", "/?open=cart");
-    renderApp(<AppShell />);
+    const cart = renderApp(<AppShell />);
     expect(await screen.findByRole("dialog", { name: /shopping/i })).toBeTruthy();
     expect(useSceneStore.getState().tab).toBe("overview");
+    cart.unmount();
+    // The four on the icon (user decision 2026-12-16): freshness check, expiring food, this week's menu, today's meals
+    const opened = async (open: string) => {
+      reset();
+      window.history.replaceState(null, "", `/?open=${open}`);
+      const { unmount: close } = renderApp(<AppShell />);
+      await waitFor(() => expect(window.location.search).toBe(""));
+      const { tab, scanMode, fridgeFilter, cookView } = useSceneStore.getState();
+      close();
+      return [tab, scanMode, fridgeFilter, cookView].join(" ");
+    };
+    expect(await opened("freshness")).toBe("scanner freshness all today");
+    expect(await opened("expiring")).toBe("inventory photo expiring today");
+    expect(await opened("week")).toBe("recipes photo all week");
+    expect(await opened("meals")).toBe("meals photo all today");
   });
 
   it("puts the panel beside the room on a phone held sideways, with the icon bar", async () => {

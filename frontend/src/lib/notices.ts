@@ -27,7 +27,9 @@ export function successNotice(method: string, path: string, body: unknown, data:
   const name = data?.name ?? data?.dish_name ?? data?.dish ?? "";
   const ok = (key: string, values: Record<string, string | number> = { name }): Notice => ({ tone: "ok", key: `toast.${key}`, values });
   const is = (m: string, re: RegExp) => method === m && re.test(path);
-  if (method === "POST" && /^\/auth\/(login|register|google)$/.test(path)) return ok("signedIn");
+  // A sign-up is in only once its mailed code comes back (/auth/verify-email)
+  if (method === "POST" && /^\/auth\/(login|verify-email|google)$/.test(path)) return ok("signedIn");
+  if (path === "/auth/google/link" || is("DELETE", /^\/auth\/methods\//)) return ok("saved");
   if (path === "/auth/reset-password" || path === "/auth/change-password") return ok("passwordReset");
   if (is("DELETE", /^\/auth\/sessions\//)) return ok("deviceOut");
   if (path === "/users/me/avatar") return ok("saved");

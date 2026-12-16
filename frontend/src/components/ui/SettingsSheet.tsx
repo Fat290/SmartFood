@@ -4,7 +4,7 @@ import { DeleteAccount } from "@/components/ui/DeleteAccount";
 import { InstallApp } from "@/components/ui/InstallApp";
 import { LanguageSwitch } from "@/components/ui/LanguageSwitch";
 import { PillMark } from "@/components/ui/PillMark";
-import { Body, Devices, Password, ProfileCard } from "@/components/ui/Profile";
+import { Body, Devices, GoogleLink, Password, ProfileCard } from "@/components/ui/Profile";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -64,7 +64,7 @@ function Reminders() {
         value={me.data.reminder_days_before}
         disabled={update.isPending}
         onChange={(e) => update.mutate({ body: { reminder_days_before: Number(e.target.value) } })}
-        className="field min-h-11! w-32 shrink-0 rounded-full! px-4 text-[13px]"
+        className="field min-h-11! w-auto min-w-32 shrink-0 whitespace-nowrap rounded-full! px-4 text-[13px]"
       >
         {[1, 2, 3].map((d) => (
           <option key={d} value={d}>
@@ -88,6 +88,7 @@ function Account() {
       <ProfileCard me={u} />
       <Section title={t("signInTitle")}>
         <Password me={u} />
+        <GoogleLink me={u} />
         <Devices />
         <button
           type="button"

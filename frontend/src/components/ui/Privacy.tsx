@@ -9,7 +9,7 @@ import { LanguageSwitch } from "@/components/ui/LanguageSwitch";
 const CONTACT = "jhshsb123@gmail.com";
 
 /** The privacy policy, in the messages files. It states what the code does: update it with every change to what is
- * stored, sent to a third party (Gemini, Cloudinary, Open Food Facts) or can be deleted. */
+ * stored, sent to a third party (Gemini, Cloudinary) or can be deleted. */
 export function Privacy() {
   const t = useTranslations("privacy");
   const sections = t.raw("sections") as { title: string; lines: string[] }[];

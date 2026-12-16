@@ -15,7 +15,6 @@ import {
   ChefHat,
   Footprints,
   House,
-  Leaf,
   type LucideIcon,
   MessagesSquare,
   PanelsTopLeft,
@@ -27,11 +26,12 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
+import Image from "next/image";
 import { KitchenCanvas } from "@/components/canvas/KitchenCanvas";
 import { AIScanner } from "@/components/ui/AIScanner";
 import { isoDay, MealLog } from "@/components/ui/MealLog";
 import { MealJourney } from "@/components/ui/MealJourney";
-import { BarcodeAdd } from "@/components/ui/BarcodeAdd";
+import { FreshnessCheck } from "@/components/ui/FreshnessCheck";
 import { ShoppingSheet } from "@/components/ui/ShoppingList";
 import { KitchenSync } from "@/components/ui/KitchenSync";
 import { ExpiryCalendar } from "@/components/ui/ExpiryCalendar";
@@ -186,7 +186,8 @@ function ToolBar({ mobile, pinned, avatar, children }: { mobile: boolean; pinned
   useEffect(() => {
     if (!shown) return;
     const away = (e: globalThis.PointerEvent) => {
-      if (!bar.current?.contains(e.target as Node)) setShown(false);
+      const target = e.target as Element;
+      if (!bar.current?.contains(target) && !target.closest?.("[data-toaster]")) setShown(false); // closing a note is not "elsewhere"
     };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
@@ -426,12 +427,15 @@ function MealsPanel() {
 
 function ScannerPanel({ column }: { column: boolean }) {
   const t = useTranslations("shell");
-  const [mode, setMode] = useState<"photo" | "barcode">("photo");
+  // Shopping (Gemini names and counts) and freshness (one food's classifier, nothing stored); barcode removed (user, 2026-12-15)
+  const mode = useSceneStore((s) => s.scanMode);
+  const setMode = useSceneStore((s) => s.setScanMode);
+  const copy = { photo: ["scannerTitle", "scannerLead"], freshness: ["freshnessTitle", "freshnessLead"] } as const;
   return (
     // A phone scrolls as one column: the scanner's own scroll parts are for the desktop panel
-    <Panel title={mode === "photo" ? t("scannerTitle") : t("barcodeTitle")} lead={mode === "photo" ? t("scannerLead") : t("barcodeLead")} fill={mode === "photo" && !column}>
-      <Switch label={t("scanMode")} value={mode} onChange={setMode} options={[["photo", t("photo")], ["barcode", t("barcodeTitle")]]} />
-      {mode === "photo" ? <AIScanner aside={<ScanHistory />} /> : <BarcodeAdd />}
+    <Panel title={t(copy[mode][0])} lead={t(copy[mode][1])} fill={mode === "photo" && !column}>
+      <Switch label={t("scanMode")} value={mode} onChange={setMode} options={[["photo", t("photo")], ["freshness", t("freshness")]]} />
+      {mode === "photo" ? <AIScanner aside={<ScanHistory />} /> : <FreshnessCheck />}
     </Panel>
   );
 }
@@ -653,11 +657,18 @@ export function AppShell() {
   const k = useTranslations("kitchen");
   const today = format.dateTime(new Date(), { weekday: "long", day: "numeric", month: "long" });
 
-  // A shortcut on the app's icon (app/manifest.ts) opens a tab; the address is then put back, so a reload starts at Home
+  // A shortcut on the app's icon (app/manifest.ts) opens a tab, the freshness check, the fridge's expiring food or this
+  // week's menu (to tick what was cooked); the address is then put back, so a reload starts at Home
   useEffect(() => {
     const at = openedAt();
     if (!at) return;
-    if ((TAB_IDS as string[]).includes(at)) useSceneStore.getState().setTab(at as Tab);
+    const scene = useSceneStore.getState();
+    if (at === "week") scene.openWeek();
+    else if (at === "freshness" || at === "expiring") {
+      scene.setTab(at === "freshness" ? "scanner" : "inventory");
+      if (at === "freshness") scene.setScanMode("freshness");
+      else scene.setFridgeFilter("expiring");
+    } else if ((TAB_IDS as string[]).includes(at)) scene.setTab(at as Tab);
     window.history.replaceState(null, "", "/");
   }, []);
 
@@ -715,9 +726,7 @@ export function AppShell() {
       {/* Brand chip, top left; on a phone the tools sit beside it */}
       <header className="pointer-events-none fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 flex items-center gap-2 short:left-[max(0.75rem,env(safe-area-inset-left))] short:right-[calc(var(--panel)+1.5rem)] lg:inset-x-6 lg:top-6">
         <div className="shell-in glass pointer-events-auto flex h-14 min-w-0 items-center gap-3 rounded-full pl-2 pr-5 max-lg:mr-auto max-lg:h-12 max-lg:pr-4 max-sm:size-12 max-sm:justify-center max-sm:p-0 short:size-12 short:justify-center short:p-0 lg:max-xl:size-14 lg:max-xl:justify-center lg:max-xl:p-0">
-          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-white max-lg:size-8">
-            <Leaf size={18} strokeWidth={1.5} />
-          </span>
+          <Image src="/icons/mark-128.png" alt="" unoptimized width={40} height={40} priority className="size-10 shrink-0 rounded-full max-lg:size-8" />
           {/* Phone, and where the nav needs the room: the logo alone (user decision 2026-12-05); the name stays for
               screen readers */}
           <span className="min-w-0 max-sm:sr-only short:sr-only lg:max-xl:sr-only">

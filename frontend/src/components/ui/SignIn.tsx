@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import Link from "next/link";
 import Script from "next/script";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Leaf } from "lucide-react";
+import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import {
   authForgotPasswordMutation,
@@ -16,12 +16,13 @@ import {
   authOptionsOptions,
   authRegisterMutation,
   authResetPasswordMutation,
+  authVerifyEmailMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { errorText, setSignedIn, useSignedIn } from "@/lib/auth";
 import { useDark } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 
-const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+export const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 // The seeded dev account (backend/scripts/seed_data.py); the button only exists in `pnpm dev`
 const DEMO = process.env.NODE_ENV === "development" ? { email: "demo@example.com", password: "demo1234" } : null;
 
@@ -46,7 +47,7 @@ type Gsi = {
 let gsiInitialized = false;
 let onCredential: ((idToken: string) => void) | null = null;
 
-function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
+export function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(() => typeof window !== "undefined" && "google" in window);
   const dark = useDark();
@@ -84,7 +85,8 @@ function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
   );
 }
 
-type Mode = "signin" | "register" | "forgot" | "reset";
+// verify: the code mailed to a new sign-up, or to a password whose email was never proved
+type Mode = "signin" | "register" | "forgot" | "reset" | "verify";
 
 function SignInScreen() {
   const t = useTranslations("signIn");
@@ -92,6 +94,7 @@ function SignInScreen() {
   const form = useRef<HTMLFormElement>(null);
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState(""); // typed once, kept from step to step
+  const again = useRef<() => void>(null); // mails the code again: repeats the sign-up or the sign-in that asked for it
   const { errors, setErrors, show, valid, check } = useFieldErrors(form, ({ name, value }) =>
     name === "password" && value !== value.trim() ? t("error.space") : t(`error.${name as "email" | "full_name" | "password" | "code"}`),
   );
@@ -108,17 +111,18 @@ function SignInScreen() {
     if (code === "rate_limited") show("form", t("error.tooMany"));
     else if (e instanceof Error) show("form", t("error.offline"));
     else if (code === "unauthorized" && mode === "signin") show("password", t("error.wrong"));
-    else if (code === "conflict" && mode === "register") show("email", t("error.taken"));
-    else if (code === "invalid_input" && mode === "reset") show("code", t("error.wrongCode"));
+    else if (code === "email_unverified") go("verify");
+    else if (code === "invalid_input" && (mode === "reset" || mode === "verify")) show("code", t("error.wrongCode"));
     else if (Array.isArray(detail)) show(detail[0]?.loc?.at(-1) ?? "form", errorText(e)); // 422, worded by the API
     else show("form", errorText(e));
   };
   const login = useMutation({ ...authLoginMutation(), onSuccess, onError });
-  const register = useMutation({ ...authRegisterMutation(), onSuccess, onError });
+  const register = useMutation({ ...authRegisterMutation(), onSuccess: () => go("verify"), onError });
+  const verify = useMutation({ ...authVerifyEmailMutation(), onSuccess, onError });
   const google = useMutation({ ...authGoogleLoginMutation(), onSuccess, onError });
   const forgot = useMutation({ ...authForgotPasswordMutation(), onSuccess: () => setMode("reset"), onError });
   const reset = useMutation({ ...authResetPasswordMutation(), onSuccess, onError });
-  const busy = [login, register, google, forgot, reset].some((m) => m.isPending);
+  const busy = [login, register, verify, google, forgot, reset].some((m) => m.isPending);
 
   const go = (to: Mode) => {
     setMode(to);
@@ -130,8 +134,14 @@ function SignInScreen() {
     if (!valid()) return;
     const f = new FormData(e.currentTarget);
     const password = String(f.get("password"));
-    if (mode === "signin") login.mutate({ body: { email, password } });
-    else if (mode === "register") register.mutate({ body: { full_name: String(f.get("full_name")).trim(), email, password } });
+    if (mode === "signin") {
+      again.current = () => login.mutate({ body: { email, password } });
+      again.current();
+    } else if (mode === "register") {
+      const body = { full_name: String(f.get("full_name")).trim(), email, password };
+      again.current = () => register.mutate({ body });
+      again.current();
+    } else if (mode === "verify") verify.mutate({ body: { email, code: String(f.get("code")) } });
     else if (mode === "forgot") forgot.mutate({ body: { email } });
     else reset.mutate({ body: { email, code: String(f.get("code")), password } });
   };
@@ -142,12 +152,10 @@ function SignInScreen() {
       {/* No backdrop blur here: the HUD glass saturates what is behind it, which turns this soft sage neon */}
       <div className="card m-auto flex w-full max-w-[420px] flex-col gap-6 bg-white/80! backdrop-filter-none! px-5 py-7 sm:p-8">
         <header className="flex flex-col items-center gap-1 text-center">
-          <span aria-hidden className="mb-2 flex size-12 items-center justify-center rounded-full bg-ink text-white">
-            <Leaf size={22} strokeWidth={1.5} />
-          </span>
-          <h1 className="text-[22px] font-medium leading-7 tracking-[-0.01em]">{entering ? "Smart Food Guardian" : t("resetTitle")}</h1>
+          <Image src="/icons/mark-128.png" alt="" unoptimized width={56} height={56} priority className="mb-2 size-14 rounded-2xl" />
+          <h1 className="text-[22px] font-medium leading-7 tracking-[-0.01em]">{entering ? "Smart Food Guardian" : t(mode === "verify" ? "verifyTitle" : "resetTitle")}</h1>
           <p className="text-[14px] leading-5 text-balance text-body [overflow-wrap:anywhere]">
-            {entering ? t("tagline") : mode === "forgot" ? t("forgotLead") : t("resetLead", { email })}
+            {entering ? t("tagline") : mode === "forgot" ? t("forgotLead") : t(mode === "verify" ? "verifyLead" : "resetLead", { email })}
           </p>
         </header>
 
@@ -167,7 +175,7 @@ function SignInScreen() {
           {mode === "register" ? (
             <Field label={t("name")} name="full_name" error={errors.full_name} {...check} required maxLength={60} pattern="\s*\S.*\S\s*" autoComplete="name" />
           ) : null}
-          {mode === "reset" ? (
+          {mode === "reset" || mode === "verify" ? (
             <>
               <input name="email" type="email" value={email} readOnly hidden autoComplete="username" /> {/* for password managers */}
               <Field label={t("code")} name="code" error={errors.code} {...check} required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" className="tabular-nums tracking-[0.3em]" />
@@ -177,7 +185,7 @@ function SignInScreen() {
           )}
           {mode === "signin" ? (
             <Field key="password" label={t("password")} name="password" type="password" error={errors.password} {...check} required maxLength={128} autoComplete="current-password" />
-          ) : mode !== "forgot" ? (
+          ) : mode === "register" || mode === "reset" ? (
             <Field key="new" label={mode === "reset" ? t("newPassword") : t("password")} name="password" type="password" error={errors.password} {...check} required hint={t("passwordHint")} {...NEW_PASSWORD} />
           ) : null}
           {mode === "signin" && canReset ? (
@@ -186,7 +194,7 @@ function SignInScreen() {
             </button>
           ) : null}
           <button type="submit" disabled={busy} aria-busy={busy} className={PRIMARY}>
-            {busy ? t("working") : mode === "signin" ? t("signIn") : mode === "register" ? t("register") : mode === "forgot" ? t("sendCode") : t("resetAndSignIn")}
+            {busy ? t("working") : t(({ signin: "signIn", register: "register", forgot: "sendCode", reset: "resetAndSignIn", verify: "verifyAndSignIn" } as const)[mode])}
           </button>
           <p role="alert" className="text-center text-[13px] leading-5 text-rotten-ink not-empty:pt-2">
             {errors.form}
@@ -216,6 +224,19 @@ function SignInScreen() {
           <div className="flex justify-center gap-6">
             {mode === "reset" ? (
               <button type="button" disabled={busy} onClick={() => forgot.mutate({ body: { email } }, { onSuccess: () => toast({ tone: "ok", key: "toast.codeResent" }) })} className={LINK}>
+                {t("resend")}
+              </button>
+            ) : null}
+            {mode === "verify" ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  again.current?.();
+                  toast({ tone: "ok", key: "toast.codeResent" });
+                }}
+                className={LINK}
+              >
                 {t("resend")}
               </button>
             ) : null}

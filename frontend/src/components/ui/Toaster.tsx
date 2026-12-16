@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { popIn, useGSAP } from "@/lib/motion";
@@ -70,6 +71,20 @@ function Note({ toast, text, onShow }: { toast: Toast; text: string; onShow: (te
   );
 }
 
+/** The topmost open modal dialog, or null. Everything outside it is inert: a note there could not be closed, and a tap
+ * on its × fell through to the dialog's backdrop and closed the dialog (2026-12-16). Nested dialogs come later in the
+ * document, so the last one is on top. */
+function topModal(): HTMLElement | null {
+  const modal = (d: Element) => {
+    try {
+      return d.matches(":modal");
+    } catch {
+      return false; // a browser (or jsdom) without :modal
+    }
+  };
+  return [...document.querySelectorAll<HTMLElement>("dialog[open]")].filter(modal).at(-1) ?? null;
+}
+
 /** The notes' one place on the page (top right, stacked newest first), in a manual popover so it sits on the top layer
  * and nothing light-dismisses it (modern-web-guidance: persistent-toast-notifications). */
 export function Toaster() {
@@ -77,6 +92,15 @@ export function Toaster() {
   const list = useToasts((s) => s.list);
   const box = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState(""); // the live-region fallback where ariaNotify() is missing
+  // Where the notes live: inside the modal dialog on top (still the top layer), else the body; undefined before mount
+  const [host, setHost] = useState<HTMLElement | null>();
+  useEffect(() => {
+    const look = () => setHost(topModal());
+    look();
+    const watch = new MutationObserver(look); // showModal() and close() set and remove `open`
+    watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
+    return () => watch.disconnect();
+  }, []);
 
   // Shown again for each new note: the top layer stacks in the order things open, so a sheet opened after the notes
   // would cover them; reopening puts them back on top
@@ -86,7 +110,7 @@ export function Toaster() {
     if (!p?.showPopover) return;
     if (p.matches(":popover-open")) p.hidePopover();
     if (newest !== undefined) p.showPopover();
-  }, [newest]);
+  }, [newest, host]);
   useGSAP(() => void popIn(".toast-in:first-child", {}, { x: 24, y: 0 }), { dependencies: [list[0]?.id], scope: box });
 
   const announce = (text: string) => {
@@ -95,21 +119,26 @@ export function Toaster() {
     else setSaid(text);
   };
 
+  const region = (
+    <div
+      ref={box}
+      data-toaster
+      popover="manual"
+      role="region"
+      aria-label={t("toast.region")}
+      className="m-0 overflow-visible border-0 bg-transparent p-0 [inset:max(1rem,env(safe-area-inset-top))_1rem_auto_auto] w-[min(22.5rem,calc(100vw-2rem))]"
+    >
+      <ul className="flex flex-col gap-2">
+        {list.map((n) => (
+          <Note key={n.id} toast={n} text={n.text ?? (n.key && t.has(n.key) ? t(n.key, { ...n.values, who: n.values?.who || t("sync.someone") }) : "")} onShow={announce} />
+        ))}
+      </ul>
+    </div>
+  );
+
   return (
     <>
-      <div
-        ref={box}
-        popover="manual"
-        role="region"
-        aria-label={t("toast.region")}
-        className="m-0 overflow-visible border-0 bg-transparent p-0 [inset:max(1rem,env(safe-area-inset-top))_1rem_auto_auto] w-[min(22.5rem,calc(100vw-2rem))]"
-      >
-        <ul className="flex flex-col gap-2">
-          {list.map((n) => (
-            <Note key={n.id} toast={n} text={n.text ?? (n.key && t.has(n.key) ? t(n.key, { ...n.values, who: n.values?.who || t("sync.someone") }) : "")} onShow={announce} />
-          ))}
-        </ul>
-      </div>
+      {host === undefined ? null : createPortal(region, host ?? document.body)}
       <p aria-live="polite" className="sr-only">
         {said}
       </p>

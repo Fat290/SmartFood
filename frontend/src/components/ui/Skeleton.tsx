@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { Leaf } from "lucide-react";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 
 /** One placeholder block. `i` is its place in the sweep wave (the light reaches it i × 90 ms later). */
@@ -83,9 +83,7 @@ export function ShellSkeleton() {
     <div role="status" aria-label={t("loading")} className="skeleton-in fixed inset-0 flex items-center justify-center">
       <FridgeSketch className="h-40" />
       <span suppressHydrationWarning className="glass absolute left-3 top-3 flex h-12 items-center gap-3 rounded-full pl-2 pr-5 lg:left-6 lg:top-6 lg:h-14">
-        <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-ink text-white lg:size-10">
-          <Leaf size={18} strokeWidth={1.5} />
-        </span>
+        <Image src="/icons/mark-128.png" alt="" unoptimized width={40} height={40} priority className="size-8 rounded-full lg:size-10" />
         <span className="flex flex-col gap-1.5">
           <span className="text-[15px] font-medium leading-5">Smart Food Guardian</span>
           <Bone i={1} className="h-3 w-28" />

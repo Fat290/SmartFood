@@ -6,13 +6,16 @@ import { Camera, ChevronDown, Pencil } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Field, NEW_PASSWORD, useFieldErrors } from "@/components/ui/Field";
 import { PillMark } from "@/components/ui/PillMark";
+import { GOOGLE_CLIENT_ID, GoogleButton } from "@/components/ui/SignIn";
 import { Who } from "@/components/ui/Who";
 import {
   authChangePasswordMutation,
   authEndSessionMutation,
   authForgotPasswordMutation,
+  authLinkGoogleMutation,
   authListSessionsOptions,
   authOptionsOptions,
+  authRemoveMethodMutation,
   authResetPasswordMutation,
   usersDeleteAvatarMutation,
   usersReadBodyOptions,
@@ -130,19 +133,30 @@ function UsedUp() {
   );
 }
 
+/** Remove one way to sign in (the API keeps at least one); the devices that came in that way are signed out. */
+function useRemoveMethod() {
+  const queryClient = useQueryClient();
+  return useMutation({ ...authRemoveMethodMutation(), onSuccess: () => queryClient.invalidateQueries() });
+}
+
 /** The password row of Settings › Profile. */
 export function Password({ me }: { me: UserRead }) {
   const t = useTranslations("settings");
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false); // the form starts afresh every time
   const canMail = useQuery({ ...authOptionsOptions(), staleTime: Infinity }).data?.password_reset;
-  const methods = [me.has_password && t("methodPassword"), me.google_linked && "Google"].filter(Boolean).join(t("or"));
+  const remove = useRemoveMethod();
   return (
-    <div className="flex items-center justify-between gap-3 text-[13px] leading-5">
-      <span className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] leading-5">
+      <span className="min-w-0 flex-1">
         <span className="block font-medium">{t("password")}</span>
-        <span className="block text-[12px] leading-4 text-body">{t("signsInWith", { methods })}</span>
+        <span className="block text-[12px] leading-4 text-body">{me.has_password ? t("signsInWith", { methods: t("methodPassword") }) : t("passwordNone")}</span>
       </span>
+      {me.has_password && me.google_linked ? (
+        <button type="button" disabled={remove.isPending} aria-label={t("removeOut", { method: t("password") })} onClick={() => remove.mutate({ path: { provider: "password" } })} className={`${PILL} text-rotten-ink hover:bg-rotten/10`}>
+          {t("methodRemove")}
+        </button>
+      ) : null}
       {/* Without a password its first one comes by mail, so a server that cannot mail offers nothing */}
       {me.has_password || canMail ? (
         <button
@@ -165,6 +179,47 @@ export function Password({ me }: { me: UserRead }) {
       >
         {open ? <PasswordForm me={me} canMail={!!canMail} close={() => dialog.current?.close()} /> : null}
       </dialog>
+      {remove.error ? (
+        <p role="alert" className="w-full text-[12px] leading-4 text-rotten-ink">
+          {errorText(remove.error)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Google as a way in (user decision 2026-12-16): linked here, also an account with another email. */
+export function GoogleLink({ me }: { me: UserRead }) {
+  const t = useTranslations("settings");
+  const queryClient = useQueryClient();
+  const link = useMutation({ ...authLinkGoogleMutation(), onSuccess: () => queryClient.invalidateQueries() });
+  const remove = useRemoveMethod();
+  const linked = me.methods.find((m) => m.provider === "google");
+  if (!linked && !GOOGLE_CLIENT_ID) return null;
+  const error = link.error ?? remove.error;
+  return (
+    <div className="flex flex-col gap-2 text-[13px] leading-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Google</span>
+          <span className="block truncate text-[12px] leading-4 text-body">{linked ? t("googleLinked", { email: linked.email }) : t("googleNone")}</span>
+        </span>
+        {!linked ? (
+          <div className="w-full max-w-60">
+            <GoogleButton onToken={(id_token) => link.mutate({ body: { id_token } })} />
+          </div>
+        ) : me.has_password ? (
+          <button type="button" disabled={remove.isPending} aria-label={t("removeOut", { method: "Google" })} onClick={() => remove.mutate({ path: { provider: "google" } })} className={`${PILL} text-rotten-ink hover:bg-rotten/10`}>
+            {t("methodRemove")}
+          </button>
+        ) : null}
+      </div>
+      {linked && me.has_password ? <p className="text-[12px] leading-4 text-body">{t("removeLead")}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] leading-4 text-rotten-ink">
+          {errorText(error)}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -274,7 +329,12 @@ export function Devices() {
             <li key={d.id} className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-tile py-1.5 pl-4 pr-1.5">
               <span className="min-w-0">
                 <span className="block truncate font-medium">{name(d)}</span>
-                <span className="block text-[12px] leading-4 text-body">{d.current ? t("deviceCurrent") : t("deviceUsed", { when: format.relativeTime(new Date(d.last_used_at), now) })}</span>
+                <span className="block text-[12px] leading-4 text-body">
+                  {t("deviceVia", {
+                    when: d.current ? t("deviceCurrent") : t("deviceUsed", { when: format.relativeTime(new Date(d.last_used_at), now) }),
+                    method: d.auth_method === "sso" ? t("viaGoogle") : t("viaPassword"),
+                  })}
+                </span>
               </span>
               {d.current ? null : (
                 <button type="button" disabled={end.isPending} aria-label={t("deviceOut", { device: name(d) })} onClick={() => end.mutate({ path: { session_id: d.id } })} className={`${PILL} text-rotten-ink hover:bg-rotten/10`}>

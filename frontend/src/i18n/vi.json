@@ -108,11 +108,13 @@
       "space": "Bỏ khoảng trắng ở đầu hoặc cuối",
       "code": "Mã gồm đúng 6 chữ số",
       "wrong": "Email hoặc mật khẩu không đúng",
-      "taken": "Email này đã có tài khoản",
       "wrongCode": "Mã sai hoặc đã hết hạn",
       "tooMany": "Bạn đã thử quá nhiều lần. Đợi một lúc rồi thử lại.",
       "offline": "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."
-    }
+    },
+    "verifyTitle": "Xác nhận email",
+    "verifyLead": "Nhập mã 6 số vừa gửi tới {email}. Mã dùng được trong 15 phút; xem cả thư rác.",
+    "verifyAndSignIn": "Xác nhận và đăng nhập"
   },
   "tools": {
     "pan": "Chảo chống dính",
@@ -129,7 +131,6 @@
     "name": "Tên",
     "signsInWith": "Đăng nhập bằng {methods}",
     "methodPassword": "email và mật khẩu",
-    "or": " hoặc ",
     "signOut": "Đăng xuất",
     "photoAdd": "Thêm ảnh đại diện",
     "photoChange": "Đổi ảnh đại diện",
@@ -138,7 +139,7 @@
     "photoSize": "Ảnh lớn hơn 10 MB, kể cả sau khi đã thu nhỏ",
     "usedUp": "Dùng hết, không bỏ phí",
     "usedUpOf": "{used} trên {total} món bạn đã dùng hoặc bỏ",
-    "signInTitle": "Mật khẩu và thiết bị",
+    "signInTitle": "Cách đăng nhập và thiết bị",
     "password": "Mật khẩu",
     "passwordChange": "Đổi",
     "passwordSet": "Đặt mật khẩu",
@@ -278,7 +279,16 @@
     "deleteHeir": "Bạn là chủ bếp: {name} sẽ thay bạn làm chủ bếp.",
     "deleteType": "Gõ {email} để xác nhận",
     "deleteDo": "Xoá vĩnh viễn",
-    "deleteCancel": "Giữ tài khoản"
+    "deleteCancel": "Giữ tài khoản",
+    "passwordNone": "Chưa đặt mật khẩu",
+    "removeOut": "Gỡ {method}",
+    "googleLinked": "Đã liên kết {email}",
+    "googleNone": "Chưa liên kết",
+    "viaPassword": "mật khẩu",
+    "viaGoogle": "Google",
+    "deviceVia": "{when} · qua {method}",
+    "removeLead": "Gỡ một cách đăng nhập sẽ đăng xuất các thiết bị đã vào bằng cách đó. Luôn còn ít nhất một cách.",
+    "methodRemove": "Gỡ"
   },
   "push": {
     "title": "Nhắc nhở trên thiết bị này",
@@ -302,14 +312,14 @@
     "recheckOf": "Kiểm tra lại {name}",
     "analysing": "Đang xem ảnh…",
     "newPhoto": "Chụp ảnh mới",
-    "suggestion": "Ảnh cho thấy món này <b>{state}</b><muted> ({name}). Bấm trạng thái bạn đồng ý để lưu.</muted>",
-    "unclear": "không rõ",
+    "suggestion": "Model cho thấy món này <b>{state}</b><muted> ({value} %). Bấm trạng thái bạn đồng ý để lưu.</muted>",
     "stateNow": "Trạng thái hiện tại",
-    "unreadable": "Không đọc được ảnh",
-    "nothingFound": "Không thấy thực phẩm trong ảnh, hãy chụp gần hơn",
-    "notThisFood": "Không nhận ra {name} trong ảnh. Hãy chụp gần hơn, hoặc tự bấm chọn trạng thái",
     "usedSome": "Dùng {amount}",
-    "threwSome": "Bỏ {amount}"
+    "threwSome": "Bỏ {amount}",
+    "unsure": "Model không chắc ({value} %). Hãy tự nhìn rồi chọn trạng thái.",
+    "noModel": "Chưa có model chấm {name} bằng ảnh: hãy tự nhìn và chọn trạng thái.",
+    "looksLike": "Ảnh giống {name} hơn, không gợi ý.",
+    "notKnown": "Không nhận ra món trong ảnh, không gợi ý."
   },
   "shopping": {
     "addPlaceholder": "Thêm món cần mua",
@@ -363,26 +373,6 @@
     "shareFailed": "Không chia sẻ được ảnh, hãy tải về",
     "nothingPicked": "Chọn ít nhất một món"
   },
-  "barcode": {
-    "label": "Mã vạch",
-    "placeholder": "8 đến 14 chữ số dưới vạch",
-    "reading": "Đang đọc…",
-    "photo": "Chụp",
-    "noCamera": "Trình duyệt này không đọc được mã vạch từ camera; hãy gõ các chữ số.",
-    "noCode": "Không thấy mã vạch trong ảnh. Đưa camera lại gần hơn, hoặc gõ các chữ số",
-    "readFailed": "Trình duyệt không đọc được ảnh. Hãy gõ các chữ số dưới mã vạch",
-    "added": "Đã thêm {name} vào kho, trạng thái Chưa kiểm tra. Quét món tiếp theo, hoặc mở Tồn kho.",
-    "lookingUp": "Đang tra {code}…",
-    "found": "Có trên Open Food Facts",
-    "notFound": "Open Food Facts chưa có sản phẩm này. Gõ tên, món sẽ được lưu như mọi món khác.",
-    "name": "Tên",
-    "bestBefore": "Hạn sử dụng (trên bao bì)",
-    "howMany": "Số lượng",
-    "category": "Nhóm",
-    "keepIn": "Cất ở",
-    "add": "Thêm vào kho",
-    "invalid": "Mã vạch không hợp lệ. Hãy kiểm tra lại các chữ số dưới vạch (8, 12, 13 hoặc 14 số)"
-  },
   "report": {
     "title": "Báo cáo lãng phí",
     "close": "Đóng báo cáo",
@@ -427,11 +417,9 @@
     "zone": "Khu vực",
     "all": "Tất cả",
     "scannerTitle": "Quét AI",
-    "scannerLead": "Chụp đồ vừa mua, rồi kiểm tra từng món trước khi cất",
-    "barcodeTitle": "Mã vạch",
-    "barcodeLead": "Đồ đóng gói: quét hoặc gõ mã vạch, rồi nhập hạn in trên bao bì",
+    "scannerLead": "Chụp đồ vừa mua: AI gọi tên, đếm và gợi ý hạn dùng. Bạn kiểm từng món trước khi cất",
     "scanMode": "Cách quét",
-    "photo": "Ảnh",
+    "photo": "Đi chợ",
     "calendarTitle": "Lịch hạn dùng",
     "recipesTitle": "Nấu ăn",
     "tools": "Công cụ",
@@ -449,7 +437,10 @@
     "exploreHintTouch": "Vuốt để nhìn · chụm để đi · chạm sàn để tới",
     "mealsView": "Chế độ xem bữa ăn",
     "mealsDay": "Theo ngày",
-    "mealsJourney": "Hành trình"
+    "mealsJourney": "Hành trình",
+    "freshness": "Độ tươi",
+    "freshnessTitle": "Kiểm độ tươi",
+    "freshnessLead": "Chụp gần một quả: model gọi tên và chấm tươi hay hỏng. Chỉ để xem, không lưu vào bếp"
   },
   "food": {
     "pastDate": "Đã quá hạn dùng, hãy kiểm tra",
@@ -573,9 +564,8 @@
     "yourPhoto": "Ảnh của bạn",
     "readingItems": "Đang đọc từng món…",
     "sample": "Ảnh mẫu",
-    "empty": "Chụp những gì bạn vừa mua. Mỗi món được khoanh vùng và đánh giá độ tươi",
+    "empty": "Chụp những gì bạn vừa mua. Mỗi món được khoanh vùng và gợi ý hạn dùng",
     "retake": "Chụp lại",
-    "take": "Chụp ảnh",
     "takeOrUpload": "Chụp hoặc tải ảnh",
     "trySample": "Thử ảnh mẫu",
     "privacy": "Dữ liệu vị trí và camera được xoá khỏi ảnh trước. Sau đó ảnh được gửi tới Google Gemini để đọc và lưu trên Cloudinary. Không món nào vào tủ cho tới khi bạn xác nhận",
@@ -607,7 +597,6 @@
       "bulb": "củ"
     },
     "categoryOf": "Nhóm của {name}",
-    "freshnessOf": "Độ tươi của {name}",
     "remove": "Xoá {name}",
     "addItem": "Thêm một món",
     "saving": "Đang lưu…",
@@ -1148,7 +1137,7 @@
   },
   "privacy": {
     "title": "Chính sách quyền riêng tư",
-    "updated": "Cập nhật ngày 13/12/2026",
+    "updated": "Cập nhật ngày 16/12/2026",
     "intro": "Smart Food Guardian giúp gia đình theo dõi thực phẩm trong tủ lạnh. Đây là đồ án tốt nghiệp của sinh viên, không bán hàng và không có quảng cáo. Trang này nói app lưu gì, gửi dữ liệu cho ai và bạn xoá bằng cách nào.",
     "back": "Về ứng dụng",
     "contactAction": "Gửi email liên hệ",
@@ -1156,11 +1145,11 @@
       {
         "title": "App lưu những gì",
         "lines": [
-          "Tài khoản: tên, email và mật khẩu đã mã hoá một chiều. Không ai đọc được mật khẩu của bạn, kể cả người quản lý app.",
-          "Nếu bạn đăng nhập bằng Google: tên, email và mã tài khoản Google. App không đọc Gmail, danh bạ hay Drive của bạn.",
+          "Tài khoản: tên, email và mật khẩu đã mã hoá một chiều. Không ai đọc được mật khẩu của bạn, kể cả người quản lý app. Khi đăng ký hoặc quên mật khẩu, app gửi mã 6 số tới email của bạn; mã hết hạn sau 15 phút và chỉ lưu dưới dạng đã mã hoá.",
+          "Nếu bạn đăng nhập hoặc liên kết bằng Google: tên, email và mã tài khoản Google, có thể khác email của tài khoản. App không đọc Gmail, danh bạ hay Drive của bạn. Bạn gỡ mật khẩu hoặc Google trong Cài đặt lúc nào cũng được, miễn còn một cách đăng nhập.",
           "Ảnh đại diện, nếu bạn thêm, được cắt thành ảnh vuông nhỏ.",
           "Chỉ số cơ thể, nếu bạn nhập: chiều cao, cân nặng, năm sinh, giới tính và mức vận động. App chỉ dùng để ước tính lượng kcal mỗi ngày và bạn xoá lúc nào cũng được.",
-          "Các thiết bị đang đăng nhập: trình duyệt, hệ điều hành và lần dùng gần nhất.",
+          "Các thiết bị đang đăng nhập: trình duyệt, hệ điều hành, cách đăng nhập (mật khẩu hay Google) và lần dùng gần nhất.",
           "Nhà bếp: thực phẩm, danh sách mua sắm, thực đơn tuần, lịch sử dùng và bỏ đi, kết quả quét.",
           "Những gì bạn tự nhập: dị ứng, chế độ ăn, mục tiêu ăn uống, mức kcal mỗi ngày, nhật ký bữa ăn và tin nhắn với trợ lý.",
           "Ảnh thực phẩm và món ăn bạn chụp. Vị trí và các thông tin ẩn khác trong ảnh bị xoá ngay khi tải lên.",
@@ -1180,7 +1169,6 @@
           "Thành viên cùng bếp: thấy tên, ảnh đại diện, email của bạn, thực phẩm, danh sách mua sắm, thực đơn tuần và hoạt động trong bếp. Họ không thấy bữa ăn, chỉ số cơ thể và tin nhắn với trợ lý của bạn.",
           "Google Gemini: nhận ảnh thực phẩm và món ăn bạn gửi, câu hỏi cho trợ lý, dị ứng, chế độ ăn, sở thích, mục tiêu, thực phẩm trong bếp, món vừa dùng hết hoặc bỏ đi và món vừa ăn để trả lời và gợi ý. App không gửi tên, email, ảnh đại diện hay chỉ số cơ thể của bạn. Theo điều khoản của Google, nội dung gửi qua gói miễn phí có thể được dùng để cải thiện dịch vụ và được người của Google xem, nên đừng chụp hoặc nhập thông tin nhạy cảm.",
           "Cloudinary: lưu ảnh. Ai có đúng đường dẫn của ảnh thì xem được ảnh đó.",
-          "Open Food Facts: nhận mã vạch bạn quét.",
           "Máy chủ chạy app và cơ sở dữ liệu thuê tại InterData, Việt Nam."
         ]
       },
@@ -1222,5 +1210,53 @@
     "ios1": "Bấm nút Chia sẻ của trình duyệt",
     "ios2": "Chọn Thêm vào MH chính",
     "close": "Đóng, không hiện lại"
+  },
+  "freshness": {
+    "groupProduce": "Rau củ",
+    "groupMeatFish": "Thịt cá",
+    "food": {
+      "apple": "Táo",
+      "banana": "Chuối",
+      "bell pepper": "Ớt chuông",
+      "bitter gourd": "Khổ qua",
+      "carrot": "Cà rốt",
+      "cucumber": "Dưa leo",
+      "grape": "Nho",
+      "guava": "Ổi",
+      "jujube": "Táo tàu",
+      "kaki": "Hồng",
+      "lime": "Chanh",
+      "mango": "Xoài",
+      "orange": "Cam",
+      "papaya": "Đu đủ",
+      "peach": "Đào",
+      "pear": "Lê",
+      "pomegranate": "Lựu",
+      "potato": "Khoai tây",
+      "strawberry": "Dâu tây",
+      "tomato": "Cà chua",
+      "watermelon": "Dưa hấu"
+    },
+    "noModels": "Máy chủ chưa có model độ tươi nào.",
+    "hint": "App chỉ chấm phần ảnh trong khung vuông, nên ảnh có nhiều quả vẫn dùng được.",
+    "unclear": "Chưa rõ",
+    "unsure": "Model không chắc ({value} %). Hãy tự kiểm tra, hoặc chụp lại gần hơn và đủ sáng.",
+    "detail": {
+      "Fresh": "Trông còn tươi. Vẫn nhìn và ngửi trước khi dùng.",
+      "Semi-Fresh": "Ăn hoặc nấu chín trước những món còn tươi. App không đoán còn bao nhiêu ngày.",
+      "Rotten": "Đừng ăn và đừng nấu. Bỏ riêng, rửa sạch chỗ để nó."
+    },
+    "scores": "Model chấm",
+    "viewOnly": "Chỉ để xem, không lưu vào bếp. Model có thể sai: hãy tự nhìn, sờ và ngửi trước khi dùng.",
+    "another": "Chụp ảnh khác",
+    "moveFrame": "Dời khung: chạm vào chỗ có quả, phím mũi tên để dời, phím + và - để đổi cỡ, Enter để chấm lại",
+    "tapToMove": "Khung lệch hay không vừa? Chạm vào chỗ có quả để dời khung, kéo góc hoặc cạnh để đổi cỡ, máy sẽ chấm lại.",
+    "group": "Loại thực phẩm",
+    "meatFishSoon": "Chưa có model cho thịt, cá. Model cũ chấm cả phần nền của ảnh nên đã gỡ; app sẽ thêm lại khi có model chấm đúng miếng thịt, cá.",
+    "knows": "Model nhận ra {count} loại: {list}. Món khác hiện là Khác và không chấm.",
+    "placeOne": "Đặt một quả vào giữa khung",
+    "other": "Khác",
+    "otherDetail": "Không nhận ra món này, chưa chấm.",
+    "sure": "chắc {value} %"
   }
 }
