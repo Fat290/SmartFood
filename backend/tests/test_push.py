@@ -12,7 +12,7 @@ from app.modules.advisory.domain import notifications
 from app.modules.advisory.infrastructure import scheduler
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.inventory.infrastructure.repository import SqlEntryRepository
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
 KEYS = {"p256dh": "B" + "x" * 86, "auth": "a" * 22}
@@ -40,7 +40,7 @@ async def test_push_subscriptions_and_reminders(client: httpx.AsyncClient, pushe
     email = f"p-{uuid.uuid4().hex[:10]}@example.com"
     endpoint = f"https://fcm.googleapis.com/fcm/send/{uuid.uuid4().hex}"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Pu", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Pu", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
         user_id, household_id = uuid.UUID(r.json()["user"]["id"]), uuid.UUID(r.json()["user"]["household_id"])
 
@@ -83,7 +83,7 @@ async def test_food_just_added_or_changed_is_told_at_once(
     try:
         auths, ids = [], []
         for e in emails:
-            r = await client.post("/auth/register", json={"full_name": "Kitchen", "email": e, "password": "secret123"})
+            r = await sign_up(client, {"full_name": "Kitchen", "email": e, "password": "secret123"})
             auths.append({"Authorization": f"Bearer {r.json()['access_token']}"})
             ids.append(uuid.UUID(r.json()["user"]["id"]))
         code = (await client.get("/households/me", headers=auths[0])).json()["invite_code"]

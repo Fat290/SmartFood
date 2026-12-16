@@ -9,10 +9,11 @@ from datetime import UTC, datetime, timedelta
 from app.core.config import settings
 from app.core.exceptions import Forbidden, InvalidInput, NotFound, Unauthorized
 from app.core.security import create_access_token, hash_password, verify_password
-from app.modules.identity.domain.entities import UserAccount
-from app.modules.identity.domain.repositories import UserRepository
+from app.modules.identity.domain.entities import AuthMethod, Identity, UserAccount
+from app.modules.identity.domain.repositories import IdentityRepository, UserRepository
 from app.modules.identity.domain.sessions import (
     RESET_CODE_TTL,
+    CodePurpose,
     Device,
     SessionRepository,
 )
@@ -47,11 +48,13 @@ def _expiry(now: datetime) -> datetime:
     return now + timedelta(days=settings.refresh_expire_days)
 
 
-async def start_session(sessions: SessionRepository, user_id: uuid.UUID, user_agent: str | None) -> Tokens:
+async def start_session(
+    sessions: SessionRepository, user_id: uuid.UUID, user_agent: str | None, method: AuthMethod = "password", idp: str | None = None
+) -> Tokens:
     secret, token_hash = _new_secret()
-    session_id = await sessions.add(user_id, token_hash, _expiry(datetime.now(UTC)), user_agent)
+    session_id = await sessions.add(user_id, token_hash, _expiry(datetime.now(UTC)), user_agent, method, idp)
     await sessions.commit()
-    return Tokens(create_access_token(user_id), f"{session_id.hex}.{secret}")
+    return Tokens(create_access_token(user_id, method, idp), f"{session_id.hex}.{secret}")
 
 
 async def refresh_session(sessions: SessionRepository, token: str | None, user_agent: str | None) -> Tokens:
@@ -64,7 +67,7 @@ async def refresh_session(sessions: SessionRepository, token: str | None, user_a
         raise Unauthorized("Not signed in")
     now = datetime.now(UTC)
     if session.is_race(token_hash, now):
-        return Tokens(create_access_token(session.user_id), None)
+        return Tokens(create_access_token(session.user_id, session.auth_method, session.idp), None)
     if token_hash != session.token_hash or now >= session.expires_at:
         await sessions.delete(session.id)
         await sessions.commit()
@@ -72,7 +75,7 @@ async def refresh_session(sessions: SessionRepository, token: str | None, user_a
     secret, new_hash = _new_secret()
     await sessions.rotate(session, new_hash, now, _expiry(now), user_agent)
     await sessions.commit()
-    return Tokens(create_access_token(session.user_id), f"{session.id.hex}.{secret}")
+    return Tokens(create_access_token(session.user_id, session.auth_method, session.idp), f"{session.id.hex}.{secret}")
 
 
 async def end_session(sessions: SessionRepository, token: str | None) -> None:
@@ -93,27 +96,50 @@ async def new_reset_code(users: UserRepository, sessions: SessionRepository, ema
     user = await users.get_by_email(email.lower())
     if user is None or user.email == settings.demo_user_email:
         return None
-    code = f"{secrets.randbelow(1_000_000):06d}"
-    await sessions.set_code(user.id, hash_password(code), datetime.now(UTC) + RESET_CODE_TTL)
+    return await new_code(sessions, user.id, "reset")
+
+
+def six_digits() -> str:
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+async def new_code(sessions: SessionRepository, user_id: uuid.UUID, purpose: CodePurpose) -> str:
+    """A mailed code for this user; it replaces their earlier one."""
+    code = six_digits()
+    await sessions.set_code(user_id, hash_password(code), datetime.now(UTC) + RESET_CODE_TTL, purpose)
     await sessions.commit()
     return code
 
 
+async def password_of(identities: IdentityRepository, user_id: uuid.UUID) -> Identity | None:
+    return next((i for i in await identities.of_user(user_id) if i.provider == "password"), None)
+
+
+async def set_password(identities: IdentityRepository, user: UserAccount, password_hash: str) -> None:
+    """A password proved by a code mailed to the account's email: it is verified. A first one is added."""
+    known = await password_of(identities, user.id)
+    if known:
+        await identities.update(known.id, {"password_hash": password_hash, "email_verified": True})
+    else:
+        await identities.add(user.id, "password", user.email, user.email, True, password_hash)
+
+
 async def reset_password(
-    users: UserRepository, sessions: SessionRepository, email: str, code: str, password: str
+    users: UserRepository, identities: IdentityRepository, sessions: SessionRepository, email: str, code: str, password: str
 ) -> UserAccount:
-    """Set a new password with the code from the mail. Every device is signed out: whoever knew the old password too.
-    One message for every failure, so it does not tell which emails exist or whether the code was close."""
+    """Set a new password with the code from the mail (a first one for a Google-only account). Every device is signed
+    out: whoever knew the old password too. One message for every failure, so it does not tell which emails exist or
+    whether the code was close."""
     wrong = InvalidInput("Wrong or expired code")
     user = await users.get_by_email(email.lower())
     reset = await sessions.get_code(user.id) if user else None
-    if user is None or reset is None or not reset.is_open(datetime.now(UTC)):
+    if user is None or reset is None or reset.purpose != "reset" or not reset.is_open(datetime.now(UTC)):
         raise wrong
     if not verify_password(code, reset.code_hash):
         await sessions.count_try(user.id)
         await sessions.commit()
         raise wrong
-    await users.update(user.id, {"password_hash": hash_password(password)})
+    await set_password(identities, user, hash_password(password))
     await sessions.delete_code(user.id)
     await sessions.delete_all(user.id)
     await sessions.commit()
@@ -145,13 +171,14 @@ async def end_device(sessions: SessionRepository, user: UserAccount, session_id:
 
 
 async def change_password(
-    users: UserRepository, sessions: SessionRepository, user: UserAccount, current: uuid.UUID | None, old: str, new: str
+    identities: IdentityRepository, sessions: SessionRepository, user: UserAccount, current: uuid.UUID | None, old: str, new: str
 ) -> None:
     """Set a new password, proved by the old one; every other device is signed out."""
     if user.email == settings.demo_user_email:
         raise Forbidden("The demo account is shared by everyone who tries the app and keeps its password")
-    if user.password_hash is None or not verify_password(old, user.password_hash):
+    known = await password_of(identities, user.id)
+    if known is None or known.password_hash is None or not verify_password(old, known.password_hash):
         raise InvalidInput("Wrong current password")
-    await users.update(user.id, {"password_hash": hash_password(new)})
+    await identities.update(known.id, {"password_hash": hash_password(new)})
     await sessions.delete_all(user.id, keep=current)
     await sessions.commit()

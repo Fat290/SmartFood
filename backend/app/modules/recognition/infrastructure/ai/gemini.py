@@ -1,14 +1,9 @@
-import json
-
 from pydantic import BaseModel
 
 from app.core import gemini
 from app.modules.recognition.domain.entities import Box, DetectedFood
 from app.modules.recognition.infrastructure.ai.prompts import (
-    CHECK_PROMPT,
-    NOT_ASSESSABLE,
     PROMPT,
-    CrossCheck,
     GeminiItem,
     GeminiScan,
 )
@@ -34,7 +29,6 @@ def to_detections(scan: GeminiScan) -> list[DetectedFood]:
         box = _box(item)
         if box is None or not item.name.strip():
             continue
-        assessed = item.freshness != NOT_ASSESSABLE
         found.append(
             DetectedFood(
                 name=item.name.strip(),
@@ -42,8 +36,8 @@ def to_detections(scan: GeminiScan) -> list[DetectedFood]:
                 box=box,
                 detection_confidence=_probability(item.confidence),
                 food_confidence=_probability(item.confidence),
-                freshness=item.freshness if item.freshness != NOT_ASSESSABLE else None,  # type: ignore[arg-type]
-                freshness_confidence=_probability(item.freshness_confidence) if assessed else None,
+                freshness=None,  # the shopping scan judges no freshness (2026-12-15)
+                freshness_confidence=None,
                 state_source="vision_llm",
             )
         )
@@ -51,7 +45,7 @@ def to_detections(scan: GeminiScan) -> list[DetectedFood]:
 
 
 class GeminiVisionInference:
-    """All three tiers in one Gemini call (until the ONNX models exist): boxes, names and states as strict JSON."""
+    """The shopping scan in one Gemini call: boxes, names and categories as strict JSON."""
 
     task_type = "vision_llm"
 
@@ -61,14 +55,6 @@ class GeminiVisionInference:
 
     async def analyse(self, image: bytes) -> list[DetectedFood]:
         return to_detections(await self._ask(PROMPT, image, GeminiScan))
-
-    async def cross_check(self, image: bytes, boxes: list[tuple[str, Box]]) -> CrossCheck:
-        """Second opinion on the ONNX boxes (id = index in `boxes`), plus the foods they missed."""
-        listed = [
-            {"id": i, "label": label, "box_2d": [round(v * 1000) for v in (b.y, b.x, b.y + b.height, b.x + b.width)]}
-            for i, (label, b) in enumerate(boxes)
-        ]
-        return await self._ask(CHECK_PROMPT + json.dumps(listed), image, CrossCheck)
 
     async def _ask[T: BaseModel](self, prompt: str, image: bytes, schema: type[T]) -> T:
         return await gemini.ask_json(self._client, self.model, prompt, image, schema)  # run_scan maps errors

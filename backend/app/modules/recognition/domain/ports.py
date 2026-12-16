@@ -1,16 +1,12 @@
-"""Ports of the recognition context. The pipeline runs in tiers (root CLAUDE.md §1b, rule 1):
+"""Ports of the recognition context (root CLAUDE.md §1b, user decision 2026-12-15), two separate tasks:
 
-1. ObjectDetector (YOLO11s, ONNX) finds food boxes and names the food type, which picks the Tier 2 branch,
-2. FreshnessClassifier (ONNX, one per branch) decides the state of the routed foods,
-3. Gemini cross-checks the names and states, gives the state of every other food and adds the foods ONNX missed.
-
-infrastructure/ai/tiered.py does all three behind VisionInference; with no ONNX models on the machine a single
-Gemini call (infrastructure/ai/gemini.py) does them instead, so the use cases never see the difference.
+1. VisionInference: the shopping scan. Gemini names and counts the foods in a photo; it judges no freshness.
+2. FreshnessClassifier: the freshness tab. One ONNX model names one piece of produce and judges its freshness.
 """
 
 from typing import Protocol
 
-from app.modules.recognition.domain.entities import Box, DetectedFood, Freshness
+from app.modules.recognition.domain.entities import DetectedFood, Freshness
 
 
 class VisionInference(Protocol):
@@ -22,17 +18,15 @@ class VisionInference(Protocol):
     async def analyse(self, image: bytes) -> list[DetectedFood]: ...
 
 
-class ObjectDetector(Protocol):
-    """Tier 1: (box, detector class name, confidence) of each food in a photo. CPU-bound: call it in a thread."""
-
-    def detect(self, image: bytes) -> list[tuple[Box, str, float]]: ...
-
-
 class FreshnessClassifier(Protocol):
-    """Tier 2: state and confidence of one crop, and whether the confidence is under the branch's HITL threshold.
-    CPU-bound: call it in a thread."""
+    """For one crop: the food it names (None for one it does not know), the probability of that food, and the
+    probability of each state. CPU-bound: call it in a thread."""
 
-    def classify(self, crop: bytes) -> tuple[Freshness, float, bool]: ...
+    version: str
+    foods: list[str]  # the foods it can name
+    states: list[Freshness]
+
+    def classify(self, crop: bytes) -> tuple[str | None, float, dict[Freshness, float]]: ...
 
 
 class ImageStorage(Protocol):

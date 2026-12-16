@@ -12,7 +12,13 @@ from pydantic import (
 )
 
 from app.modules.identity.domain.body import Activity, Sex
-from app.modules.identity.domain.entities import CODE_LENGTH, Equipment, HouseholdRole
+from app.modules.identity.domain.entities import (
+    CODE_LENGTH,
+    AuthMethod,
+    Equipment,
+    HouseholdRole,
+    Provider,
+)
 
 
 def _no_outer_spaces(v: str) -> str:
@@ -44,6 +50,11 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128, description="Account password")
 
 
+class VerifyEmailRequest(BaseModel):
+    email: Email = Field(..., description="The email the code was mailed to")
+    code: str = Field(..., pattern=r"^[0-9]{6}$", description="The 6 digits from the mail")
+
+
 class ForgotPasswordRequest(BaseModel):
     email: Email = Field(..., description="Login email of the account")
 
@@ -67,11 +78,22 @@ class DeviceRead(BaseModel):
     system: str | None = Field(..., description="e.g. Windows, iPhone; null: unknown")
     last_used_at: datetime = Field(..., description="Last time it renewed its sign-in, up to 15 minutes behind")
     created_at: datetime = Field(..., description="When it signed in")
+    auth_method: AuthMethod = Field(..., description="How it signed in: password, or sso (an identity provider)")
+    idp: str | None = Field(..., description="The identity provider of an sso sign-in: google")
     current: bool = Field(False, description="The device asking")
 
 
 class AuthOptions(BaseModel):
     password_reset: bool = Field(..., description="The server can mail a reset code, so the app may offer Forgot password")
+
+
+class SignInMethodRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    provider: Provider = Field(..., description="password or google")
+    email: str = Field(..., description="The email of this way in; a linked Google account may have its own")
+    email_verified: bool = Field(..., description="The email was proved by a mailed code or by Google")
+    created_at: datetime = Field(..., description="When it was added")
 
 
 class UserRead(BaseModel):
@@ -86,6 +108,7 @@ class UserRead(BaseModel):
     household_role: HouseholdRole = Field(..., description="owner or member")
     has_password: bool = Field(..., description="False for an account that only signs in with Google")
     google_linked: bool = Field(..., description="Signs in with Google")
+    methods: list[SignInMethodRead] = Field(..., description="Every way to sign in, the oldest first")
     created_at: datetime = Field(..., description="Account creation time")
     reminder_days_before: int = Field(..., description="Remind this many days before a best-before date (1-3)")
     reminder_hour: int = Field(..., description="Reminders are raised from this hour of the day, local time (0-23)")

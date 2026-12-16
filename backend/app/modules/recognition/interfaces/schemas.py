@@ -86,3 +86,25 @@ class ConfirmRequest(BaseModel):
 
 class ConfirmResponse(BaseModel):
     entries: list[EntryRead] = Field(..., description="Inventory entries created, linked to their assessments")
+
+
+class FreshnessFoodsRead(BaseModel):
+    foods: list[str] = Field(..., description="Foods the freshness model names, e.g. banana, bell pepper; empty when this server has none")
+    states: list[Freshness] = Field(..., description="States the model tells apart")
+    guide: float = Field(..., description="Side of the judged square at first, as a share of the photo's shorter side")
+    smallest: float = Field(..., description="Shortest side the user may drag the frame to, same share")
+
+
+class StateProbabilityRead(BaseModel):
+    state: Freshness = Field(..., description="A state the classifier tells apart")
+    probability: float = Field(..., description="0-1, calibrated")
+
+
+class FreshnessCheckRead(BaseModel):
+    food: str | None = Field(..., description="Food the model named; null for one it does not know (other), which gets no state")
+    food_confidence: float = Field(..., description="0-1: probability of the food the model named")
+    freshness: Freshness | None = Field(..., description="The model's state; null for other, or when it is under 0.7 sure: the user judges")
+    confidence: float = Field(..., description="0-1: probability of the most likely state")
+    probabilities: list[StateProbabilityRead] = Field(..., description="Every state, in the classifier's order")
+    advice: str | None = Field(..., description="Hard-coded advice for the state (never generated); null without a state")
+    model: str = Field(..., description="Classifier version")

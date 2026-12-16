@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from app.core.exceptions import (
@@ -10,20 +11,29 @@ from app.core.exceptions import (
     Unauthorized,
 )
 from app.core.security import hash_password, verify_password
+from app.modules.identity.application.sessions import (
+    password_of,
+    set_password,
+    six_digits,
+)
 from app.modules.identity.domain.body import BodyProfile
 from app.modules.identity.domain.entities import (
     GoogleIdentity,
     Household,
+    Identity,
+    Provider,
     UserAccount,
     default_household_name,
+    method_of,
     normalize_code,
 )
 from app.modules.identity.domain.repositories import (
     AccountData,
     HouseholdRepository,
+    IdentityRepository,
     UserRepository,
 )
-from app.modules.identity.domain.sessions import SessionRepository
+from app.modules.identity.domain.sessions import RESET_CODE_TTL, SessionRepository
 
 # Ports to the inventory context (same transaction, no commit):
 # give a new household its default fridge and pantry
@@ -32,66 +42,152 @@ StorageInitializer = Callable[[uuid.UUID], Awaitable[None]]
 StockMover = Callable[[uuid.UUID, uuid.UUID], Awaitable[None]]
 
 
+class EmailNotVerified(Forbidden):
+    """A right password whose email was never proved: a code went to it, the app asks for it."""
+
+    code = "email_unverified"
+
+
 async def _new_account(
-    users: UserRepository,
-    households: HouseholdRepository,
-    init_storage: StorageInitializer,
-    full_name: str,
-    email: str,
-    password_hash: str | None,
-    google_sub: str | None = None,
+    users: UserRepository, households: HouseholdRepository, init_storage: StorageInitializer, full_name: str, email: str
 ) -> UserAccount:
     """Every account starts as the owner of its own household with the default storage."""
     household_id = await households.create(default_household_name(full_name))
-    user = await users.add(full_name, email, password_hash, household_id, google_sub)
+    user = await users.add(full_name, email, household_id)
     await init_storage(household_id)
     return user
 
 
-async def register(
-    users: UserRepository, households: HouseholdRepository, init_storage: StorageInitializer, full_name: str, email: str, password: str
+async def start_signup(identities: IdentityRepository, email: str, full_name: str, password: str) -> str | None:
+    """Keep the sign-up until the code mailed to the address comes back, and return that code. None: this email
+    already signs in with a verified password (the caller mails a notice instead; it answers the same either way)."""
+    known = await identities.find("password", email)
+    if known and known.email_verified:
+        return None
+    code = six_digits()
+    await identities.set_pending(email, full_name, hash_password(password), hash_password(code), datetime.now(UTC) + RESET_CODE_TTL)
+    await identities.commit()
+    return code
+
+
+async def verify_email(
+    users: UserRepository,
+    households: HouseholdRepository,
+    identities: IdentityRepository,
+    sessions: SessionRepository,
+    init_storage: StorageInitializer,
+    email: str,
+    code: str,
 ) -> UserAccount:
-    email = email.lower()
-    if await users.get_by_email(email):
-        raise Conflict("An account with this email already exists")
-    user = await _new_account(users, households, init_storage, full_name, email, hash_password(password))
+    """The mailed code proves the email. Of a sign-up: a new account, or a password for the account that already has
+    this email (Google only, or a password never verified, whose devices are signed out). Of a sign-in with a password
+    made before codes were sent: that password is now verified. One message for every failure."""
+    email, now = email.lower(), datetime.now(UTC)
+    pending = await identities.get_pending(email)
+    if pending and pending.code.is_open(now) and verify_password(code, pending.code.code_hash):
+        user = await users.get_by_email(email)
+        if user is None:
+            user = await _new_account(users, households, init_storage, pending.full_name, email)
+        else:
+            await sessions.delete_all(user.id, method="password")  # whoever knew an earlier, unproved password
+        await set_password(identities, user, pending.password_hash)
+        await identities.delete_pending(email)
+        await users.commit()
+        return user
+    user = await users.get_by_email(email)
+    mailed = await sessions.get_code(user.id) if user else None
+    if user and mailed and mailed.purpose == "verify" and mailed.is_open(now) and verify_password(code, mailed.code_hash):
+        known = await password_of(identities, user.id)
+        if known:
+            await identities.update(known.id, {"email_verified": True})
+        await sessions.delete_code(user.id)
+        await users.commit()
+        return user
+    if pending:
+        await identities.count_pending_try(email)
+    if user and mailed and mailed.purpose == "verify":
+        await sessions.count_try(user.id)
     await users.commit()
-    return user
+    raise InvalidInput("Wrong or expired code")
 
 
-async def login(users: UserRepository, email: str, password: str) -> UserAccount:
-    user = await users.get_by_email(email.lower())
+async def login(identities: IdentityRepository, email: str, password: str) -> Identity:
+    """The password identity this email and password open. The caller still checks `email_verified`."""
+    known = await identities.find("password", email.lower())
     # One message for every case (unknown email, Google-only account, wrong password): it does not tell which emails exist
-    if user is None or user.password_hash is None or not verify_password(password, user.password_hash):
+    if known is None or known.password_hash is None or not verify_password(password, known.password_hash):
         raise Unauthorized("Wrong email or password")
-    return user
+    return known
 
 
 async def google_login(
     users: UserRepository,
     households: HouseholdRepository,
+    identities: IdentityRepository,
     sessions: SessionRepository,
     init_storage: StorageInitializer,
     google: GoogleIdentity,
-) -> UserAccount:
-    """Sign in with a verified Google identity. An existing account with the same (Google-verified) email is linked
-    to it and loses its unverified password and open sessions; otherwise a new account without a password is created."""
-    user = await users.get_by_google_sub(google.sub)
+) -> tuple[UserAccount, bool]:
+    """Sign in with a verified Google identity, found by its `sub`. A new one joins the account with the same email
+    (Google verified it): a verified password stays, one never verified is removed with its devices. Otherwise a new
+    account without a password. The flag: a password was removed (the caller mails a notice)."""
+    known = await identities.find("google", google.sub)
+    if known:
+        return await get_me(users, known.user_id), False
+    removed = False
+    user = await users.get_by_email(google.email)
     if user is None:
-        user = await users.get_by_email(google.email)
-        if user is not None:
-            if user.google_sub is not None:
-                raise Conflict("This email is linked to another Google account")
-            # Registration never verified the email, Google just did: a password set by whoever registered first
-            # could belong to someone else (pre-account takeover), so it stops working,
-            # and so does every device signed in with it
-            await users.update(user.id, {"google_sub": google.sub, "password_hash": None})
-            await sessions.delete_all(user.id)
-        else:
-            user = await _new_account(users, households, init_storage, google.name, google.email, None, google.sub)
-        await users.commit()
-        user = await get_me(users, user.id)  # re-read: the link above changed the row
-    return user
+        user = await _new_account(users, households, init_storage, google.name, google.email)
+    else:
+        mine = {i.provider: i for i in await identities.of_user(user.id)}
+        if "google" in mine:
+            raise Conflict("This email is linked to another Google account")
+        password = mine.get("password")
+        if password and not password.email_verified:
+            # Never proved: it could have been set by someone else before the owner came (pre-account takeover)
+            await identities.delete(password.id)
+            await sessions.delete_all(user.id, method="password")
+            removed = True
+    await identities.add(user.id, "google", google.sub, google.email, True)
+    await users.commit()
+    return user, removed
+
+
+async def link_google(identities: IdentityRepository, user: UserAccount, google: GoogleIdentity, demo_email: str) -> None:
+    """Add Google as a way into this account, from Settings; its email may differ from the account's."""
+    if user.email == demo_email:
+        raise Forbidden("The demo account is shared by everyone who tries the app")
+    known = await identities.find("google", google.sub)
+    if known and known.user_id == user.id:
+        return
+    if known:
+        raise Conflict("This Google account already signs in to another account")
+    if any(i.provider == "google" for i in await identities.of_user(user.id)):
+        raise Conflict("Remove the Google account linked now first")
+    await identities.add(user.id, "google", google.sub, google.email, True)
+    await identities.commit()
+
+
+async def remove_method(
+    identities: IdentityRepository,
+    sessions: SessionRepository,
+    user: UserAccount,
+    provider: Provider,
+    current: uuid.UUID | None,
+    demo_email: str,
+) -> None:
+    """Stop one way of signing in; at least one stays. Devices signed in that way are signed out, but this one."""
+    if user.email == demo_email:
+        raise Forbidden("The demo account is shared by everyone who tries the app")
+    mine = await identities.of_user(user.id)
+    target = next((i for i in mine if i.provider == provider), None)
+    if target is None:
+        raise NotFound("This way of signing in is not linked")
+    if len(mine) == 1:
+        raise InvalidInput("Keep at least one way to sign in")
+    await identities.delete(target.id)
+    await sessions.delete_all(user.id, keep=current, method=method_of(provider))
+    await identities.commit()
 
 
 async def get_me(users: UserRepository, user_id: uuid.UUID) -> UserAccount:

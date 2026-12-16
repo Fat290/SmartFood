@@ -12,7 +12,7 @@ from app.modules.inventory.domain import reports
 from app.modules.inventory.domain.entities import BarcodeLookup, Finished, OutcomeRow
 from app.modules.inventory.domain.shopping import merged
 from app.modules.inventory.infrastructure import openfoodfacts
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
 
@@ -96,7 +96,7 @@ async def test_shopping_flow_report_and_barcode(client: httpx.AsyncClient, monke
     body = f"89{uuid.uuid4().int % 10**10:010d}"  # unique per run so the cache starts empty
     code = next(body + str(d) for d in range(10) if reports.valid_gtin(body + str(d)))
     try:
-        r = await client.post("/auth/register", json={"full_name": "Sh", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Sh", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
 
         # The shared list sums the same food: a bare name adds one, a unit that converts is summed, others are a new row
@@ -167,7 +167,7 @@ async def test_ai_ideas_once_a_day_then_added_or_dismissed(client: httpx.AsyncCl
 
     monkeypatch.setattr("app.modules.advisory.interfaces.ideas_router.get_idea_writer", lambda: Fake())
     try:
-        r = await client.post("/auth/register", json={"full_name": "Id", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Id", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}", "Accept-Language": "vi"}
         assert (await client.patch("/users/me/kitchen-profile", headers=auth, json={"allergies": ["đậu phộng"]})).status_code == 200
         assert (await client.get("/shopping/ideas", headers=auth)).json() == {"ideas": [], "can_ask": True}

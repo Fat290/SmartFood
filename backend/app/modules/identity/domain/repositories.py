@@ -1,8 +1,16 @@
 import uuid
+from datetime import datetime
 from typing import Any, Protocol
 
 from app.modules.identity.domain.body import BodyProfile
-from app.modules.identity.domain.entities import Household, HouseholdRole, UserAccount
+from app.modules.identity.domain.entities import (
+    Household,
+    HouseholdRole,
+    Identity,
+    Provider,
+    UserAccount,
+)
+from app.modules.identity.domain.sessions import PendingSignup
 
 
 class UserRepository(Protocol):
@@ -10,11 +18,7 @@ class UserRepository(Protocol):
 
     async def get_by_email(self, email: str) -> UserAccount | None: ...
 
-    async def get_by_google_sub(self, sub: str) -> UserAccount | None: ...
-
-    async def add(
-        self, full_name: str, email: str, password_hash: str | None, household_id: uuid.UUID, google_sub: str | None = None
-    ) -> UserAccount: ...
+    async def add(self, full_name: str, email: str, household_id: uuid.UUID) -> UserAccount: ...
 
     async def update(self, user_id: uuid.UUID, values: dict[str, Any]) -> None: ...
 
@@ -23,6 +27,36 @@ class UserRepository(Protocol):
     async def set_body(self, user_id: uuid.UUID, body: BodyProfile) -> None:
         """Replaces everything; an empty one leaves nothing stored."""
         ...
+
+    async def commit(self) -> None: ...
+
+
+class IdentityRepository(Protocol):
+    """The ways to sign in, and the password sign-ups waiting for their mailed code."""
+
+    async def of_user(self, user_id: uuid.UUID) -> list[Identity]: ...
+
+    async def find(self, provider: Provider, subject: str) -> Identity | None: ...
+
+    async def add(
+        self, user_id: uuid.UUID, provider: Provider, subject: str, email: str, verified: bool, password_hash: str | None = None
+    ) -> None: ...
+
+    async def update(self, identity_id: uuid.UUID, values: dict[str, Any]) -> None: ...
+
+    async def delete(self, identity_id: uuid.UUID) -> None: ...
+
+    async def set_pending(self, email: str, full_name: str, password_hash: str, code_hash: str, expires_at: datetime) -> None:
+        """Replaces an earlier sign-up with this email."""
+        ...
+
+    async def get_pending(self, email: str) -> PendingSignup | None:
+        """Locks the row, so two guesses of one code are judged one after the other."""
+        ...
+
+    async def count_pending_try(self, email: str) -> None: ...
+
+    async def delete_pending(self, email: str) -> None: ...
 
     async def commit(self) -> None: ...
 

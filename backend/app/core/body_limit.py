@@ -13,7 +13,7 @@ from app.core.exceptions import PayloadTooLarge
 DEFAULT_MAX = 1024 * 1024  # JSON bodies: the largest real one (a scan confirmation) is a few KB
 MULTIPART_SLACK = 64 * 1024  # boundaries and part headers around the photo
 # Every route that takes a photo; tests/test_limits.py fails when a new one is missing here
-PHOTO_ROUTES = re.compile(r"/api/v1/(users/me/avatar|vision/scans|meals/analyze|meals/[^/]+/photo|cook/ideas/[^/]+/photo)")
+PHOTO_ROUTES = re.compile(r"/api/v1/(users/me/avatar|vision/scans|vision/freshness|meals/analyze|meals/[^/]+/photo|cook/ideas/[^/]+/photo)")
 
 
 def max_body(method: str, path: str) -> int:

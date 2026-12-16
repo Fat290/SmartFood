@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.db import SessionLocal
 from app.main import app
-from tests.accounts import delete_accounts
+from tests.accounts import SENT, delete_accounts, sign_up
 
 
 async def _db_up() -> bool:
@@ -33,12 +33,14 @@ async def client() -> AsyncIterator[httpx.AsyncClient]:
 async def test_register_stock_consume_discard_summary(client: httpx.AsyncClient) -> None:
     email = f"test-{uuid.uuid4().hex[:10]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Test", "email": email, "password": "secret123"})
-        assert r.status_code == 201, r.text
+        r = await sign_up(client, {"full_name": "Test", "email": email, "password": "secret123"})
+        assert r.status_code == 200, r.text
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
 
         assert (await client.post("/auth/login", json={"email": email, "password": "wrong-pass"})).status_code == 401
-        assert (await client.post("/auth/register", json={"full_name": "Te", "email": email, "password": "secret123"})).status_code == 409
+        # Signing up again answers the same; the owner gets a notice, nobody gets a code
+        r = await client.post("/auth/register", json={"full_name": "Te", "email": email, "password": "other-pass1"})
+        assert r.status_code == 202 and SENT[-1][:2] == (email, "exists")
 
         # A new account gets the default Refrigerator and Pantry
         locations = (await client.get("/storage/locations", headers=auth)).json()

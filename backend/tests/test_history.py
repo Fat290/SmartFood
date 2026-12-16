@@ -11,14 +11,14 @@ from app.modules.advisory.domain import notifications
 from app.modules.recognition.application.use_cases import store_crops
 from app.modules.recognition.domain.entities import Box
 from app.modules.recognition.infrastructure.images import crop
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
 
 async def test_history_recheck_and_category(client: httpx.AsyncClient) -> None:  # noqa: F811
     email = f"h-{uuid.uuid4().hex[:10]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Ha", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Ha", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
         shelf = next(s["id"] for loc in (await client.get("/storage/locations", headers=auth)).json() for s in loc["sections"] if s["name"] == "Upper Shelf")
         body = {"storage_section_id": shelf, "quantity": 1, "custom_name": "Kimchi", "custom_category": "Vegetables", "unit": "pack", "freshness_state": "Fresh"}

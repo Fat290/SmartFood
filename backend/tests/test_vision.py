@@ -1,5 +1,6 @@
 import asyncio
 import io
+import json
 import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -19,31 +20,20 @@ from app.main import app
 from app.modules.inventory.domain.entities import CatalogItem
 from app.modules.recognition.domain import rules
 from app.modules.recognition.domain.entities import Box, DetectedFood, Freshness
+from app.modules.recognition.domain.freshness import GUIDE, judge
 from app.modules.recognition.infrastructure import ai, storage
+from app.modules.recognition.infrastructure.ai import onnx
 from app.modules.recognition.infrastructure.ai.gemini import (
     GeminiVisionInference,
     to_detections,
 )
 from app.modules.recognition.infrastructure.ai.mock import MockVisionInference
-from app.modules.recognition.infrastructure.ai.onnx import (
-    choose,
-    decode,
-    merge_views,
-    probabilities,
-    touches_inner_edge,
-    views,
-)
-from app.modules.recognition.infrastructure.ai.prompts import CrossCheck, GeminiScan
-from app.modules.recognition.infrastructure.ai.tiered import (
-    OnnxItem,
-    TieredVisionInference,
-    load_tiered,
-    merge,
-)
-from app.modules.recognition.infrastructure.images import clean_image
+from app.modules.recognition.infrastructure.ai.onnx import OnnxClassifier, softmax
+from app.modules.recognition.infrastructure.ai.prompts import GeminiScan
+from app.modules.recognition.infrastructure.images import clean_image, framed
 from app.modules.recognition.infrastructure.models import AssessmentCorrection
 from app.modules.recognition.interfaces.router import _match
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 
 
 def jpeg_with_gps() -> bytes:
@@ -81,19 +71,21 @@ def test_clean_image_refuses_pixel_bombs() -> None:
         clean_image(bomb.getvalue())
 
 
-def test_gemini_boxes_and_unassessed_state() -> None:
+def test_gemini_boxes_and_no_state() -> None:
     raw = GeminiScan.model_validate(
         {
             "items": [
-                {"name": "Tomato", "category": "Vegetables", "box_2d": [100, 200, 300, 500], "confidence": 0.9, "freshness": "Semi-Fresh", "freshness_confidence": 0.7},
-                {"name": "Rice", "category": "Dry Goods", "box_2d": [0, 0, 500, 500], "confidence": 1.4, "freshness": "Not assessable", "freshness_confidence": 0},
-                {"name": "Bad box", "category": "Other", "box_2d": [500, 500, 100, 100], "confidence": 0.5, "freshness": "Fresh", "freshness_confidence": 0.5},
+                {"name": "Tomato", "category": "Vegetables", "box_2d": [100, 200, 300, 500], "confidence": 0.9},
+                {"name": "Rice", "category": "Dry Goods", "box_2d": [0, 0, 500, 500], "confidence": 1.4},
+                {"name": "Bad box", "category": "Other", "box_2d": [500, 500, 100, 100], "confidence": 0.5},
             ]
         }
     )
     tomato, rice = to_detections(raw)
     assert (tomato.box.x, tomato.box.y, tomato.box.width, tomato.box.height) == pytest.approx((0.2, 0.1, 0.3, 0.2))
-    assert rice.freshness is None and rice.freshness_confidence is None and rice.detection_confidence == 1.0
+    assert rice.detection_confidence == 1.0
+    # The shopping scan judges no freshness (2026-12-15): every item is unchecked and waits for the user
+    assert all(d.freshness is None and d.freshness_confidence is None and rules.needs_confirmation(d) for d in (tomato, rice))
 
 
 def test_hitl_rules() -> None:
@@ -107,174 +99,90 @@ def test_hitl_rules() -> None:
     assert rules.is_correction("Tomato", "Fresh", "Tomato", "Semi-Fresh")
 
 
-def test_yolo_decode_and_classifier_probabilities() -> None:
-    # Two overlapping boxes of different classes on a 1280x640 photo (scale 0.5, pad y 160): class-agnostic NMS keeps one
-    out = np.zeros((1, 6, 3), np.float32)
-    out[0, :, 0] = [320, 320, 100, 100, 0.9, 0.1]
-    out[0, :, 1] = [322, 320, 100, 100, 0.1, 0.8]
-    out[0, :, 2] = [100, 100, 20, 20, 0.1, 0.2]  # under the 0.25 threshold
-    xy, cls, score = decode(out, 0.5, (0, 160), 0.25, 0.7)
-    assert score[0] == pytest.approx(0.9)
-    assert len(xy) == 1 and cls[0] == 0 and np.allclose(xy[0], [540, 220, 740, 420])
-    soft = probabilities(np.array([2.0, 0.0, 0.0]), "softmax", 2.0)  # temperature flattens
-    assert soft.sum() == pytest.approx(1) and soft[0] == pytest.approx(np.exp(1) / (np.exp(1) + 2))
-    coral = probabilities(np.array([10.0, -10.0]), "coral", 1.0)  # P(y>0) ~ 1, P(y>1) ~ 0 -> Semi-Fresh
-    assert coral.argmax() == 1 and coral.sum() == pytest.approx(1)
-    states: list[Freshness] = ["Fresh", "Semi-Fresh", "Rotten"]
-    assert choose(np.array([0.45, 0.20, 0.35]), states, 0.5) == 2  # an unsure Fresh falls to the next most likely
-    assert choose(np.array([0.55, 0.40, 0.05]), states, 0.5) == 0
-    assert choose(np.array([0.10, 0.45, 0.45]), states, 0.5) in (1, 2)
-    assert choose(np.array([0.45, 0.20, 0.35]), states, 0.0) == 0  # no threshold: plain argmax
+class _FakeSession:
+    """Stands in for ONNX Runtime: returns the next (type logits, fresh logits) pair."""
+
+    def __init__(self, outputs: list[tuple[list[float], list[float]]]) -> None:
+        self.outputs = outputs
+        self.feeds: list[tuple[list[str], tuple[int, ...]]] = []
+
+    def run(self, names: list[str], feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+        self.feeds.append((names, feed["input"].shape))
+        t, f = self.outputs.pop(0)
+        return [np.array([t]), np.array([f])]
 
 
-def test_tiles_cover_the_photo_and_merge_cut_boxes() -> None:
-    full, *tiles = views(1000, 800)
-    assert full == (0, 0, 1000, 800) and len(tiles) == 4
-    assert tiles[0] == (0, 0, 600, 480) and tiles[3] == (400, 320, 1000, 800)  # 60% tiles, 20% overlap in the middle
-    left = tiles[0]
-    assert touches_inner_edge(np.array([500, 100, 599, 200]), left, 1000, 800)  # cut by the tile's right edge
-    assert not touches_inner_edge(np.array([0, 0, 100, 100]), left, 1000, 800)  # the photo's own edge is fine
-    # The tray seen whole in the full view (0) and in part in a tile (1): one box; a separate small item stays
-    xy = np.array([[100, 100, 300, 300], [150, 120, 290, 290], [700, 600, 760, 660]], float)
-    assert merge_views(xy, np.array([0.9, 0.8, 0.5]), np.array([0, 1, 1]), 0.7) == [0, 2]
-    assert merge_views(xy[:2], np.array([0.9, 0.8]), np.array([1, 1]), 0.7) == [0, 1]  # one view: plain NMS decides
+def test_the_two_output_model_names_the_food_or_other(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    manifest = tmp_path / "classifier_test.json"
+    manifest.write_text(json.dumps({
+        "version": "test r1", "onnx": "m.onnx", "types": ["apple", "banana", "other"], "other": "other", "states": ["Fresh", "Rotten"],
+        "outputs": {"type": "type_logits", "fresh": "fresh_logits"}, "input_size": 8, "mean": [0.5] * 3, "std": [0.5] * 3,
+        "temperature_type": 1.0, "temperature_fresh": 2.0, "other_threshold": 0.9,
+    }))
+    sess = _FakeSession([([0, 9, 0], [0, 4]), ([2, 2.5, 0], [4, 0]), ([0, 0, 9], [4, 0])])
+    monkeypatch.setattr(onnx.ort, "InferenceSession", lambda *a, **k: sess)
+    clf = OnnxClassifier(manifest)
+    img = io.BytesIO()
+    Image.new("RGB", (20, 20), "yellow").save(img, "PNG")
+    food, p_food, p = clf.classify(img.getvalue())
+    assert clf.foods == ["apple", "banana"] and food == "banana" and p_food > 0.9
+    assert sess.feeds[0] == (["type_logits", "fresh_logits"], (1, 3, 8, 8))
+    assert list(p) == ["Fresh", "Rotten"] and p["Rotten"] == pytest.approx(softmax(np.array([0.0, 4.0]), 2.0)[1])
+    assert clf.classify(img.getvalue())[0] is None  # banana, but under the other threshold
+    assert clf.classify(img.getvalue())[0] is None  # the model says other
 
 
-def _check(*checked: dict[str, object], missed: list[dict[str, object]] | None = None) -> CrossCheck:
-    return CrossCheck.model_validate({"checked": list(checked), "missed": missed or []})
+def test_a_check_under_the_threshold_or_of_other_has_no_state() -> None:
+    sure = judge("banana", 0.99, {"Fresh": 0.2, "Rotten": 0.8}, "m")
+    assert sure.freshness == "Rotten" and sure.confidence == 0.8
+    unsure = judge("banana", 0.99, {"Fresh": 0.45, "Rotten": 0.55}, "m")
+    assert unsure.freshness is None and unsure.confidence == 0.55  # rule 1: the user judges
+    assert judge(None, 0.5, {"Fresh": 0.95, "Rotten": 0.05}, "m").freshness is None  # other is not judged
 
 
-def _answer(i: int, same: bool, name: str, freshness: str, category: str = "Fruit") -> dict[str, object]:
-    return {"id": i, "same_food": same, "name": name, "category": category, "confidence": 0.9, "freshness": freshness, "freshness_confidence": 0.8}
-
-
-def test_tiered_merge() -> None:
-    box = Box(0.1, 0.1, 0.2, 0.2)
-    found = [
-        OnnxItem(box, "banana", 0.9, "produce_classifier", ("Fresh", 0.95, False)),  # both agree
-        OnnxItem(box, "tomato", 0.9, "produce_classifier", ("Fresh", 0.95, False)),  # Gemini: Rotten
-        OnnxItem(box, "cucumber", 0.6, "produce_classifier", ("Fresh", 0.95, False)),  # Gemini: a pointed gourd
-        OnnxItem(box, "apple", 0.8, "llm_fallback", None),  # no classifier: unchecked, Gemini's state unused
-        OnnxItem(box, "fish", 0.9, "meat_fish_classifier", None),  # meat / fish: no classifier runs (fruit only)
-    ]
-    check = _check(
-        _answer(0, True, "Banana", "Fresh"),
-        _answer(1, True, "Tomato", "Rotten"),
-        _answer(2, False, "Pointed gourd", "Fresh", "Vegetables"),
-        _answer(3, True, "Apple", "Semi-Fresh"),
-        _answer(4, True, "Tilapia", "Fresh", "Seafood"),
-        missed=[{"name": "Lime", "category": "Fruit", "box_2d": [0, 0, 100, 100], "confidence": 0.7, "freshness": "Fresh", "freshness_confidence": 0.7}],
-    )
-    banana, tomato, cucumber, apple, fish, lime = merge(found, check)
-    assert not rules.needs_confirmation(banana) and banana.state_source == "classifier" and not banana.disagree
-    assert [d.disagree for d in (tomato, cucumber, apple, fish, lime)] == [True, True, False, False, False]  # Tilapia = fish
-    assert rules.needs_confirmation(tomato) and tomato.freshness == "Fresh"  # rule 4.1: the classifier's state stays
-    assert tomato.llm is not None and tomato.llm.freshness == "Rotten"  # ...and Gemini's is shown next to it
-    assert rules.needs_confirmation(cucumber) and cucumber.name == "Pointed gourd" and cucumber.detector is not None
-    assert cucumber.detector.name == "Cucumber" and cucumber.detector.freshness == "Fresh"
-    assert cucumber.freshness is None  # another food than the classifier's: its state is not used
-    # Only the fruit classifier judges freshness (2026-12-02): the rest stays unchecked, Gemini's guess is not shown
-    assert apple.freshness is None and apple.llm is not None and apple.llm.freshness is None and rules.needs_confirmation(apple)
-    assert fish.name == "Tilapia" and fish.freshness is None and rules.needs_confirmation(fish)
-    assert lime.detector is None and lime.llm is not None and lime.freshness is None and rules.needs_confirmation(lime)
-
-    # 2026-12-04: a box YOLO named wrongly (a rotten banana as "seafood") or one only Gemini saw is judged as what
-    # Gemini names, when that is a classifier food; Gemini's own state stays a second opinion
-    def judge(name: str, _: Box) -> tuple[Freshness, float, bool] | None:
-        return ("Rotten", 0.8, True) if name.lower() in ("banana", "lime") else None
-
-    *_, gourd, _, banana2, lime2 = merge(found, _check(
-        _answer(0, True, "Banana", "Fresh"), _answer(1, True, "Tomato", "Rotten"),
-        _answer(2, False, "Pointed gourd", "Fresh", "Vegetables"), _answer(3, True, "Apple", "Fresh"),
-        _answer(4, False, "Banana", "Semi-Fresh", "Fruit"),  # the "fish" box holds a banana
-        missed=[m.model_dump() for m in check.missed],
-    ), judge)
-    assert banana2.name == "Banana" and banana2.freshness == "Rotten" and banana2.state_source == "classifier" and banana2.disagree
-    assert gourd.freshness is None  # not a classifier food: unchecked
-    assert lime2.freshness == "Rotten" and lime2.state_source == "classifier" and lime2.llm is not None
-    assert lime2.llm.freshness == "Fresh" and lime2.disagree and rules.needs_confirmation(lime2)
-
-    # Gemini failed: the ONNX result stays, every item waits for the user, meat / fish keeps its category
-    alone = merge(found, None)
-    assert len(alone) == 5 and all(rules.needs_confirmation(d) and d.llm is None for d in alone)
-    assert alone[0].name == "Banana" and alone[4].category == "Seafood" and alone[3].freshness is None
-
-
-def test_gemini_drops_boxes_without_food_and_weak_duplicates() -> None:
-    """keep=false: a box without food always goes (2026-12-13); a duplicate only under DETECT_CONF_ALONE (2026-12-04),
-    a surer one stays, for review, also when YOLO had named it wrongly."""
-    box = Box(0.1, 0.1, 0.2, 0.2)
-    found = [
-        OnnxItem(box, "banana", 0.9, "produce_classifier", ("Fresh", 0.95, False)),
-        OnnxItem(box, "banana", 0.18, "produce_classifier", ("Fresh", 0.9, False)),  # weak duplicate
-        OnnxItem(box, "orange", 0.6, "produce_classifier", ("Fresh", 0.9, False)),  # sure, but Gemini sees no food
-        OnnxItem(box, "mango", 0.5, "llm_fallback", None),  # sure duplicate, named wrongly by YOLO
-    ]
-    check = _check(_answer(0, True, "Banana", "Fresh"), {**_answer(1, True, "Banana", "Fresh"), "keep": False},
-                   {**_answer(2, False, "background", "Not assessable", "Other"), "keep": False},
-                   {**_answer(3, False, "Banana", "Fresh"), "keep": False})
-    out = merge(found, check)
-    assert [(d.name, d.detection_confidence) for d in out] == [("Banana", 0.9), ("Banana", 0.5)]
-    assert not out[0].needs_review and out[1].needs_review
-
-
-def test_only_the_fruit_classifier_runs() -> None:
-    """2026-12-02: freshness comes only from the fruit classifier; a meat / fish classifier is never called."""
-    box = Box(0.1, 0.1, 0.5, 0.5)
-    calls: list[str] = []
-
-    class Detector:
-        def detect(self, image: bytes) -> list[tuple[Box, str, float]]:
-            return [(box, "banana", 0.9), (box, "beef", 0.9)]
-
-    class Classifier:
-        def __init__(self, name: str) -> None:
-            self.name = name
-
-        def classify(self, crop: bytes) -> tuple[str, float, bool]:
-            calls.append(self.name)
-            return "Fresh", 0.9, False
-
-    tiered = TieredVisionInference(
-        Detector(),  # type: ignore[arg-type]
-        "test",
-        {"banana": "produce_classifier", "beef": "meat_fish_classifier"},
-        {"produce_classifier": Classifier("produce"), "meat_fish_classifier": Classifier("meat")},  # type: ignore[dict-item]
-        None,
-        1,
-    )
+def test_the_middle_square_is_judged() -> None:
+    img = Image.new("RGB", (200, 100), "white")
+    img.paste((200, 0, 0), (65, 15, 135, 85))  # the guide square: 0.7 of the shorter side, centred
     buf = io.BytesIO()
-    Image.new("RGB", (64, 64), "white").save(buf, "JPEG")
-    banana, beef = tiered._onnx(buf.getvalue())
-    assert calls == ["produce"] and banana.state is not None and beef.state is None
+    img.save(buf, "JPEG", quality=95)
+    with Image.open(io.BytesIO(framed(buf.getvalue(), GUIDE))) as square:
+        r, g, b = square.convert("RGB").resize((1, 1)).getpixel((0, 0))  # type: ignore[misc]
+        assert square.size == (70, 70) and r > 150 and g < 60 and b < 60  # only the red square, no white edge
 
 
-async def test_a_failed_cross_check_keeps_only_the_surer_boxes() -> None:
-    box = Box(0.1, 0.1, 0.5, 0.5)
-
-    class Detector:
-        def detect(self, image: bytes) -> list[tuple[Box, str, float]]:
-            return [(box, "beef", 0.9), (box, "pork", 0.2)]  # 0.2: kept only for Gemini to check
-
-    class Failing:
-        async def cross_check(self, *_: object) -> None:
-            raise TimeoutError
-
-    tiered = TieredVisionInference(Detector(), "test", {}, {}, Failing(), 1)  # type: ignore[arg-type]
-    assert [d.name for d in await tiered.analyse(b"")] == ["Beef"]
+def test_a_dragged_frame_is_judged_as_a_square_without_squashing() -> None:
+    img = Image.new("RGB", (200, 100), "white")
+    img.paste((0, 160, 0), (80, 0, 120, 100))  # a green upright bar, 40 x 100
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=95)
+    with Image.open(io.BytesIO(framed(buf.getvalue(), GUIDE, width=0.2, height=1))) as square:
+        assert square.size == (100, 100)  # 40 x 100 with borders in its own colour, not stretched
+        r, g, b = square.convert("RGB").getpixel((5, 50))  # type: ignore[misc]
+        assert g > 120 and r < 60 and b < 60
+    with Image.open(io.BytesIO(framed(buf.getvalue(), GUIDE, width=0.01, height=0.01, smallest=0.3))) as square:
+        assert square.size == (30, 30)  # never under the smallest side
 
 
-async def test_tiered_on_the_real_models() -> None:
-    """Runs only where ml/models_onnx is (it is not in git): ONNX alone on a real photo, no Gemini.
-    Not on the sample photo of the app: that is a 3D render, and round 7 finds nothing in it."""
-    models = Path(__file__).resolve().parents[2] / "ml" / "models_onnx"
-    photo = Path(__file__).resolve().parents[2] / "data" / "eval_market" / "05.jpg"
-    if not (models / "manifest.json").is_file() or not photo.is_file():
-        pytest.skip("No ONNX models or test photo on this machine")
-    inference = load_tiered(models, None, 10)
-    assert inference is not None
-    found = await inference.analyse(clean_image(photo.read_bytes())[0])
-    assert found and all(0 <= d.box.x <= 1 and 0 < d.box.width <= 1 and rules.needs_confirmation(d) for d in found)
+def test_a_tapped_square_stays_inside_the_photo() -> None:
+    img = Image.new("RGB", (200, 100), "white")
+    img.paste((0, 0, 200), (130, 30, 200, 100))  # blue in the bottom right corner, 70 x 70
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=95)
+    with Image.open(io.BytesIO(framed(buf.getvalue(), GUIDE, x=1, y=1))) as square:  # a tap on the very corner
+        r, g, b = square.convert("RGB").resize((1, 1)).getpixel((0, 0))  # type: ignore[misc]
+        assert square.size == (70, 70) and b > 150 and r < 60 and g < 60
+
+
+def test_the_freshness_model_on_a_real_photo() -> None:
+    """Runs only where ml/models_onnx and the FoodClass2 photos are (neither is in git)."""
+    root = Path(__file__).resolve().parents[2]
+    manifest = min((root / "ml" / "models_onnx").glob("classifier_*.json"), default=None)
+    photo = root / "data" / "FoodClass Fruit, Vegetable, Meat, Fish dataset" / "FoodClass2" / "Fruits" / "Banana" / "Fresh" / "BananaFresh_03458.jpg"
+    if manifest is None or not photo.is_file():
+        pytest.skip("No freshness model or test photo on this machine")
+    clf = OnnxClassifier(manifest)
+    food, p_food, p = clf.classify(framed(clean_image(photo.read_bytes())[0], GUIDE))
+    assert food in (*clf.foods, None) and 0 <= p_food <= 1 and sum(p.values()) == pytest.approx(1)
 
 
 class _Overloaded(Exception):
@@ -328,8 +236,8 @@ class InstantMock(MockVisionInference):
 
     async def analyse(self, image: bytes) -> list[DetectedFood]:
         return [
-            DetectedFood("Basil", "Vegetables", Box(0.04, 0.2, 0.18, 0.32), 0.62, 0.62, "Semi-Fresh", 0.58, "vision_llm"),
-            DetectedFood("Lemon", "Fruit", Box(0.4, 0.3, 0.09, 0.12), 0.94, 0.94, "Fresh", 0.9, "vision_llm"),
+            DetectedFood("Basil", "Vegetables", Box(0.04, 0.2, 0.18, 0.32), 0.62, 0.62, None, None, "vision_llm"),
+            DetectedFood("Lemon", "Fruit", Box(0.4, 0.3, 0.09, 0.12), 0.94, 0.94, None, None, "vision_llm"),
         ]
 
 
@@ -369,7 +277,7 @@ async def test_the_analysis_does_not_wait_for_the_upload(client: httpx.AsyncClie
     monkeypatch.setattr(storage, "get_storage", BrokenStorage)
     email = f"scan-{uuid.uuid4().hex[:10]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Scan", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Scan", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
         r = await client.post("/vision/scans", headers=auth, files={"file": ("f.jpg", jpeg_with_gps(), "image/jpeg")})
         assert r.status_code == 404
@@ -381,7 +289,7 @@ async def test_the_analysis_does_not_wait_for_the_upload(client: httpx.AsyncClie
 async def test_scan_review_confirm(client: httpx.AsyncClient) -> None:
     email = f"scan-{uuid.uuid4().hex[:10]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Scan", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Scan", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
         section = (await client.get("/storage/locations", headers=auth)).json()[0]["sections"][0]["id"]
 
@@ -395,7 +303,7 @@ async def test_scan_review_confirm(client: httpx.AsyncClient) -> None:
             await asyncio.sleep(0.1)
         assert scan["status"] == "done" and scan["model"] == "mock"
         basil, lemon = sorted(scan["items"], key=lambda i: i["name"])
-        assert basil["needs_confirmation"] and basil["advice"] == "Use soon"
+        assert basil["needs_confirmation"] and basil["freshness"] is None and basil["advice"] is None
 
         r = await client.post(f"/vision/scans/{scan_id}/confirm", headers=auth, json={"items": [{"assessment_id": lemon["assessment_id"], "name": "Lemon", "storage_section_id": section, "freshness": "Rotten"}]})
         assert r.status_code == 422  # spoiled food is never stored
@@ -419,7 +327,7 @@ async def test_scan_review_confirm(client: httpx.AsyncClient) -> None:
         assert (await client.post(f"/vision/scans/{scan_id}/confirm", headers=auth, json={"items": items[1:2]})).status_code == 409
         async with SessionLocal() as s:
             corrections = (await s.scalars(select(AssessmentCorrection).where(AssessmentCorrection.assessment_id == uuid.UUID(basil["assessment_id"])))).all()
-        assert [(c.old_freshness_label, c.new_freshness_label) for c in corrections] == [("Semi-Fresh", "Fresh")]  # UC11 log
+        assert [(c.old_freshness_label, c.new_freshness_label) for c in corrections] == [(None, "Fresh")]  # UC11 log
         assert len((await client.get("/vision/scans", headers=auth)).json()) == 1
     finally:
         await delete_accounts(email)
@@ -429,7 +337,7 @@ async def test_merged_detections_become_one_entry(client: httpx.AsyncClient) -> 
     """The review screen shows same-name detections as one row ("Lemon x 2"): one entry, every detection confirmed."""
     email = f"scan-{uuid.uuid4().hex[:10]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Scan", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Scan", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
         section = (await client.get("/storage/locations", headers=auth)).json()[0]["sections"][0]["id"]
         scan_id = (await client.post("/vision/scans", headers=auth, files={"file": ("f.jpg", jpeg_with_gps(), "image/jpeg")})).json()["id"]
@@ -453,25 +361,64 @@ async def test_merged_detections_become_one_entry(client: httpx.AsyncClient) -> 
         await delete_accounts(email)
 
 
-async def test_a_hanging_cross_check_is_asked_again() -> None:
-    calls: list[int] = []
-
-    class Detector:
-        def detect(self, image: bytes) -> list[tuple[Box, str, float]]:
-            return [(Box(0.1, 0.1, 0.5, 0.5), "beef", 0.9)]
-
-    class HangsOnce:
-        async def cross_check(self, *_: object) -> CrossCheck:
-            calls.append(1)
-            if len(calls) == 1:
-                await asyncio.sleep(5)  # longer than half the 0.2 s budget
-            return _check(_answer(0, True, "Beef", "Fresh", "Meat"))
-
-    tiered = TieredVisionInference(Detector(), "test", {}, {}, HangsOnce(), 0.2)  # type: ignore[arg-type]
-    found = await tiered.analyse(b"")
-    assert len(calls) == 2 and found[0].llm is not None and found[0].llm.name == "Beef"
-
-
 def test_scanned_names_find_their_catalogue_food() -> None:
     catalog = [CatalogItem(uuid.uuid4(), uuid.uuid4(), "Vegetables", name, "pcs", True, 5, True) for name in ("Tomato", "Bitter melon")]
     assert [m.name if (m := _match(name, catalog)) else None for name in ("tomatoes", "Bitter gourd", "Papaya")] == ["Tomato", "Bitter melon", None]
+
+
+class FakeClassifier:
+    version = "fresh44 test"
+
+    def __init__(self) -> None:
+        self.foods = ["banana", "orange"]
+        self.states: list[Freshness] = ["Fresh", "Rotten"]
+        self.answers: list[tuple[str | None, float, dict[Freshness, float]]] = []
+        self.sizes: list[tuple[int, int]] = []
+
+    def classify(self, crop: bytes) -> tuple[str | None, float, dict[Freshness, float]]:
+        with Image.open(io.BytesIO(crop)) as img:
+            self.sizes.append(img.size)
+        return self.answers.pop(0)
+
+
+async def test_the_freshness_tab(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    model = FakeClassifier()
+    monkeypatch.setattr(ai, "get_classifier", lambda: model)
+    email = f"fresh-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await sign_up(client, {"full_name": "Fresh", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        foods = (await client.get("/vision/freshness/foods", headers=auth)).json()
+        assert foods == {"foods": ["banana", "orange"], "states": ["Fresh", "Rotten"], "guide": GUIDE, "smallest": 0.3}
+
+        photo = {"file": ("f.jpg", jpeg_with_gps(), "image/jpeg")}  # 32 x 64 once upright: the square is 22 px
+        model.answers = [("banana", 0.99, {"Fresh": 0.15, "Rotten": 0.85}), ("banana", 0.99, {"Fresh": 0.9, "Rotten": 0.1})]
+        r = await client.post("/vision/freshness", headers=auth, files=photo)
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["food"] == "banana" and body["food_confidence"] == 0.99
+        assert body["freshness"] == "Rotten" and body["advice"] == "Discard, do not eat" and body["confidence"] == 0.85
+        assert [p["state"] for p in body["probabilities"]] == ["Fresh", "Rotten"] and model.sizes == [(22, 22)]
+        r = await client.post("/vision/freshness", headers=auth, data={"x": "0.9", "y": "0.1"}, files=photo)
+        assert r.status_code == 200 and r.json()["freshness"] == "Fresh" and model.sizes[-1] == (22, 22)  # a tapped square, kept inside the photo
+        r = await client.post("/vision/freshness", headers=auth, data={"x": "2"}, files=photo)
+        assert r.status_code == 422  # a centre outside the photo
+        model.answers = [("banana", 0.99, {"Fresh": 0.9, "Rotten": 0.1})]
+        r = await client.post("/vision/freshness", headers=auth, data={"width": "1", "height": "1"}, files=photo)
+        assert r.status_code == 200 and model.sizes[-1] == (64, 64)  # the whole 32 x 64 photo, made square
+        for data in ({"width": "0"}, {"height": "1.1"}):
+            r = await client.post("/vision/freshness", headers=auth, data=data, files=photo)
+            assert r.status_code == 422  # a frame side outside the photo
+
+        model.answers = [("orange", 0.99, {"Fresh": 0.4, "Rotten": 0.6}), (None, 0.6, {"Fresh": 0.95, "Rotten": 0.05})]
+        r = await client.post("/vision/freshness", headers=auth, files=photo)
+        assert r.json()["freshness"] is None and r.json()["advice"] is None  # under 0.7 sure: the user judges
+        r = await client.post("/vision/freshness", headers=auth, files=photo)
+        assert r.json()["food"] is None and r.json()["freshness"] is None  # other: not judged
+
+        monkeypatch.setattr(ai, "get_classifier", lambda: None)
+        assert (await client.get("/vision/freshness/foods", headers=auth)).json()["foods"] == []
+        r = await client.post("/vision/freshness", headers=auth, files=photo)
+        assert r.status_code == 422  # no model on this server
+    finally:
+        await delete_accounts(email)

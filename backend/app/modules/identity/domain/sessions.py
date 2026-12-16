@@ -1,12 +1,15 @@
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Protocol
+from typing import Literal, Protocol
+
+from app.modules.identity.domain.entities import AuthMethod
 
 # Two tabs waking up together both send the token the first of them has just used up: a race, not a theft
 RACE = timedelta(seconds=30)
 RESET_CODE_TTL = timedelta(minutes=15)
 RESET_CODE_TRIES = 5
+CodePurpose = Literal["reset", "verify"]  # a new password, or proving the email of a password signing in
 
 
 @dataclass(frozen=True)
@@ -19,6 +22,8 @@ class Session:
     previous_hash: str | None
     rotated_at: datetime
     expires_at: datetime
+    auth_method: AuthMethod = "password"
+    idp: str | None = None  # the identity provider of an sso session: google
 
     def is_race(self, token_hash: str, now: datetime) -> bool:
         return token_hash == self.previous_hash and now - self.rotated_at <= RACE
@@ -47,6 +52,8 @@ class Device:
     user_agent: str | None
     last_used_at: datetime  # its last renewal, so up to 15 minutes old
     created_at: datetime
+    auth_method: AuthMethod = "password"
+    idp: str | None = None
 
     @property
     def browser(self) -> str | None:
@@ -62,16 +69,29 @@ class ResetCode:
     code_hash: str
     expires_at: datetime
     tries: int
+    purpose: CodePurpose = "reset"
 
     def is_open(self, now: datetime) -> bool:
         return now < self.expires_at and self.tries < RESET_CODE_TRIES
+
+
+@dataclass(frozen=True)
+class PendingSignup:
+    """A password sign-up waiting for the code mailed to its address: no account is touched before the code."""
+
+    email: str
+    full_name: str
+    password_hash: str
+    code: ResetCode
 
 
 class SessionRepository(Protocol):
     """Sessions and password-reset codes. The reads lock the row, so two requests with one token (or two guesses of
     one code) are judged one after the other."""
 
-    async def add(self, user_id: uuid.UUID, token_hash: str, expires_at: datetime, user_agent: str | None) -> uuid.UUID:
+    async def add(
+        self, user_id: uuid.UUID, token_hash: str, expires_at: datetime, user_agent: str | None, method: AuthMethod, idp: str | None
+    ) -> uuid.UUID:
         """Also drops this user's expired sessions, so the table does not grow with old sign-ins."""
         ...
 
@@ -87,9 +107,11 @@ class SessionRepository(Protocol):
 
     async def delete(self, session_id: uuid.UUID) -> None: ...
 
-    async def delete_all(self, user_id: uuid.UUID, keep: uuid.UUID | None = None) -> None: ...
+    async def delete_all(self, user_id: uuid.UUID, keep: uuid.UUID | None = None, method: AuthMethod | None = None) -> None:
+        """Every session of the user but `keep`; with a method, only the ones signed in that way."""
+        ...
 
-    async def set_code(self, user_id: uuid.UUID, code_hash: str, expires_at: datetime) -> None:
+    async def set_code(self, user_id: uuid.UUID, code_hash: str, expires_at: datetime, purpose: CodePurpose) -> None:
         """Replaces the user's earlier code."""
         ...
 

@@ -60,10 +60,8 @@ class Settings(BaseSettings):
     # Photo analyses at once (the model server or, later, the ONNX models on this machine) and how long one may take
     inference_concurrency: int = 2
     inference_timeout_seconds: float = 60  # 30 cut off a slow free-tier Gemini cross-check (2026-12-04 log: TimeoutError)
-    # Folder with the ONNX models + manifest.json (ml/models_onnx); empty or missing = Gemini alone does the scan
+    # Folder with the freshness classifiers (classifier_<branch>.json + ONNX, ml/models_onnx); empty = no freshness tab
     onnx_models_dir: str | None = None
-    # false: a scan runs ONNX only (no Gemini cross-check), to see the models on their own; the rest of the app keeps Gemini
-    scan_cross_check: bool = True
     open_food_facts_url: str = "https://world.openfoodfacts.org"  # barcode lookups (inventory)
     # Web Push (UC4). Make keys with `uv run python -m scripts.gen_vapid`; empty = reminders stay in-app only.
     # The subject is how push services reach whoever runs the server: mailto:<address> or an https URL

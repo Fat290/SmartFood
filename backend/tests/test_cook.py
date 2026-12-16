@@ -10,7 +10,7 @@ import pytest
 from app.modules.advisory.domain import cook
 from app.modules.advisory.domain.cook import CookIngredient, Dish
 from app.modules.advisory.domain.recipes import Stock
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
 TOMATO, EGGS, MILK = (uuid.uuid4() for _ in range(3))
@@ -64,7 +64,7 @@ async def test_ideas_and_saved(client: httpx.AsyncClient, monkeypatch: pytest.Mo
 
     monkeypatch.setattr("app.modules.advisory.interfaces.cook_router.get_cook_writer", lambda: Fake())
     try:
-        r = await client.post("/auth/register", json={"full_name": "Co", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Co", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}", "Accept-Language": "vi"}
         shelf = next(s["id"] for loc in (await client.get("/storage/locations", headers=auth)).json() for s in loc["sections"] if s["name"] == "Upper Shelf")
 

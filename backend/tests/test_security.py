@@ -10,7 +10,7 @@ from app.core.db import SessionLocal
 from app.core.deps import SESSION_COOKIE
 from app.main import app
 from app.modules.inventory.interfaces.shopping_router import _cell
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 
 
 def test_csv_cells_that_look_like_formulas_stay_text() -> None:
@@ -33,8 +33,8 @@ async def client() -> AsyncIterator[httpx.AsyncClient]:
 async def test_web_session_is_an_httponly_cookie(client: httpx.AsyncClient) -> None:
     email = f"cookie-{uuid.uuid4().hex[:10]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Cookie", "email": email, "password": "secret123"})
-        assert r.status_code == 201
+        r = await sign_up(client, {"full_name": "Cookie", "email": email, "password": "secret123"})
+        assert r.status_code == 200
         header = r.headers["set-cookie"].lower()
         assert header.startswith(f"{SESSION_COOKIE}=") and "httponly" in header and "samesite=lax" in header
         assert "secure" not in header  # http in dev and tests; Secure only when ENV=production

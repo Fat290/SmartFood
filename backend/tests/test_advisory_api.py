@@ -21,7 +21,7 @@ from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.advisory.interfaces import assistant_router
 from app.modules.inventory.infrastructure.models import FoodItem
 from app.modules.inventory.infrastructure.repository import SqlEntryRepository
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 from tests.test_advisory_rules import FOODKEEPER
 
 
@@ -69,7 +69,7 @@ async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncCl
 async def test_shelf_life_calendar_reminders_recipes_assistant(client: httpx.AsyncClient) -> None:
     email, other = f"adv-{uuid.uuid4().hex[:10]}@example.com", f"adv2-{uuid.uuid4().hex[:10]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Adv", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Adv", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
         user_id = uuid.UUID(r.json()["user"]["id"])
         household_id = uuid.UUID(r.json()["user"]["household_id"])
@@ -168,7 +168,7 @@ async def test_shelf_life_calendar_reminders_recipes_assistant(client: httpx.Asy
         assert [c["id"] for c in (await client.get("/assistant/conversations", headers=auth)).json()] == [convo["id"]]
 
         # Private to its user: another account gets a 404, before any streaming starts
-        r2 = await client.post("/auth/register", json={"full_name": "Other", "email": other, "password": "secret123"})
+        r2 = await sign_up(client, {"full_name": "Other", "email": other, "password": "secret123"})
         intruder = {"Authorization": f"Bearer {r2.json()['access_token']}"}
         assert (await client.get(f"/assistant/conversations/{convo['id']}", headers=intruder)).status_code == 404
         assert (await client.post(f"/assistant/conversations/{convo['id']}/messages", headers=intruder, json={"text": "hi"})).status_code == 404

@@ -22,10 +22,11 @@ from app.modules.identity.infrastructure import mail
 from app.modules.identity.infrastructure.models import AuthSession, PasswordReset, User
 from app.modules.identity.infrastructure.repository import (
     SqlHouseholdRepository,
+    SqlIdentityRepository,
     SqlUserRepository,
 )
 from app.modules.identity.infrastructure.sessions import SqlSessionRepository
-from tests.accounts import delete_accounts
+from tests.accounts import code_for, delete_accounts, sign_up, unverify
 from tests.test_security import client  # noqa: F401  # the shared HTTP fixture
 
 BASE = "http://test/api/v1"
@@ -39,8 +40,8 @@ def browser(cookies: dict[str, str] | None = None) -> httpx.AsyncClient:
 async def email(client: httpx.AsyncClient) -> AsyncIterator[str]:  # noqa: F811
     """A throw-away account, signed in on `client`."""
     address = f"session-{uuid.uuid4().hex[:10]}@example.com"
-    r = await client.post("/auth/register", json={"full_name": "Session", "email": address, "password": "secret123"})
-    assert r.status_code == 201
+    r = await sign_up(client, {"full_name": "Session", "email": address, "password": "secret123"})
+    assert r.status_code == 200
     yield address
     await delete_accounts(address)
 
@@ -110,32 +111,36 @@ async def test_signing_out_kills_the_refresh_token(client: httpx.AsyncClient, em
         assert (await phone.post("/auth/refresh")).status_code == 204  # other devices stay signed in
 
 
-async def test_google_taking_over_an_account_signs_out_its_devices(client: httpx.AsyncClient, email: str) -> None:  # noqa: F811
+async def google(email: str, sub: str | None = None) -> bool:
     async with SessionLocal() as s:
 
         async def no_storage(_: uuid.UUID) -> None: ...
 
-        identity = GoogleIdentity(sub=uuid.uuid4().hex, email=email, name="Owner")
-        await use_cases.google_login(SqlUserRepository(s), SqlHouseholdRepository(s), SqlSessionRepository(s), no_storage, identity)
+        identity = GoogleIdentity(sub=sub or uuid.uuid4().hex, email=email, name="Owner")
+        repos = SqlUserRepository(s), SqlHouseholdRepository(s), SqlIdentityRepository(s), SqlSessionRepository(s)
+        return (await use_cases.google_login(*repos, no_storage, identity))[1]
+
+
+async def test_google_taking_over_an_unverified_password_signs_out_its_devices(client: httpx.AsyncClient, email: str) -> None:  # noqa: F811
+    await unverify(email)
+    assert await google(email)
     assert (await client.post("/auth/refresh")).status_code == 401
 
 
-@pytest.fixture
-def mails(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str]]:
-    sent: list[tuple[str, str, str]] = []
-    monkeypatch.setattr(mail, "send_reset_code", lambda *a: sent.append(a))
-    return sent
+async def test_google_joining_a_verified_password_keeps_its_devices(client: httpx.AsyncClient, email: str) -> None:  # noqa: F811
+    assert not await google(email)
+    assert (await client.post("/auth/refresh")).status_code == 204
 
 
 async def reset(b: httpx.AsyncClient, email: str, code: str, password: str = "new-secret-1") -> httpx.Response:
     return await b.post("/auth/reset-password", json={"email": email, "code": code, "password": password})
 
 
-async def test_reset_code_sets_a_new_password_once(client: httpx.AsyncClient, email: str, mails: list[tuple[str, str, str]]) -> None:  # noqa: F811
+async def test_reset_code_sets_a_new_password_once(client: httpx.AsyncClient, email: str, mails: list[tuple[str, str, str, str]]) -> None:  # noqa: F811
     async with browser() as b:
         r = await b.post("/auth/forgot-password", json={"email": email.upper()}, headers={"Accept-Language": "vi"})
         assert r.status_code == 204
-        ((to, code, language),) = mails
+        ((to, _, language, code),) = [m for m in mails if m[1] == "reset"]
         assert to == email and language == "vi" and len(code) == 6
         wrong = f"{(int(code) + 1) % 1_000_000:06d}"
         r = await reset(b, email, wrong)
@@ -151,16 +156,16 @@ async def test_reset_code_sets_a_new_password_once(client: httpx.AsyncClient, em
 
 
 async def test_reset_code_dies_after_five_wrong_tries_or_fifteen_minutes(
-    client: httpx.AsyncClient, email: str, mails: list[tuple[str, str, str]]  # noqa: F811
+    client: httpx.AsyncClient, email: str, mails: list[tuple[str, str, str, str]]  # noqa: F811
 ) -> None:
     await client.post("/auth/forgot-password", json={"email": email})
-    code = mails[0][1]
+    code = code_for(email, "reset")
     wrong = f"{(int(code) + 1) % 1_000_000:06d}"
     for _ in range(5):
         assert (await reset(client, email, wrong)).status_code == 422
     assert (await reset(client, email, code)).status_code == 422
     await client.post("/auth/forgot-password", json={"email": email})  # a new code starts over
-    code = mails[1][1]
+    code = code_for(email, "reset")
     async with SessionLocal() as s:
         user_id = await s.scalar(select(User.id).where(User.email == email))
         await s.execute(update(PasswordReset).where(PasswordReset.user_id == user_id).values(expires_at=datetime.now(UTC)))
@@ -169,7 +174,7 @@ async def test_reset_code_dies_after_five_wrong_tries_or_fifteen_minutes(
     assert (await client.post("/auth/login", json={"email": email, "password": "secret123"})).status_code == 200
 
 
-async def test_forgot_password_never_tells_whether_an_email_has_an_account(client: httpx.AsyncClient, mails: list[tuple[str, str, str]]) -> None:  # noqa: F811
+async def test_forgot_password_never_tells_whether_an_email_has_an_account(client: httpx.AsyncClient, mails: list[tuple[str, str, str, str]]) -> None:  # noqa: F811
     unknown = f"nobody-{uuid.uuid4().hex[:8]}@example.com"
     for address in (unknown, settings.demo_user_email):  # the shared demo account keeps its password
         assert (await client.post("/auth/forgot-password", json={"email": address})).status_code == 204
@@ -206,19 +211,19 @@ async def test_mail_goes_out_over_tls_or_to_the_log_outside_production(
 ) -> None:
     monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
     monkeypatch.setattr(settings, "smtp_user", None)
-    mail.send_reset_code("a@example.com", "012345", "en")
+    mail.send("a@example.com", "reset", "en", "012345")
     assert "012345" in caplog.text and not FakeSmtp.sent
 
     monkeypatch.setattr(settings, "env", "production")
     assert (await client.get("/auth/options")).json() == {"password_reset": False}
     caplog.clear()
-    mail.send_reset_code("a@example.com", "012345", "en")
+    mail.send("a@example.com", "reset", "en", "012345")
     assert caplog.text == ""  # a live code never reaches a production log
 
     monkeypatch.setattr(settings, "smtp_user", "app@example.com")
     monkeypatch.setattr(settings, "smtp_password", "pw")
     assert (await client.get("/auth/options")).json() == {"password_reset": True}
-    mail.send_reset_code("a@example.com", "012345", "vi")
+    mail.send("a@example.com", "reset", "vi", "012345")
     (message,) = FakeSmtp.sent
     assert FakeSmtp.steps == [f"{settings.smtp_host}:{settings.smtp_port}", "tls", "login"]
     assert message["To"] == "a@example.com" and "012345" in message["Subject"] and "15 phút" in message.get_content()

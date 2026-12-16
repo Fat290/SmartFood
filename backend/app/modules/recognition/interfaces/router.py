@@ -5,7 +5,7 @@ from datetime import date
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, File, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, File, Form, UploadFile, status
 
 from app.core import events
 from app.core.config import settings
@@ -17,7 +17,7 @@ from app.core.deps import (
     PageOffset,
     SessionDep,
 )
-from app.core.exceptions import PayloadTooLarge
+from app.core.exceptions import InvalidInput, PayloadTooLarge
 from app.core.rate_limit import Limit
 from app.modules.advisory.application.use_cases import calculate_predictions
 from app.modules.advisory.domain.shelf_life import (
@@ -42,6 +42,7 @@ from app.modules.inventory.infrastructure.repository import (
 )
 from app.modules.inventory.interfaces.router import entry_read
 from app.modules.recognition.application import use_cases
+from app.modules.recognition.domain import freshness
 from app.modules.recognition.domain.entities import (
     Box,
     DetectedFood,
@@ -50,15 +51,18 @@ from app.modules.recognition.domain.entities import (
 )
 from app.modules.recognition.domain.ports import VisionInference
 from app.modules.recognition.infrastructure import ai, storage
-from app.modules.recognition.infrastructure.images import clean_image, crop
+from app.modules.recognition.infrastructure.images import clean_image, crop, framed
 from app.modules.recognition.infrastructure.repository import SqlScanRepository
 from app.modules.recognition.interfaces.schemas import (
     BoxRead,
     ConfirmRequest,
     ConfirmResponse,
+    FreshnessCheckRead,
+    FreshnessFoodsRead,
     ScanItemRead,
     ScanRead,
     ScanSummaryRead,
+    StateProbabilityRead,
 )
 
 router = APIRouter(prefix="/vision", tags=["vision"])
@@ -69,12 +73,20 @@ SERVER_SCANS = Limit(settings.scan_server_daily_limit, 24 * 3600, "The app has u
 def _match(name: str, catalog: list[CatalogItem]) -> CatalogItem | None:
     """Catalogue food for a predicted name: exact, or the singular of a plural ('Tomatoes' -> 'Tomato')."""
     key = name.strip().lower()
-    key = {"bitter gourd": "bitter melon"}.get(key, key)  # the YOLO class and the catalogue name of the same food
+    key = {"bitter gourd": "bitter melon"}.get(key, key)  # two names of the same food; the catalogue has the second
     for candidate in (key, key.removesuffix("es"), key.removesuffix("s")):
         for item in catalog:
             if item.name.lower() == candidate:
                 return item
     return None
+
+
+async def _photo(file: UploadFile) -> bytes:
+    """The uploaded photo, EXIF-free. The body limit middleware already stopped any request much over 10 MB."""
+    data = await file.read(settings.scan_max_bytes + 1)
+    if len(data) > settings.scan_max_bytes:
+        raise PayloadTooLarge("The photo is larger than 10 MB")
+    return (await asyncio.to_thread(clean_image, data))[0]  # seconds of CPU: off the event loop
 
 
 async def _read(session: SessionDep, scan: Scan) -> ScanRead:
@@ -133,16 +145,12 @@ async def create_scan(
     so poll GET /vision/scans/{id} until status is done or failed. At most SCAN_DAILY_LIMIT scans per user a day."""
     SCANS.hit(str(user_id))
     SERVER_SCANS.hit("all")  # after the user's own limit, so one user's spam does not use up everyone's
-    # The body limit middleware already stopped any request much over 10 MB while it streamed in; this is the photo
-    data = await file.read(settings.scan_max_bytes + 1)
-    if len(data) > settings.scan_max_bytes:
-        raise PayloadTooLarge("The photo is larger than 10 MB")
-    image, mime_type = await asyncio.to_thread(clean_image, data)  # seconds of CPU: off the event loop
+    image = await _photo(file)
     scans = SqlScanRepository(session)
     inference = ai.get_inference()
     analysis = asyncio.create_task(use_cases.analyse(inference, image))  # does not wait for the photo's upload
     try:
-        scan_id = await use_cases.start_scan(scans, storage.get_storage(), user_id, image, mime_type)
+        scan_id = await use_cases.start_scan(scans, storage.get_storage(), user_id, image, "image/jpeg")
     except BaseException:
         analysis.cancel()
         raise
@@ -215,3 +223,41 @@ async def confirm_scan(
         background.add_task(_keep_crops, scan_id, user_id, corrected)
     stored = {e.id: e for e in await SqlEntryRepository(session).list(household_id, None, "active", None)}
     return ConfirmResponse(entries=[entry_read(stored.get(e.id, e)) for e in entries])
+
+
+@router.get("/freshness/foods", response_model=FreshnessFoodsRead)
+async def list_freshness_foods(_: CurrentUserId) -> FreshnessFoodsRead:
+    """Foods the freshness model on this server names, and the states it tells apart; none without a model."""
+    model = ai.get_classifier()
+    return FreshnessFoodsRead(foods=model.foods if model else [], states=model.states if model else [], guide=freshness.GUIDE, smallest=freshness.SMALLEST)
+
+
+@router.post("/freshness", response_model=FreshnessCheckRead)
+async def check_freshness(
+    file: Annotated[UploadFile, File(description="Photo of one piece of produce, JPEG, PNG or WebP, at most 10 MB")],
+    _: CurrentUserId,
+    x: Annotated[float, Form(ge=0, le=1, description="Centre of the judged square, share of the photo's width")] = 0.5,
+    y: Annotated[float, Form(ge=0, le=1, description="Centre of the judged square, share of the photo's height")] = 0.5,
+    width: Annotated[float | None, Form(gt=0, le=1, description="Width of the judged frame, share of the photo's width")] = None,
+    height: Annotated[float | None, Form(gt=0, le=1, description="Height of the judged frame, share of the photo's height")] = None,
+) -> FreshnessCheckRead:
+    """The freshness tab: one model names the food and judges a frame of the photo: a square of `guide` of its
+    shorter side until the user drags its corners or edges (`width`, `height`, each side at least `smallest` of the
+    shorter side), in the middle or where the user tapped (x, y), kept inside the photo. A food it does not know (other) gets no state.
+    Nothing is stored. Under 0.7 sure there is no state and the user judges (rule 1). No daily quota (user decision
+    2026-12-15): it runs on this server's CPU; only the per-IP default rate limit applies."""
+    model = ai.get_classifier()
+    if model is None:
+        raise InvalidInput("No freshness model on this server")
+    image = await _photo(file)
+    food, food_confidence, probabilities = await asyncio.to_thread(lambda: model.classify(framed(image, freshness.GUIDE, x, y, width, height, freshness.SMALLEST)))
+    check = freshness.judge(food, food_confidence, probabilities, model.version)
+    return FreshnessCheckRead(
+        food=check.food,
+        food_confidence=check.food_confidence,
+        freshness=check.freshness,
+        confidence=check.confidence,
+        probabilities=[StateProbabilityRead(state=s, probability=p) for s, p in check.probabilities.items()],
+        advice=ADVICE[check.freshness] if check.freshness else None,
+        model=check.model,
+    )

@@ -1,5 +1,6 @@
 import uuid
 from dataclasses import asdict
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import delete, select, update
@@ -11,11 +12,19 @@ from app.modules.identity.domain.body import BodyProfile
 from app.modules.identity.domain.entities import (
     Household,
     HouseholdRole,
+    Identity,
     Member,
+    Provider,
     UserAccount,
     new_invite_code,
 )
-from app.modules.identity.infrastructure.models import BodyRow, User
+from app.modules.identity.domain.sessions import PendingSignup, ResetCode
+from app.modules.identity.infrastructure.models import (
+    AuthIdentity,
+    BodyRow,
+    PendingSignupRow,
+    User,
+)
 from app.modules.identity.infrastructure.models import Household as HouseholdRow
 
 
@@ -24,8 +33,6 @@ def _to_entity(row: User) -> UserAccount:
         id=row.id,
         full_name=row.full_name,
         email=row.email,
-        password_hash=row.password_hash,
-        google_sub=row.google_sub,
         household_id=row.household_id,
         household_role=row.household_role,  # type: ignore[arg-type]  # CHECK constraint keeps it to HouseholdRole
         kitchen_profile=row.kitchen_profile,
@@ -49,22 +56,8 @@ class SqlUserRepository:
         row = await self.session.scalar(select(User).where(User.email == email))
         return _to_entity(row) if row else None
 
-    async def get_by_google_sub(self, sub: str) -> UserAccount | None:
-        row = await self.session.scalar(select(User).where(User.google_sub == sub))
-        return _to_entity(row) if row else None
-
-    async def add(
-        self, full_name: str, email: str, password_hash: str | None, household_id: uuid.UUID, google_sub: str | None = None
-    ) -> UserAccount:
-        row = User(
-            full_name=full_name,
-            email=email,
-            password_hash=password_hash,
-            google_sub=google_sub,
-            household_id=household_id,
-            household_role="owner",
-            kitchen_profile={},
-        )
+    async def add(self, full_name: str, email: str, household_id: uuid.UUID) -> UserAccount:
+        row = User(full_name=full_name, email=email, household_id=household_id, household_role="owner", kitchen_profile={})
         self.session.add(row)
         await self.session.flush()
         await self.session.refresh(row)  # server defaults: created_at, consent_store_crops
@@ -87,6 +80,65 @@ class SqlUserRepository:
         else:
             stmt = insert(BodyRow).values(user_id=user_id, **values)
             await self.session.execute(stmt.on_conflict_do_update(index_elements=["user_id"], set_=values))
+
+    async def commit(self) -> None:
+        await self.session.commit()
+
+
+def _identity(row: AuthIdentity) -> Identity:
+    return Identity(
+        row.id, row.user_id, row.provider, row.subject, row.email, row.email_verified, row.password_hash, row.created_at  # type: ignore[arg-type]  # CHECK
+    )
+
+
+class SqlIdentityRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def of_user(self, user_id: uuid.UUID) -> list[Identity]:
+        rows = await self.session.scalars(
+            select(AuthIdentity).where(AuthIdentity.user_id == user_id).order_by(AuthIdentity.created_at)
+        )
+        return [_identity(r) for r in rows]
+
+    async def find(self, provider: Provider, subject: str) -> Identity | None:
+        row = await self.session.scalar(select(AuthIdentity).where(AuthIdentity.provider == provider, AuthIdentity.subject == subject))
+        return _identity(row) if row else None
+
+    async def add(
+        self, user_id: uuid.UUID, provider: Provider, subject: str, email: str, verified: bool, password_hash: str | None = None
+    ) -> None:
+        self.session.add(
+            AuthIdentity(
+                user_id=user_id, provider=provider, subject=subject, email=email, email_verified=verified, password_hash=password_hash
+            )
+        )
+        await self.session.flush()
+
+    async def update(self, identity_id: uuid.UUID, values: dict[str, Any]) -> None:
+        await self.session.execute(update(AuthIdentity).where(AuthIdentity.id == identity_id).values(**values))
+
+    async def delete(self, identity_id: uuid.UUID) -> None:
+        await self.session.execute(delete(AuthIdentity).where(AuthIdentity.id == identity_id))
+
+    async def set_pending(self, email: str, full_name: str, password_hash: str, code_hash: str, expires_at: datetime) -> None:
+        values = {"full_name": full_name, "password_hash": password_hash, "code_hash": code_hash, "expires_at": expires_at, "tries": 0}
+        stmt = insert(PendingSignupRow).values(email=email, **values)
+        await self.session.execute(stmt.on_conflict_do_update(index_elements=["email"], set_=values))
+
+    async def get_pending(self, email: str) -> PendingSignup | None:
+        row = await self.session.scalar(select(PendingSignupRow).where(PendingSignupRow.email == email).with_for_update())
+        if row is None:
+            return None
+        return PendingSignup(row.email, row.full_name, row.password_hash, ResetCode(row.code_hash, row.expires_at, row.tries, "verify"))
+
+    async def count_pending_try(self, email: str) -> None:
+        await self.session.execute(
+            update(PendingSignupRow).where(PendingSignupRow.email == email).values(tries=PendingSignupRow.tries + 1)
+        )
+
+    async def delete_pending(self, email: str) -> None:
+        await self.session.execute(delete(PendingSignupRow).where(PendingSignupRow.email == email))
 
     async def commit(self) -> None:
         await self.session.commit()

@@ -15,7 +15,7 @@ from app.modules.advisory.infrastructure import meal_ai
 from app.modules.advisory.infrastructure.meal_ai import DishGuess
 from app.modules.advisory.infrastructure.models import MealLog, NutritionFood
 from app.modules.recognition.infrastructure import storage
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 from tests.test_vision import jpeg_with_gps
 
 
@@ -77,7 +77,7 @@ async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncCl
 async def test_meal_photo_to_daily_log(client: httpx.AsyncClient) -> None:
     email = f"meal-{uuid.uuid4().hex[:10]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Meal", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Meal", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
 
         r = await client.post("/meals/analyze", headers=auth, files={"file": ("dish.jpg", jpeg_with_gps(), "image/jpeg")})
@@ -128,7 +128,7 @@ async def test_meal_type_photo_and_summary(client: httpx.AsyncClient, monkeypatc
     monkeypatch.setattr(storage, "get_storage", lambda: storage.LocalImageStorage(str(tmp_path), "http://test"))
     email = f"meal-{uuid.uuid4().hex[:10]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Meal", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Meal", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
         body = {"dish_name": "Phở", "meal_type": "breakfast", "ingredients": [{"label": "Bánh phở", "grams": 200, "fdc_id": None}]}
         meal = (await client.post("/meals", headers=auth, json=body)).json()

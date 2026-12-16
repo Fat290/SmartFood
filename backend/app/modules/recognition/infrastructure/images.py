@@ -40,6 +40,33 @@ def square(image: bytes, side: int) -> bytes:
     return out.getvalue()
 
 
+def framed(
+    image: bytes, share: float, x: float = 0.5, y: float = 0.5, width: float | None = None, height: float | None = None, smallest: float = 0
+) -> bytes:
+    """The frame the freshness tab judges, centred on (x, y) as shares of the photo's width and height (the middle by
+    default) and moved back inside the photo where it would stick out. Its sides are `width` and `height` shares of
+    the photo's width and height, at least `smallest` of its shorter side; either left out: `share` of the shorter
+    side. A frame that is not square gets borders in its own mean colour to make it one, as the model takes a square
+    and would otherwise squash the food (user decision 2026-12-16)."""
+    with Image.open(io.BytesIO(image)) as img:
+        w, h = img.size
+        short = min(w, h)
+        fw = share * short if width is None else min(max(width * w, smallest * short), w)
+        fh = share * short if height is None else min(max(height * h, smallest * short), h)
+        left = min(max(x * w - fw / 2, 0), w - fw)
+        top = min(max(y * h - fh / 2, 0), h - fh)
+        part = img.convert("RGB").crop((round(left), round(top), round(left + fw), round(top + fh)))
+    side = max(part.size)
+    if part.width != part.height:
+        mean = part.resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
+        square_ = Image.new("RGB", (side, side), mean)  # type: ignore[arg-type]
+        square_.paste(part, ((side - part.width) // 2, (side - part.height) // 2))
+        part = square_
+    out = io.BytesIO()
+    part.save(out, format="JPEG", quality=90)
+    return out.getvalue()
+
+
 def crop(image: bytes, box: Box, pad: float = 0.05) -> bytes:
     """The JPEG of one detection, its normalised box grown by `pad` of its size on each side (clamped to the photo)."""
     with Image.open(io.BytesIO(image)) as img:

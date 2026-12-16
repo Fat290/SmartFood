@@ -10,6 +10,7 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     String,
+    UniqueConstraint,
     false,
     func,
     text,
@@ -21,6 +22,9 @@ from app.core.db import Base, UUIDPk, created_at, one_of
 from app.modules.identity.domain.body import ACTIVITY_FACTORS, SEXES
 
 HOUSEHOLD_ROLES = ("owner", "member")
+PROVIDERS = ("password", "google")
+AUTH_METHODS = ("password", "sso")
+CODE_PURPOSES = ("reset", "verify")
 
 
 class Household(UUIDPk, Base):
@@ -44,8 +48,6 @@ class User(UUIDPk, Base):
     full_name: Mapped[str] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(320), unique=True)
     avatar_url: Mapped[str | None] = mapped_column(String(500))
-    password_hash: Mapped[str | None] = mapped_column(String(255))  # None: the account only signs in with Google
-    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)  # Google's stable account id
     # Exactly one household per user (decided 2026-11-20); RESTRICT: a household is deleted only once it is empty
     household_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("households.id", ondelete="RESTRICT"), index=True)
     household_role: Mapped[str] = mapped_column(String(10), server_default=text("'owner'"))
@@ -59,10 +61,44 @@ class User(UUIDPk, Base):
     created_at: Mapped[datetime] = created_at()
 
 
+class AuthIdentity(UUIDPk, Base):
+    """One way to sign in to an account (user decision 2026-12-16): the account is its user_id, never an email. A
+    password is found by its email, Google by its stable `sub`; each has its own email, verified or not."""
+
+    __tablename__ = "auth_identities"
+    __table_args__ = (
+        CheckConstraint(one_of("provider", PROVIDERS), name="provider"),
+        UniqueConstraint("provider", "subject"),
+        UniqueConstraint("user_id", "provider"),  # one password and one Google account per user
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(16))
+    subject: Mapped[str] = mapped_column(String(320))  # password: the email, lower case; google: its `sub`
+    email: Mapped[str] = mapped_column(String(320))
+    email_verified: Mapped[bool] = mapped_column(server_default=false())
+    password_hash: Mapped[str | None] = mapped_column(String(255))  # the password provider only
+    created_at: Mapped[datetime] = created_at()
+
+
+class PendingSignupRow(Base):
+    """A password sign-up waiting for the code mailed to its address; nothing touches an account before the code."""
+
+    __tablename__ = "pending_signups"
+
+    email: Mapped[str] = mapped_column(String(320), primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(120))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    code_hash: Mapped[str] = mapped_column(String(255))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    tries: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+
+
 class AuthSession(UUIDPk, Base):
-    """One sign-in on one device: the refresh token it may use next, as a hash."""
+    """One sign-in on one device: the refresh token it may use next, as a hash, and how the user signed in."""
 
     __tablename__ = "auth_sessions"
+    __table_args__ = (CheckConstraint(one_of("auth_method", AUTH_METHODS), name="auth_method"),)
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64))
@@ -70,18 +106,22 @@ class AuthSession(UUIDPk, Base):
     rotated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     user_agent: Mapped[str | None] = mapped_column(String(300))  # names the device in Settings
+    auth_method: Mapped[str] = mapped_column(String(10), server_default=text("'password'"))
+    idp: Mapped[str | None] = mapped_column(String(16))  # the identity provider of an sso session: google
     created_at: Mapped[datetime] = created_at()
 
 
 class PasswordReset(Base):
-    """The one open password-reset code of a user, hashed like a password."""
+    """The one open mailed code of a user, hashed like a password: to reset the password, or to verify its email."""
 
     __tablename__ = "password_resets"
+    __table_args__ = (CheckConstraint(one_of("purpose", CODE_PURPOSES), name="purpose"),)
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     code_hash: Mapped[str] = mapped_column(String(255))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     tries: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    purpose: Mapped[str] = mapped_column(String(10), server_default=text("'reset'"))
 
 
 class BodyRow(Base):

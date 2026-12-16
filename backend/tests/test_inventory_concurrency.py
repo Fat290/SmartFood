@@ -11,14 +11,14 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.db import SessionLocal
 from app.modules.inventory.infrastructure.models import InventoryEntry, UsageRecord
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
 
 async def test_double_use_all_logs_once_and_quantity_guards(client: httpx.AsyncClient) -> None:  # noqa: F811
     email = f"c-{uuid.uuid4().hex[:10]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Co", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Co", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
         shelf = next(s["id"] for loc in (await client.get("/storage/locations", headers=auth)).json() for s in loc["sections"] if s["name"] == "Upper Shelf")
         body = {"storage_section_id": shelf, "quantity": 2, "custom_name": "Yoghurt", "unit": "pcs"}

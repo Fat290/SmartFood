@@ -7,13 +7,13 @@ import pytest
 
 from app.modules.identity.domain.entities import GoogleIdentity
 from app.modules.identity.infrastructure import google
-from tests.accounts import delete_accounts
+from tests.accounts import SENT, delete_accounts, sign_up, unverify
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
 
 async def _account(http: httpx.AsyncClient, email: str, name: str) -> dict[str, str]:
-    r = await http.post("/auth/register", json={"full_name": name, "email": email, "password": "secret123"})
-    assert r.status_code == 201, r.text
+    r = await sign_up(http, {"full_name": name, "email": email, "password": "secret123"})
+    assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
@@ -90,7 +90,7 @@ async def test_join_share_and_remove(client: httpx.AsyncClient) -> None:  # noqa
 
 async def test_google_sign_in(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     tag = uuid.uuid4().hex[:8]
-    known, fresh = f"g-{tag}@example.com", f"new-{tag}@example.com"
+    known, legacy, fresh = f"g-{tag}@example.com", f"old-{tag}@example.com", f"new-{tag}@example.com"
     who: dict[str, GoogleIdentity] = {}
     monkeypatch.setattr(google, "verify_token", lambda token: who[token])
     try:
@@ -98,9 +98,20 @@ async def test_google_sign_in(client: httpx.AsyncClient, monkeypatch: pytest.Mon
         who["t1" * 10] = GoogleIdentity(sub=f"sub-{tag}", email=known, name="Chi G")
         r = await client.post("/auth/google", json={"id_token": "t1" * 10})
         assert r.status_code == 200, r.text
-        assert r.json()["user"]["google_linked"] and not r.json()["user"]["has_password"] and r.json()["user"]["full_name"] == "Chi"
-        # Whoever registered the email first (unverified) can no longer sign in with that password
-        assert (await client.post("/auth/login", json={"email": known, "password": "secret123"})).status_code == 401
+        user = r.json()["user"]
+        assert user["google_linked"] and user["has_password"] and user["full_name"] == "Chi"
+        assert [m["provider"] for m in user["methods"]] == ["password", "google"]
+        # A password proved by its mailed code stays, and so do its devices
+        assert (await client.post("/auth/login", json={"email": known, "password": "secret123"})).status_code == 200
+
+        # A password from before codes were mailed: whoever set it first may not own the mailbox, so it goes
+        await _account(client, legacy, "Bao")
+        await unverify(legacy)
+        who["t4" * 10] = GoogleIdentity(sub=f"sub4-{tag}", email=legacy, name="Bao G")
+        r = await client.post("/auth/google", json={"id_token": "t4" * 10}, headers={"Accept-Language": "vi"})
+        assert r.json()["user"]["google_linked"] and not r.json()["user"]["has_password"]
+        assert SENT[-1] == (legacy, "unlinked", "vi", "")
+        assert (await client.post("/auth/login", json={"email": legacy, "password": "secret123"})).status_code == 401
 
         who["t2" * 10] = GoogleIdentity(sub=f"sub2-{tag}", email=fresh, name="Dung")
         r = await client.post("/auth/google", json={"id_token": "t2" * 10})
@@ -115,7 +126,7 @@ async def test_google_sign_in(client: httpx.AsyncClient, monkeypatch: pytest.Mon
         who["t3" * 10] = GoogleIdentity(sub=f"other-{tag}", email=known, name="X")
         assert (await client.post("/auth/google", json={"id_token": "t3" * 10})).status_code == 409
     finally:
-        await delete_accounts(known, fresh)
+        await delete_accounts(known, legacy, fresh)
 
 
 async def test_register_is_limited_per_client_ip(client: httpx.AsyncClient) -> None:  # noqa: F811

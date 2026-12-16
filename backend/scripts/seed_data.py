@@ -140,11 +140,15 @@ async def seed() -> None:
             household_role="owner",
             full_name="Demo User",
             email=DEMO_EMAIL,
-            password_hash=hash_password(DEMO_PASSWORD),
             kitchen_profile={"equipment": ["pan", "hob", "microwave", "ricecooker"], "household_size": 2, "diet": []},
         )
         db.add(user)
         await db.flush()
+        # Verified: the shared demo account never waits for a mailed code
+        db.add(identity.AuthIdentity(
+            user_id=user.id, provider="password", subject=DEMO_EMAIL, email=DEMO_EMAIL, email_verified=True,
+            password_hash=hash_password(DEMO_PASSWORD),
+        ))  # fmt: skip
 
         sections: dict[str, inventory.StorageSection] = {}
         for loc_name, loc_type, loc_sections in DEFAULT_STORAGE:  # the same fridge and pantry a new account gets

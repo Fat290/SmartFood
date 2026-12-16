@@ -19,7 +19,7 @@ from app.modules.advisory.infrastructure.plan_repository import (
     menu_of,
 )
 from app.modules.inventory.domain.shopping import converted
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
 TODAY = date(2026, 12, 9)  # a Wednesday
@@ -155,7 +155,7 @@ async def test_shared_menu(client: httpx.AsyncClient, monkeypatch: pytest.Monkey
     monkeypatch.setattr("app.modules.advisory.interfaces.cook_router.get_cook_writer", lambda: Fake())
 
     async def account(name: str, email: str) -> dict[str, str]:
-        r = await client.post("/auth/register", json={"full_name": name, "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": name, "email": email, "password": "secret123"})
         return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
     async def week(auth: dict[str, str], start: date = today, end: date = week_end) -> dict[str, list[dict[str, Any]]]:
@@ -275,7 +275,7 @@ async def test_yesterdays_dinner_confirmed_the_morning_after(client: httpx.Async
     today = date.today()
     yesterday = today - timedelta(days=1)
     try:
-        r = await client.post("/auth/register", json={"full_name": "La", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "La", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
         user_id, household_id = uuid.UUID(r.json()["user"]["id"]), uuid.UUID(r.json()["user"]["household_id"])
         shelf = (await client.get("/storage/locations", headers=auth)).json()[0]["sections"][0]["id"]

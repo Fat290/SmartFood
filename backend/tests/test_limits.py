@@ -19,7 +19,7 @@ from app.main import app
 from app.modules.inventory.domain.entities import Unit
 from app.modules.inventory.infrastructure.models import UNITS
 from app.modules.recognition.infrastructure.images import MAX_SIDE, clean_image
-from tests.accounts import delete_accounts
+from tests.accounts import delete_accounts, sign_up
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
 
@@ -45,6 +45,7 @@ def test_rate_limit_buckets() -> None:
     assert rate_limit.bucket("POST", "/api/v1/auth/forgot-password") == "reset"
     assert rate_limit.bucket("POST", "/api/v1/auth/refresh") == "default"  # every open app renews every 15 minutes
     assert rate_limit.bucket("POST", "/api/v1/vision/scans") == "heavy"
+    assert rate_limit.bucket("POST", "/api/v1/vision/freshness") == "default"  # no daily quota, runs on our CPU (2026-12-15)
     assert rate_limit.bucket("POST", f"/api/v1/assistant/conversations/{uuid.uuid4()}/messages") == "heavy"
     assert rate_limit.bucket("POST", "/api/v1/recipes/suggest") == "heavy"
     assert rate_limit.bucket("GET", "/api/v1/vision/scans") == "default"  # polling a scan is not an AI call
@@ -111,7 +112,7 @@ async def test_validation_errors_are_readable_and_never_echo_the_input(client: h
 async def test_units_quantities_and_paging(client: httpx.AsyncClient) -> None:  # noqa: F811
     email = f"limits-{uuid.uuid4().hex[:8]}@example.com"
     try:
-        r = await client.post("/auth/register", json={"full_name": "Lim", "email": email, "password": "secret123"})
+        r = await sign_up(client, {"full_name": "Lim", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
         section = (await client.get("/storage/locations", headers=auth)).json()[0]["sections"][0]["id"]
         new = {"storage_section_id": section, "quantity": 1, "custom_name": "Soup", "unit": "pcs"}

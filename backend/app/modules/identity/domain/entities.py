@@ -9,6 +9,12 @@ Equipment = Literal["pan", "airfryer", "microwave", "steamer", "ricecooker", "ho
 EQUIPMENT: tuple[str, ...] = get_args(Equipment)
 
 HouseholdRole = Literal["owner", "member"]
+Provider = Literal["password", "google"]
+AuthMethod = Literal["password", "sso"]  # how a session signed in: the password, or an identity provider (idp)
+
+
+def method_of(provider: Provider) -> AuthMethod:
+    return "password" if provider == "password" else "sso"
 
 # No 0/O, 1/I/L: the code is read aloud or typed from another phone. 31^6 ~ 890 million codes
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -31,9 +37,7 @@ def default_household_name(full_name: str) -> str:
 class UserAccount:
     id: uuid.UUID
     full_name: str
-    email: str
-    password_hash: str | None
-    google_sub: str | None
+    email: str  # the contact address, also the subject of its password; never changed
     household_id: uuid.UUID
     household_role: HouseholdRole
     kitchen_profile: dict[str, Any]
@@ -69,3 +73,18 @@ class GoogleIdentity:
     sub: str
     email: str
     name: str
+
+
+@dataclass(frozen=True)
+class Identity:
+    """One way to sign in to an account (user decision 2026-12-16): the account is its id, never an email. A password
+    is found by the account's email, Google by its stable `sub`; each has its own email, verified or not."""
+
+    id: uuid.UUID
+    user_id: uuid.UUID
+    provider: Provider
+    subject: str
+    email: str
+    email_verified: bool
+    password_hash: str | None
+    created_at: datetime

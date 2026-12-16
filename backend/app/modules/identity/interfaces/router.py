@@ -30,15 +30,21 @@ from app.core.deps import (
     CurrentUserId,
     SessionDep,
 )
-from app.core.exceptions import PayloadTooLarge
+from app.core.exceptions import PayloadTooLarge, Unavailable
 from app.core.rate_limit import Limit
 from app.modules.identity.application import sessions, use_cases
 from app.modules.identity.domain.body import BodyProfile, suggest_kcal
-from app.modules.identity.domain.entities import Household, UserAccount
+from app.modules.identity.domain.entities import (
+    AuthMethod,
+    Household,
+    Provider,
+    UserAccount,
+)
 from app.modules.identity.infrastructure import google, mail
 from app.modules.identity.infrastructure.account_data import SqlAccountData
 from app.modules.identity.infrastructure.repository import (
     SqlHouseholdRepository,
+    SqlIdentityRepository,
     SqlUserRepository,
 )
 from app.modules.identity.infrastructure.sessions import SqlSessionRepository
@@ -60,9 +66,11 @@ from app.modules.identity.interfaces.schemas import (
     LoginRequest,
     RegisterRequest,
     ResetPasswordRequest,
+    SignInMethodRead,
     UsageStats,
     UserRead,
     UserUpdate,
+    VerifyEmailRequest,
 )
 
 # Identity -> inventory is the only direction: inventory never imports identity, so there is no import cycle
@@ -77,8 +85,8 @@ log = logging.getLogger(__name__)
 
 # Keyed by email / user, not IP: behind the reverse proxy every request comes from the proxy's address
 LOGINS = Limit(10, 15 * 60, "Too many sign-in attempts for this email; wait 15 minutes")
-# 5 codes with 5 tries each an hour: 25 guesses among a million. Also what one mailbox can be sent
-RESET_MAILS = Limit(5, 60 * 60, "Too many reset codes for this email; wait an hour")
+# 5 codes with 5 tries each an hour: 25 guesses among a million. Also what one mailbox can be sent (any kind of mail)
+CODE_MAILS = Limit(5, 60 * 60, "Too many codes for this email; wait an hour")
 JOINS = Limit(10, 60 * 60, "Too many invite codes tried; wait an hour")
 # Keyed by client IP: uvicorn takes it from X-Forwarded-For only when the proxy's address is in FORWARDED_ALLOW_IPS
 REGISTRATIONS = Limit(settings.register_hourly_limit, 60 * 60, "Too many new accounts from this network; wait an hour")
@@ -94,12 +102,29 @@ def _repos(session: AsyncSession) -> tuple[SqlUserRepository, SqlHouseholdReposi
     return SqlUserRepository(session), SqlHouseholdRepository(session), SqlStorageRepository(session)
 
 
-def _user(user: UserAccount) -> UserRead:
+async def _user(session: AsyncSession, user: UserAccount) -> UserRead:
+    methods = await SqlIdentityRepository(session).of_user(user.id)
     return UserRead(
-        **{k: v for k, v in asdict(user).items() if k not in ("password_hash", "google_sub", "kitchen_profile")},
-        has_password=user.password_hash is not None,
-        google_linked=user.google_sub is not None,
+        **{k: v for k, v in asdict(user).items() if k != "kitchen_profile"},
+        has_password=any(m.provider == "password" for m in methods),
+        google_linked=any(m.provider == "google" for m in methods),
+        methods=[SignInMethodRead.model_validate(m) for m in methods],
     )
+
+
+Language = Annotated[str, Header(alias="Accept-Language", include_in_schema=False)]
+
+
+def _language(accept_language: str) -> str:
+    return "vi" if accept_language.lower().startswith("vi") else "en"
+
+
+async def _mail(to: str, kind: mail.Kind, language: str, code: str = "") -> None:
+    """A failed mail is logged, never shown: the answer must not depend on it."""
+    try:
+        await asyncio.to_thread(mail.send, to, kind, language, code)
+    except Exception:
+        log.exception("Could not send a %s mail", kind)
 
 
 def _household(h: Household) -> HouseholdRead:
@@ -129,39 +154,115 @@ def _signed_out(response: Response) -> None:
         response.delete_cookie(name, httponly=True, secure=settings.env == "production", samesite="lax", path=path)
 
 
-async def _sign_in(session: AsyncSession, response: Response, user: UserAccount, agent: str | None) -> AuthResponse:
-    tokens = await sessions.start_session(SqlSessionRepository(session), user.id, agent)
-    _set_cookies(response, tokens)
-    return AuthResponse(access_token=tokens.access, user=_user(user))
-
-
-@auth_router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-async def register(
-    body: RegisterRequest, request: Request, response: Response, session: SessionDep, agent: UserAgent = None
+async def _sign_in(
+    session: AsyncSession,
+    response: Response,
+    user: UserAccount,
+    agent: str | None,
+    method: AuthMethod = "password",
+    idp: str | None = None,
 ) -> AuthResponse:
-    """Create an account with its own household (default Refrigerator and Pantry), and sign in.
-    At most REGISTER_HOURLY_LIMIT new accounts per client IP an hour."""
+    tokens = await sessions.start_session(SqlSessionRepository(session), user.id, agent, method, idp)
+    _set_cookies(response, tokens)
+    return AuthResponse(access_token=tokens.access, user=await _user(session, user))
+
+
+async def _mail_signup(email: str, full_name: str, password: str, language: str) -> None:
+    try:
+        async with SessionLocal() as session:
+            code = await use_cases.start_signup(SqlIdentityRepository(session), email, full_name, password)
+    except Exception:
+        log.exception("Could not keep a sign-up")
+        return
+    if code:
+        await _mail(email, "verify", language, code)
+    elif email != settings.demo_user_email:
+        await _mail(email, "exists", language)
+
+
+@auth_router.post("/register", status_code=status.HTTP_202_ACCEPTED)
+async def register(body: RegisterRequest, request: Request, background: BackgroundTasks, accept_language: Language = "") -> None:
+    """Mail a 6-digit code to the address; the account exists once it comes back (/auth/verify-email). The answer is
+    the same, and as fast, whatever the email: an address that already signs in with a password gets a notice instead
+    of a code. At most REGISTER_HOURLY_LIMIT sign-ups per client IP and 5 mails per email an hour."""
+    if not mail.available():
+        raise Unavailable("This server cannot send mail; sign up with Google")
     REGISTRATIONS.hit(request.client.host if request.client else "unknown")
+    email = body.email.lower()
+    CODE_MAILS.hit(email)
+    background.add_task(_mail_signup, email, body.full_name, body.password, _language(accept_language))
+
+
+@auth_router.post("/verify-email", response_model=AuthResponse)
+async def verify_email(body: VerifyEmailRequest, response: Response, session: SessionDep, agent: UserAgent = None) -> AuthResponse:
+    """Prove the email with the mailed code and sign in. It finishes a sign-up (a new account, or a password for the
+    account with this email) or a first sign-in with a password never verified. 5 wrong codes cancel it."""
+    LOGINS.hit(body.email.lower())
     users, households, storage = _repos(session)
-    user = await use_cases.register(users, households, storage.create_default, body.full_name, body.email, body.password)
+    user = await use_cases.verify_email(
+        users, households, SqlIdentityRepository(session), SqlSessionRepository(session), storage.create_default,
+        body.email, body.code,
+    )  # fmt: skip
     return await _sign_in(session, response, user, agent)
 
 
 @auth_router.post("/login", response_model=AuthResponse)
-async def login(body: LoginRequest, response: Response, session: SessionDep, agent: UserAgent = None) -> AuthResponse:
-    """Exchange email and password for a JWT. At most 10 attempts per email in 15 minutes."""
-    LOGINS.hit(body.email.lower())
-    user = await use_cases.login(SqlUserRepository(session), body.email, body.password)
+async def login(
+    body: LoginRequest, response: Response, session: SessionDep, agent: UserAgent = None, accept_language: Language = ""
+) -> AuthResponse:
+    """Exchange email and password for a JWT. At most 10 attempts per email in 15 minutes. 403 `email_unverified`:
+    the password is right but its email was never proved; a code was mailed for /auth/verify-email."""
+    email = body.email.lower()
+    LOGINS.hit(email)
+    known = await use_cases.login(SqlIdentityRepository(session), email, body.password)
+    if not known.email_verified:
+        CODE_MAILS.hit(email)
+        code = await sessions.new_code(SqlSessionRepository(session), known.user_id, "verify")
+        await _mail(email, "verify", _language(accept_language), code)
+        raise use_cases.EmailNotVerified("Confirm this email first: enter the code we just mailed to it")
+    user = await use_cases.get_me(SqlUserRepository(session), known.user_id)
     return await _sign_in(session, response, user, agent)
 
 
 @auth_router.post("/google", response_model=AuthResponse)
-async def google_login(body: GoogleLoginRequest, response: Response, session: SessionDep, agent: UserAgent = None) -> AuthResponse:
-    """Sign in with Google: verify the ID token, link it to the account with the same verified email or create one."""
+async def google_login(
+    body: GoogleLoginRequest,
+    response: Response,
+    background: BackgroundTasks,
+    session: SessionDep,
+    agent: UserAgent = None,
+    accept_language: Language = "",
+) -> AuthResponse:
+    """Sign in with Google: the account linked to this Google account, else the one with its (verified) email, else a
+    new one. Joining an account removes a password never verified, and mails its owner about it."""
     identity = await asyncio.to_thread(google.verify_token, body.id_token)
     users, households, storage = _repos(session)
-    user = await use_cases.google_login(users, households, SqlSessionRepository(session), storage.create_default, identity)
-    return await _sign_in(session, response, user, agent)
+    user, removed = await use_cases.google_login(
+        users, households, SqlIdentityRepository(session), SqlSessionRepository(session), storage.create_default, identity
+    )
+    if removed:
+        background.add_task(_mail, user.email, "unlinked", _language(accept_language))
+    return await _sign_in(session, response, user, agent, "sso", "google")
+
+
+@auth_router.post("/google/link", response_model=UserRead)
+async def link_google(body: GoogleLoginRequest, session: SessionDep, user_id: CurrentUserId) -> UserRead:
+    """Add a Google account as a way into the signed-in account; its email may be another one."""
+    identity = await asyncio.to_thread(google.verify_token, body.id_token)
+    user = await use_cases.get_me(SqlUserRepository(session), user_id)
+    await use_cases.link_google(SqlIdentityRepository(session), user, identity, settings.demo_user_email)
+    return await _user(session, user)
+
+
+@auth_router.delete("/methods/{provider}", response_model=UserRead)
+async def remove_method(provider: Provider, session: SessionDep, user_id: CurrentUserId, token: RefreshToken = None) -> UserRead:
+    """Stop signing in this way; one must stay. Other devices signed in this way are signed out."""
+    user = await use_cases.get_me(SqlUserRepository(session), user_id)
+    await use_cases.remove_method(
+        SqlIdentityRepository(session), SqlSessionRepository(session), user, provider, sessions.current_id(token),
+        settings.demo_user_email,
+    )  # fmt: skip
+    return await _user(session, user)
 
 
 @auth_router.post("/refresh", status_code=status.HTTP_204_NO_CONTENT)
@@ -180,29 +281,30 @@ async def _mail_reset_code(email: str, language: str) -> None:
     try:
         async with SessionLocal() as session:
             code = await sessions.new_reset_code(SqlUserRepository(session), SqlSessionRepository(session), email)
-        if code:
-            await asyncio.to_thread(mail.send_reset_code, email, code, language)
     except Exception:
-        log.exception("Could not send a password reset code")
+        log.exception("Could not make a password reset code")
+        return
+    if code:
+        await _mail(email, "reset", language, code)
 
 
 @auth_router.post("/forgot-password", status_code=status.HTTP_204_NO_CONTENT)
-async def forgot_password(
-    body: ForgotPasswordRequest, background: BackgroundTasks, accept_language: Annotated[str, Header(include_in_schema=False)] = ""
-) -> None:
+async def forgot_password(body: ForgotPasswordRequest, background: BackgroundTasks, accept_language: Language = "") -> None:
     """Mail a 6-digit code that works for 15 minutes. The answer is the same, and as fast, whether or not the email has
     an account: the rest happens after it. At most 5 codes per email an hour."""
     email = body.email.lower()
-    RESET_MAILS.hit(email)
-    background.add_task(_mail_reset_code, email, "vi" if accept_language.lower().startswith("vi") else "en")
+    CODE_MAILS.hit(email)
+    background.add_task(_mail_reset_code, email, _language(accept_language))
 
 
 @auth_router.post("/reset-password", response_model=AuthResponse)
 async def reset_password(body: ResetPasswordRequest, response: Response, session: SessionDep, agent: UserAgent = None) -> AuthResponse:
-    """Set a new password with the mailed code and sign in; every other device is signed out. 5 wrong codes cancel it."""
+    """Set a new password with the mailed code (a first one for a Google-only account) and sign in; every other device
+    is signed out. 5 wrong codes cancel it."""
     user = await sessions.reset_password(
-        SqlUserRepository(session), SqlSessionRepository(session), body.email, body.code, body.password
-    )
+        SqlUserRepository(session), SqlIdentityRepository(session), SqlSessionRepository(session), body.email, body.code,
+        body.password,
+    )  # fmt: skip
     return await _sign_in(session, response, user, agent)
 
 
@@ -225,8 +327,9 @@ async def change_password(
     user = await use_cases.get_me(users, user_id)
     LOGINS.hit(user.email)
     await sessions.change_password(
-        users, SqlSessionRepository(session), user, sessions.current_id(token), body.current_password, body.new_password
-    )
+        SqlIdentityRepository(session), SqlSessionRepository(session), user, sessions.current_id(token),
+        body.current_password, body.new_password,
+    )  # fmt: skip
 
 
 @auth_router.get("/sessions", response_model=list[DeviceRead])
@@ -248,14 +351,14 @@ async def end_session(session_id: uuid.UUID, session: SessionDep, user_id: Curre
 @users_router.get("/me", response_model=UserRead)
 async def read_me(session: SessionDep, user_id: CurrentUserId) -> UserRead:
     """The signed-in user (the demo user under the dev fallback)."""
-    return _user(await use_cases.get_me(SqlUserRepository(session), user_id))
+    return await _user(session, await use_cases.get_me(SqlUserRepository(session), user_id))
 
 
 @users_router.patch("/me", response_model=UserRead)
 async def update_me(body: UserUpdate, session: SessionDep, user_id: CurrentUserId) -> UserRead:
     """Change the display name, the UC14 consent to keep corrected crops for retraining, or the reminder settings."""
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
-    return _user(await use_cases.update_me(SqlUserRepository(session), user_id, changes))
+    return await _user(session, await use_cases.update_me(SqlUserRepository(session), user_id, changes))
 
 
 async def _drop_photos(urls: list[str]) -> None:
@@ -289,7 +392,7 @@ async def upload_avatar(
     users = SqlUserRepository(session)
     old = await use_cases.set_avatar(users, user_id, url)
     background.add_task(_drop_photos, [old] if old else [])
-    return _user(await use_cases.get_me(users, user_id))
+    return await _user(session, await use_cases.get_me(users, user_id))
 
 
 @users_router.delete("/me/avatar", status_code=status.HTTP_204_NO_CONTENT)
