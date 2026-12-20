@@ -186,9 +186,20 @@ async def test_ai_picks_from_the_library(client: httpx.AsyncClient, monkeypatch:
     from app.core.rate_limit import Limit
     from app.modules.advisory.interfaces import cook_router
 
-    email = f"p-{uuid.uuid4().hex[:10]}@example.com"
+    email, tag = f"p-{uuid.uuid4().hex[:10]}@example.com", uuid.uuid4().hex[:6]
     picker = FakePicker([(2, "Hợp với món canh bạn muốn"), (1, "Có 2 quả cà")])
     monkeypatch.setattr(cook_router, "get_cook_writer", lambda: picker)
+    # Its own soups: CI starts from an empty catalogue (the imported library is in the dev database only)
+    async with SessionLocal() as s:
+        soups = [
+            Recipe(name=f"Canh {i} {tag}", prep_time_minutes=20, difficulty="easy", styles=["soup"], base_servings=2, instructions=["Nấu."], source="gemini")
+            for i in range(16)
+        ]  # fmt: skip
+        s.add_all(soups)
+        await s.flush()
+        s.add_all([RecipeIngredient(recipe_id=r.id, name="bí đao", quantity=Decimal(300), unit="g") for r in soups])  # a recipe with no fresh food is never listed
+        await s.commit()
+        soup_ids = [r.id for r in soups]
     try:
         r = await sign_up(client, {"full_name": "Pi", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
@@ -222,3 +233,6 @@ async def test_ai_picks_from_the_library(client: httpx.AsyncClient, monkeypatch:
         assert (await client.post("/cook/picks", headers=auth, json={**ask, "wish": "x" * 201})).status_code == 422
     finally:
         await delete_accounts(email)
+        async with SessionLocal() as s:
+            await s.execute(delete(Recipe).where(Recipe.id.in_(soup_ids)))
+            await s.commit()
