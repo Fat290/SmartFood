@@ -9,6 +9,7 @@ from typing import Any
 from langchain_core.messages import AIMessage
 
 from app.modules.advisory.application import assistant
+from app.modules.advisory.domain.recipes import Ingredient, Recipe
 from app.modules.advisory.infrastructure import assistant_ai
 
 
@@ -55,6 +56,29 @@ def test_week_menu_is_part_of_the_kitchen_source() -> None:
     assert "Source [1] Your kitchen" in text and "- week menu, today, dinner: Soup (to buy: Beef)" in text and "no food in stock" in text
 
 
+def test_recipe_tool_reads_the_library_by_name_without_allergens() -> None:
+    def dish(name: str, food: str, steps: int = 8) -> Recipe:
+        return Recipe(uuid.uuid4(), name, None, 20, "easy", [], [], 2, [Ingredient(None, food, None, None)],
+                      [f"step {i}" for i in range(1, steps + 1)], source="bachhoaxanh")  # fmt: skip
+
+    class Library:
+        async def recipes(self) -> list[Recipe]:
+            return [dish("Canh chua cá lóc", "cá lóc"), dish("Gỏi gà đậu phộng", "đậu phộng"), dish("Rau muống xào tỏi", "rau muống")]
+
+    box = toolbox()
+    box.advisory, box.profile = Library(), {"allergies": ["đậu phộng"]}  # type: ignore[assignment]
+    # Nothing at home: the library still answers, and the allergen dish is never offered (2026-12-20)
+    text = asyncio.run(box.call("suggest_recipes", {}))
+    assert "Canh chua cá lóc" in text and "Rau muống xào tỏi" in text and "đậu phộng" not in text and "step 7" not in text
+    # A named dish is found without diacritics, with all its steps
+    text = asyncio.run(box.call("suggest_recipes", {"query": "canh chua ca loc"}))
+    assert "Canh chua cá lóc" in text and "step 8" in text and "Rau muống" not in text
+    assert box.missing["Canh chua cá lóc"] == ["cá lóc"]  # kept for the shopping button the model may forget
+    asyncio.run(box.offer_missing("Nấu canh chua cá lóc nhé."))
+    assert box.actions == [{"type": "shopping", "items": ["cá lóc"]}]
+    assert "no dish named 'gỏi gà'" in asyncio.run(box.call("suggest_recipes", {"query": "gỏi gà"}))
+
+
 def test_kitchen_and_summary_reach_the_prompt_before_the_question() -> None:
     model = Recorder()
 
@@ -82,6 +106,39 @@ def test_the_stream_never_sends_an_unchecked_figure() -> None:
     streamed = "".join(v for e in events if isinstance(e, tuple) and e[0] == "delta" for v in [e[1]])
     assert streamed == "Táo ngon. Ăn táo tốt cho tim." and "95" not in streamed
     assert isinstance(events[-1], assistant.Done) and events[-1].reply.text.startswith("Táo ngon. Ăn táo tốt cho tim. Hết")
+
+
+class Asker(Recorder):
+    """Ends with a shopping question; proposes the items only when told to (2026-12-20: it asked with no button)."""
+
+    def __init__(self, propose: bool) -> None:
+        super().__init__()
+        self.propose = propose
+
+    async def run(self, system: str, history: list[tuple[str, str]], tools: list[dict[str, Any]], call: Any) -> Any:
+        if self.propose:
+            await call("propose_shopping_items", {"items": ["Parmesan"]})
+        yield "delta", "Nấu Moussaka nhé.\n- Còn thiếu: Parmesan.\n\nThêm các nguyên liệu còn thiếu vào danh sách mua sắm không?"
+
+
+def test_a_shopping_question_needs_its_button() -> None:
+    def reply(propose: bool, menu: list[str] | None = None) -> assistant.Done:
+        box = toolbox()
+        box.menu = menu or []
+
+        async def go() -> list[Any]:
+            return [e async for e in assistant.answer(Asker(propose), box, "SYSTEM", [], "hi")]
+
+        done = asyncio.run(go())[-1]
+        assert isinstance(done, assistant.Done)
+        return done
+
+    # No button and nothing known to buy: the question goes
+    assert reply(False).reply.text == "Nấu Moussaka nhé.\n- Còn thiếu: Parmesan."
+    assert reply(True).reply.text.endswith("danh sách mua sắm không?")
+    # The model forgot the button for a dish of the week menu: the app adds it from the menu's own list, and the question stays
+    done = reply(False, ["today, dinner: Moussaka (to buy: Parmesan, sốt cà chua)", "Monday 2026-12-21, lunch: Phở"])
+    assert done.actions == [{"type": "shopping", "items": ["Parmesan", "sốt cà chua"]}] and done.reply.text.endswith("không?")
 
 
 class Chats:
@@ -146,3 +203,42 @@ def test_agent_runs_tools_and_answers_after_the_last_round() -> None:
     events = asyncio.run(go())
     assert [e for e in events if e[0] == "tool"] == [("tool", "get_shopping_list")] * assistant_ai.MAX_ROUNDS
     assert seen == ["get_shopping_list"] * assistant_ai.MAX_ROUNDS
+
+
+class Leaker(Recorder):
+    """Writes its reasoning as the reply the first `leaks` times (2026-12-20), proposing an item each time."""
+
+    def __init__(self, leaks: int) -> None:
+        super().__init__()
+        self.leaks = leaks
+        self.calls = 0
+        self.closed = 0
+
+    async def run(self, system: str, history: list[tuple[str, str]], tools: list[dict[str, Any]], call: Any) -> Any:
+        self.calls += 1
+        try:
+            if self.calls <= self.leaks:
+                await call("propose_shopping_items", {"items": ["Parmesan"]})
+                for piece in ("User asks what can be cooked ", "with ingredients in the kitchen.\n", "Let's write a reply. ", "Hôm nay nấu canh."):
+                    yield "delta", piece
+            else:
+                yield "delta", "Hôm nay nấu canh chua cá lóc nhé, có sẵn cá ở nhà.\n"
+        finally:
+            self.closed += 1
+
+
+def test_a_reply_that_starts_with_reasoning_is_asked_again_once() -> None:
+    def events(leaks: int) -> tuple[Leaker, list[Any]]:
+        model = Leaker(leaks)
+
+        async def go() -> list[Any]:
+            return [e async for e in assistant.answer(model, toolbox(), "SYSTEM", [], "Hôm nay nấu gì?")]
+
+        return model, asyncio.run(go())
+
+    model, got = events(1)
+    streamed = "".join(e[1] for e in got if isinstance(e, tuple) and e[0] == "delta")
+    assert model.calls == 2 and model.closed == 2 and "User asks" not in streamed and streamed.startswith("Hôm nay nấu canh chua")
+    assert isinstance(got[-1], assistant.Done) and got[-1].actions == []  # the leaked turn's proposal is dropped
+    model, got = events(2)
+    assert model.calls == 2 and got[-1] == ("error", assistant.FAILED) and not any(e[0] == "delta" for e in got if isinstance(e, tuple))

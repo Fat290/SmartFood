@@ -41,6 +41,7 @@ def _to_entity(row: User) -> UserAccount:
         reminder_days_before=row.reminder_days_before,
         reminder_hour=row.reminder_hour,
         avatar_url=row.avatar_url,
+        onboarded=row.onboarded,
     )
 
 

@@ -31,6 +31,8 @@ class Reply:
 
 
 _CITATION = re.compile(r"\[(\d+)\]")
+# "[26, 28]": the model sometimes cites several sources in one bracket (2026-12-20: such figures were all dropped)
+_CITATIONS = re.compile(r"\[\s*(\d+(?:\s*[,;]\s*\d+)+)\s*\]")
 _UNITS_TIME = r"ngày|tuần|tháng|năm|giờ|days?|weeks?|months?|years?|hours?"
 _UNITS_AMOUNT = r"kcal|calo(?:ries?)?|calories?|mg|mcg|µg|g|gam|grams?"
 # Figures written as words count too ("hai tuần", "vài ngày", "a few days", 2026-12-01: they slipped past). "mấy" is
@@ -57,6 +59,15 @@ NO_FIGURES = {
     "vi": "USDA chưa có số liệu được ghi nguồn cho câu hỏi này, nên tôi không đưa ra con số. Bạn có thể hỏi theo từng nguyên liệu, hoặc dùng tab Bữa ăn để app tính theo gram.",
     "en": "USDA has no cited figures for this question, so I give none. Ask about each ingredient, or use the Meals tab to count a dish by its grams.",
 }
+# When only storage times were dropped (2026-12-20: a storage question got the nutrition note above)
+NO_STORAGE_TIME = {
+    "vi": "USDA FoodKeeper chưa có thời hạn được ghi nguồn cho câu hỏi này, nên tôi không đưa ra con số. Bạn có thể hỏi riêng từng món.",
+    "en": "USDA FoodKeeper has no cited storage time for this question, so I give none. Ask about one food at a time.",
+}
+
+
+def _split_citations(text: str) -> str:
+    return _CITATIONS.sub(lambda m: "".join(f"[{n}]" for n in re.findall(r"\d+", m[1])), text)
 
 
 def _kinds(text: str, sources: list[Cited]) -> set[SourceKind]:
@@ -77,7 +88,7 @@ def visible_so_far(text: str, sources: list[Cited]) -> str:
     each passed by the same figure check as check_reply, so an uncited figure never reaches the screen. It only grows
     as text arrives, so the stream sends just the new part; check_reply still makes the stored reply (it also drops
     an orphan list intro, renumbers the citations and adds the no-figures note)."""
-    text = text.lstrip()
+    text = _split_citations(text.lstrip())
     ends = [m.end() for m in _SENTENCE_END.finditer(text)]
     cut = max(text.rfind("\n") + 1, ends[-1] if ends else 0)
     *done, partial = text[:cut].split("\n")
@@ -97,7 +108,9 @@ def check_reply(text: str, sources: list[Cited]) -> Reply:
     """Drop every sentence with an uncited figure, drop citations to numbers that were never given, and renumber the
     rest 1..n with only the cited sources returned. Line breaks (one food per line) are kept. A list item without a
     citation of its own counts the citations of the line that introduces the list ("Per USDA [1], 100 g has:")."""
+    text = _split_citations(text)
     removed = 0
+    dropped: list[str] = []
     lines: list[str] = []
     lead: set[SourceKind] = set()
     intro: int | None = None  # the line that introduces a list ("... per 100 g:"), while its items are checked
@@ -123,6 +136,7 @@ def check_reply(text: str, sources: list[Cited]) -> Reply:
                 kept.append(sentence)
             else:
                 removed += 1
+                dropped.append(sentence)
         if item:
             items[0 if kept else 1] += 1
         if kept or not line.strip():
@@ -132,12 +146,43 @@ def check_reply(text: str, sources: list[Cited]) -> Reply:
     close_list()
     body = re.sub(r"\n{3,}", "\n\n", "\n".join(line for line in lines if line.strip() or not line)).strip()
     if removed and not (_AMOUNT.search(_PER_100_G.sub("", body)) or _DURATION.search(body)):  # nothing left to go on
-        note = NO_FIGURES["vi" if _VIETNAMESE.search(text) else "en"]
+        storage = dropped and not any(_AMOUNT.search(_PER_100_G.sub("", s)) for s in dropped)
+        note = (NO_STORAGE_TIME if storage else NO_FIGURES)["vi" if _VIETNAMESE.search(text) else "en"]
         body = f"{body}\n\n{note}" if body else note
     used = sorted({int(n) for n in _CITATION.findall(body) if 0 < int(n) <= len(sources)})
     new = {old: i for i, old in enumerate(used, 1)}
     body = _CITATION.sub(lambda m: f"[{new[int(m[1])]}]" if int(m[1]) in new else "", body)
     return Reply(re.sub(r"[ \t]+([.,;:!?])", r"\1", body), [sources[i - 1] for i in used], removed)
+
+
+_SHOPPING_ASK = re.compile(r"[^.!?\n]*(?:danh sách (?:mua sắm|đi chợ)|giỏ|shopping list|cart)[^.!?\n]*\?[ \t]*", re.IGNORECASE)
+
+
+def without_shopping_question(text: str) -> str:
+    """A question about the shopping list with no button under it (2026-12-20: the model asked in words and proposed
+    nothing) is dropped; the app's button asks it when there is one."""
+    return re.sub(r"\n{3,}", "\n\n", _SHOPPING_ASK.sub("", text)).strip()
+
+
+THINKING_WORDS = 8  # enough to judge the start of a reply
+_THINKING = re.compile(
+    r"^(?:(?:the )?user (?:asks|asked|is asking|wants|says)\b|(?:let'?s|let me) (?:see|check|think|look|write|reply|draft|analy[sz]e)\b"
+    r"|(?:wait|hmm)[,.] |i (?:need|should|will|must) (?:to )?(?:check|answer|reply|respond|call|look)\b|looking at\b)"
+    r"|the (?:system )?prompt says",
+    re.IGNORECASE,
+)
+
+
+def is_thinking(text: str, question: str) -> bool:
+    """The model's own reasoning written as the reply (2026-12-20: "User asks what can be cooked... Let's see..."
+    before the Vietnamese answer). Judged on the start: meta talk, or English to a Vietnamese question."""
+    head = text.lstrip()
+    if _THINKING.search(head[:300]):
+        return True
+    start = head[:160]
+    english = len(re.findall(r"\b[a-z]+\b", start, re.IGNORECASE)) >= THINKING_WORDS and start.isascii()
+    asked_english = re.search(r"english|tiếng anh", question, re.IGNORECASE)
+    return english and bool(_VIETNAMESE.search(question)) and not asked_english
 
 
 def plain_history(text: str) -> str:

@@ -13,6 +13,7 @@ from app.modules.advisory.domain.recipes import (
     Recipe,
     Stock,
     Suggestion,
+    browse,
     plan_week,
     suggest,
 )
@@ -24,6 +25,7 @@ from app.modules.advisory.domain.shelf_life import (
     predict,
     zone_advice,
 )
+from app.modules.advisory.domain.shopping_ideas import _allergic
 from app.modules.inventory.domain import rules as inventory_rules
 from app.modules.inventory.domain.entities import Entry
 from app.modules.inventory.domain.repositories import CatalogRepository, EntryRepository
@@ -273,6 +275,25 @@ async def suggest_recipes(
         servings=servings,
         prioritize_expiring=prioritize_expiring,
     )
+
+
+async def browse_recipes(
+    advisory: AdvisoryRepository,
+    entries: EntryRepository,
+    household_id: uuid.UUID,
+    today: date,
+    *,
+    query: str,
+    equipment: set[str],
+    max_minutes: int | None,
+    allergies: list[str],
+) -> list[Suggestion]:
+    """The Cook tab's library ranking (allergens left out, kitchen food first, dishes not at home too) for the
+    assistant (2026-12-20: it only knew the few recipes half at home and never checked allergens)."""
+    return browse(
+        await advisory.recipes(), await _stock(entries, household_id, today), query=query, equipment=equipment,
+        styles=set(), max_minutes=max_minutes, vietnamese=False, allergic=lambda name: _allergic(name, allergies),
+    )  # fmt: skip
 
 
 async def plan_meals(

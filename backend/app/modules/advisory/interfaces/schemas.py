@@ -83,7 +83,7 @@ class SuggestRequest(RecipeFilters):
 
 
 class IngredientRead(BaseModel):
-    food_item_id: uuid.UUID = Field(..., description="Catalogue food")
+    food_item_id: uuid.UUID | None = Field(..., description="Catalogue food; null when the recipe names a food outside the catalogue")
     name: str = Field(..., description="Food name")
     quantity: float | None = Field(..., description="Scaled to the servings asked for")
     unit: Unit | None = Field(..., description="Unit of quantity")

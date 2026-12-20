@@ -58,6 +58,8 @@ class User(UUIDPk, Base):
     # Reminders (2026-12-01): how many days before the best-before date, and from which hour of the day (local time)
     reminder_days_before: Mapped[int] = mapped_column(SmallInteger, server_default=text("2"))
     reminder_hour: Mapped[int] = mapped_column(SmallInteger, server_default=text("8"))
+    # First-run profile questions seen (user decision 2026-12-20): new accounts see them once, then only from Settings
+    onboarded: Mapped[bool] = mapped_column(server_default=false())
     created_at: Mapped[datetime] = created_at()
 
 

@@ -10,8 +10,9 @@ import re
 import uuid
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
+from typing import Any
 
-from app.modules.advisory.domain.recipes import Stock, _use_soon
+from app.modules.advisory.domain.recipes import Recipe, Stock, _use_soon, name_key
 from app.modules.advisory.domain.shopping_ideas import UNITS, _allergic
 from app.modules.inventory.domain.shopping import converted
 
@@ -19,7 +20,7 @@ STYLES = ("soup", "stirfry", "braise", "steam", "grill", "salad", "rice_noodle",
 MAX_DISHES = 6
 MAX_STEPS = 12
 MAX_INGREDIENTS = 15
-_NUTRITION = re.compile(r"kcal|calo|protein|chất đạm|vitamin|chất xơ|cholesterol|giảm cân|lose weight", re.IGNORECASE)
+_NUTRITION = re.compile(r"kcal|calo|protein|chất đạm|vitamin|chất xơ|cholesterol|giảm cân|lose weight|bổ dưỡng|tốt cho sức khỏe|tốt cho sức khoẻ|healthy|nutritious", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,10 @@ class Dish:
     saved: bool = False
     photo_url: str | None = None
     breakfast: bool = False  # a dish the AI made for a breakfast of the week menu
+    recipe_id: uuid.UUID | None = None  # copied from the recipe library (user decision 2026-12-19), not written by the AI
+    image_url: str | None = None  # the library recipe's photo, from its source
+    source_url: str | None = None
+    nutrition: dict[str, Any] | None = None  # the library recipe's serving, from USDA rows
 
 
 @dataclass(frozen=True)
@@ -132,6 +137,21 @@ def clean(raw: list[Dish], shown: list[Stock], allergies: list[str], avoid: set[
     return out
 
 
+def from_recipe(r: Recipe) -> Dish:
+    """A library recipe as a dish of the Cook tab, so its detail, heart, menu and "cooked" work as for an AI dish.
+    The kitchen is matched by name on every read (check); grams become one serving's, as the meal log wants."""
+    style = next((s for s in r.styles if s in ("soup", "stirfry")), "other")
+    per = max(1, r.base_servings)
+    return Dish(
+        r.name[:120], style, r.prep_time_minutes, per, r.description or "",
+        [
+            CookIngredient(i.name, i.quantity, i.unit, None, i.staple, "", float(i.grams) / per if i.grams else 0, i.fdc_id)
+            for i in r.ingredients
+        ],
+        r.instructions, recipe_id=r.id, image_url=r.image_url, source_url=r.source_url, nutrition=r.nutrition,
+    )  # fmt: skip
+
+
 def check(dish: Dish, kitchen: Kitchen, offset: int = 0, left: dict[uuid.UUID, Decimal] | None = None) -> list[Checked]:
     """Each ingredient against the kitchen. The entry the dish was made for if it is still there and not spoiled, else
     another non-spoiled entry of the same name (a saved dish after the next shop), else nothing: to buy.
@@ -148,10 +168,10 @@ def check(dish: Dish, kitchen: Kitchen, offset: int = 0, left: dict[uuid.UUID, D
     by_id = {s.entry_id: s for s in good}
     by_name: dict[str, Stock] = {}
     for s in good:
-        by_name.setdefault(s.name.strip().lower(), s)
+        by_name.setdefault(name_key(s.name), s)
     out = []
     for i in dish.ingredients:
-        hit = (by_id.get(i.entry_id) if i.entry_id else None) or (by_name.get(i.label.strip().lower()) if not i.staple else None)
+        hit = (by_id.get(i.entry_id) if i.entry_id else None) or (by_name.get(name_key(i.label)) if not i.staple else None)
         q = kitchen.quantities.get(hit.entry_id) if hit else None
         if hit is None or q is None:
             out.append(Checked(i, hit.entry_id if hit else None, bool(hit and _use_soon(hit))))
@@ -163,3 +183,24 @@ def check(dish: Dish, kitchen: Kitchen, offset: int = 0, left: dict[uuid.UUID, D
             left[hit.entry_id] = there - (take or 0)
         out.append(Checked(i, hit.entry_id, _use_soon(hit), there, take, unit))
     return out
+
+
+PICKS = 15  # dishes the AI picks from the library for one ask (user decision 2026-12-20)
+CANDIDATES = 60  # the library's best fits by code it picks from
+_DIGIT = re.compile(r"\d")
+
+
+def choose(raw: list[tuple[int, str]], candidates: list[uuid.UUID]) -> list[tuple[uuid.UUID, str]]:
+    """The AI's picks from the numbered candidates as (recipe id, reason), at most PICKS, then the code's order fills
+    what it left out. A number outside the list or given twice is ignored; a reason with a figure or a nutrition or
+    health word is dropped (rule 1: no figure without a source), the pick kept."""
+    picked: dict[uuid.UUID, str] = {}
+    for n, reason in raw:
+        if 1 <= n <= len(candidates) and candidates[n - 1] not in picked and len(picked) < PICKS:
+            line = " ".join(reason.split())[:140]
+            picked[candidates[n - 1]] = "" if _DIGIT.search(line) or _NUTRITION.search(line) else line
+    for rid in candidates:
+        if len(picked) >= PICKS:
+            break
+        picked.setdefault(rid, "")
+    return list(picked.items())

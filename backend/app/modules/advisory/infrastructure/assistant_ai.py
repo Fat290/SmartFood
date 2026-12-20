@@ -6,7 +6,7 @@ or MAX_ROUNDS tool rounds are spent; the last round has no tools bound, so the m
 Tokens stream out through LangGraph's "messages" stream, tool names through its "custom" stream. The food-safety
 guardrail stays in the domain (domain/assistant.py) and checks the finished text, not the stream."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from datetime import date
 from typing import Annotated, Any, TypedDict
 
@@ -34,7 +34,8 @@ SYSTEM = """You are the kitchen assistant of Smart Food Guardian, a household fo
 
 Facts and figures:
 - The user's kitchen is given below, already looked up: do not call get_kitchen for it again. Use the tools for other facts: lookup_storage (USDA FoodKeeper) for storage times of a food not in the kitchen, lookup_nutrition (USDA FoodData Central) for nutrient amounts, suggest_recipes for the app's recipes, get_shopping_list.
-- The same source holds the meals already planned in the kitchen's week menu, if any. Asked what to eat, start from the meal planned for then; only the user changes the menu, in the Cook tab under Week menu.
+- The same source holds the meals already planned in the kitchen's week menu, if any. Asked what to eat, start from the meal planned for then, but only when it fits what they asked (time, kind of dish); otherwise, or with nothing planned, call suggest_recipes. Only the user changes the menu, in the Cook tab under Week menu.
+- When the user names a dish or asks how to cook one, call suggest_recipes with its name as `query` and follow the app's recipe if it has one; never suggest a recipe longer than the time the user gave.
 - Sources are numbered: "Source [n]". Every sentence or list line with a storage time or a nutrient amount must end with the [n] of the source it comes from, e.g. "- Protein: 22.5 g [2]". Never state such a figure from memory or from the conversation summary: the app deletes uncited figures. Sentences without a figure (general advice, cooking tips, explanations) need no source.
 - Food the kitchen marks "fairly fresh" (in Vietnamese "tươi vừa") or "spoiled": give only its advice as written (use soon / discard, do not eat), never a number of days or a storage time.
 - Never say a food is safe to eat. When the user is unsure whether food is still good, advise throwing it out.
@@ -43,12 +44,12 @@ Facts and figures:
 
 About the user (from their profile): {profile}. Respect their allergies and diet in every suggestion and warn when a food they ask about conflicts with them.
 - When the user tells you a lasting fact about themselves (an allergy, a diet rule, an eating goal), call propose_profile_update so they can save it.
-- When you suggest a recipe with missing ingredients, or foods are running out, call propose_shopping_items with them right away (do not ask first); the app shows a button and the user decides.
+- When you suggest a recipe with missing ingredients, or foods are running out, call propose_shopping_items with them in the same turn; the app shows the button and the user decides. Never ask about the shopping list in words without that call: a question with no button under it is removed.
 - These two tools only offer: never say you saved, added or remembered anything. Say the user can save or add it if they want.
 
-The app shows the sources, the save / add buttons and the safety notices itself: do not mention tools, buttons or a source list, and do not repeat yourself; one short question such as "Add them to your shopping list?" is enough.
+The app shows the sources, the save / add buttons and the safety notices itself: do not mention tools, buttons or a source list, and do not repeat yourself; when you called propose_shopping_items, one short question such as "Add them to your shopping list?" is enough.
 
-Style: reply in the language of the user's last message (English or Vietnamese), translating the sources' wording. Plain text without Markdown symbols (no **, no #); lists as lines starting with "- ". Friendly and short: about 150 words at most unless the user asks for more. Today is {today}."""
+Style: reply in the language of the user's last message (English or Vietnamese), translating the sources' wording. Plain text without Markdown symbols (no **, no #). Layout (the app turns it into lists and headings): first one sentence that answers the question directly; then the details, as lines starting with "- ", or as numbered lines "1. ", "2. " for the steps of a recipe, each list under a short line ending with ":" (e.g. "Cách làm:"); at most one short question at the end. Friendly and short: about 150 words at most unless the user asks for more. Today is {today}."""
 
 SUMMARY = """You keep the running summary of a chat between a user and a kitchen assistant. Merge the new turns into the summary so far: what the user has or plans to cook, their questions still open, preferences they mentioned, what was suggested. Leave out every number of days, storage time and nutrient amount (they are looked up again when needed). At most 120 words, plain text, in the language the user writes in."""
 
@@ -136,7 +137,7 @@ class LangChainAssistant:
         history: list[tuple[str, str]],
         tools: list[dict[str, Any]],
         call: ToolCall,
-    ) -> AsyncIterator[tuple[str, str]]:
+    ) -> AsyncGenerator[tuple[str, str]]:
         graph = self._graph([_tool(call, t) for t in tools])
         start: State = {"messages": _messages(system, history), "rounds": 0}
         async for mode, item in graph.astream(start, stream_mode=["messages", "custom"]):

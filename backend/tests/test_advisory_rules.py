@@ -112,6 +112,27 @@ def test_recipes_use_first_and_never_spoiled() -> None:
     assert suggest([soup, bowl], stock, equipment=set(), styles={"soup"}, max_minutes=None, servings=2, prioritize_expiring=False)[0].recipe is soup
 
 
+def test_imported_recipes_skip_staples_and_match_typed_food_by_name() -> None:
+    """User decision 2026-12-19: seasonings never count, food outside the catalogue matches by its name."""
+    pork_e, onion_e = uuid.uuid4(), uuid.uuid4()
+    ribs = Recipe(uuid.uuid4(), "Sườn xào chua ngọt", None, 50, "easy", ["pan"], [], 4, [
+        Ingredient(None, "sườn non", Decimal(500), "g"),
+        Ingredient(None, "Hành tây", Decimal(1), "pcs"),
+        Ingredient(None, "chanh", Decimal(1), "pcs"),
+        *(Ingredient(None, n, None, None, staple=True) for n in ("muối", "đường", "nước mắm", "tiêu", "dầu ăn", "tỏi", "hành tím")),
+    ], [])  # fmt: skip
+    stock = [
+        Stock(pork_e, None, "Fresh", 2, "Sườn Non"),  # typed in by hand: no catalogue id
+        Stock(onion_e, None, None, 10, "hanh tay"),  # typed without diacritics
+        Stock(uuid.uuid4(), None, "Rotten", None, "Chanh"),  # rule 1: spoiled is never at home
+    ]
+    found = suggest([ribs], stock, equipment=set(), styles=set(), max_minutes=None, servings=4, prioritize_expiring=False)
+    assert found and found[0].match_percentage == 67  # 2 of 3 fresh foods; the 7 staples are left out
+    assert [(u.ingredient.name, u.entry_id) for u in found[0].uses] == [("sườn non", pork_e), ("Hành tây", onion_e), ("chanh", None)]
+    only_staples = Recipe(uuid.uuid4(), "Nước chấm", None, 5, "easy", [], [], 2, [Ingredient(None, "nước mắm", None, None, staple=True)], [])
+    assert suggest([only_staples], stock, equipment=set(), styles=set(), max_minutes=None, servings=2, prioritize_expiring=False) == []
+
+
 
 def test_week_plan_uses_up_what_spoils_first() -> None:
     tomato, egg, rice, beef, milk = (uuid.uuid4() for _ in range(5))

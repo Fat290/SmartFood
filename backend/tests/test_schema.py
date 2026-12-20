@@ -32,7 +32,7 @@ TABLES = {
     "freshness_assessments",
     "assessment_corrections",
     "meal_logs",
-    "cook_ideas",
+    "cook_ideas", "cook_picks",
     "planned_meals",
     "shelf_life_predictions",
     "recipes",

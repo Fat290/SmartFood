@@ -128,18 +128,44 @@ async def confirm_scan(
             await scans.confirm(user_id, ai.assessment_id, (ai.name, ai.freshness), (item.name, item.freshness))
             if rules.is_correction(ai.name, ai.freshness, item.name, item.freshness):
                 corrected.append((ai.detection_id, ai.box))
-        new = NewEntry(
-            storage_section_id=item.storage_section_id,
-            quantity=Decimal(str(item.quantity)),
-            food_item_id=item.food_item_id,
-            custom_name=None if item.food_item_id else item.name,
-            custom_category=item.category,
-            unit=item.unit,
-            expiry_date=date.fromisoformat(item.expiry_date) if item.expiry_date else None,
-            freshness_state=item.freshness,
-            image_url=scan.image_url,
-            source_assessment_id=item.assessment_id,
-        )
-        created.append(await create_entry(entries, storage, catalog, household_id, user_id, new, commit=False))
+        created.append(await create_entry(entries, storage, catalog, household_id, user_id, _new_entry(item, scan.image_url), commit=False))
     await scans.commit()
     return created, corrected
+
+
+def _new_entry(item: ReviewedItem, image_url: str | None) -> NewEntry:
+    return NewEntry(
+        storage_section_id=item.storage_section_id,
+        quantity=Decimal(str(item.quantity)),
+        food_item_id=item.food_item_id,
+        custom_name=None if item.food_item_id else item.name,
+        custom_category=item.category,
+        unit=item.unit,
+        expiry_date=date.fromisoformat(item.expiry_date) if item.expiry_date else None,
+        freshness_state=item.freshness,
+        image_url=image_url,
+        source_assessment_id=item.assessment_id,
+    )
+
+
+async def store_by_hand(
+    entries: EntryRepository,
+    storage: StorageRepository,
+    catalog: CatalogRepository,
+    household_id: uuid.UUID,
+    user_id: uuid.UUID,
+    typed: list[ReviewedItem],
+) -> list[Entry]:
+    """Items the user typed in the shopping tab without a photo, stored in one transaction. They have no detection
+    and, like scanned items, no state (user decision 2026-12-19): the freshness tab judges, the user sets it later."""
+    if not typed:
+        raise InvalidInput("Nothing to store")
+    if any(i.assessment_id or i.merged_assessment_ids for i in typed):
+        raise InvalidInput("An item typed by hand has no detection")
+    if any(i.freshness for i in typed):
+        raise InvalidInput("An item typed by hand has no state")
+    created = [
+        await create_entry(entries, storage, catalog, household_id, user_id, _new_entry(i, None), commit=False) for i in typed
+    ]
+    await entries.commit()
+    return created

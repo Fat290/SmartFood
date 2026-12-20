@@ -88,6 +88,15 @@ class ConfirmResponse(BaseModel):
     entries: list[EntryRead] = Field(..., description="Inventory entries created, linked to their assessments")
 
 
+class FoodSuggestionRead(BaseModel):
+    name: str = Field(..., description="Name to offer: a catalogue food, a Vietnamese name or a USDA FoodKeeper title")
+    food_item_id: uuid.UUID | None = Field(..., description="Catalogue food of that name, if any")
+    category: str | None = Field(..., description="Catalogue category, if any")
+    default_unit: Unit | None = Field(..., description="Catalogue unit, if any")
+    suggested_zone: Zone = Field(..., description="Where to keep it, from FoodKeeper: the zone with the latest date")
+    storage: list[ZoneAdviceRead] = Field(..., description="USDA FoodKeeper per zone for food bought today")
+
+
 class FreshnessFoodsRead(BaseModel):
     foods: list[str] = Field(..., description="Foods the freshness model names, e.g. banana, bell pepper; empty when this server has none")
     states: list[Freshness] = Field(..., description="States the model tells apart")

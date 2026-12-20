@@ -128,7 +128,7 @@ async def seed() -> None:
             await db.flush()
             await db.execute(delete(advisory.RecipeIngredient).where(advisory.RecipeIngredient.recipe_id == recipe.id))
             for food, quantity, unit in ingredients:
-                db.add(advisory.RecipeIngredient(recipe_id=recipe.id, food_item_id=foods[food].id, quantity=Decimal(quantity), unit=unit))
+                db.add(advisory.RecipeIngredient(recipe_id=recipe.id, food_item_id=foods[food].id, name=food, quantity=Decimal(quantity), unit=unit))
 
         if await db.scalar(select(identity.User).where(identity.User.email == DEMO_EMAIL)):
             return  # the demo user and its kitchen are already there
@@ -140,6 +140,7 @@ async def seed() -> None:
             household_role="owner",
             full_name="Demo User",
             email=DEMO_EMAIL,
+            onboarded=True,  # shared demo: straight to the kitchen
             kitchen_profile={"equipment": ["pan", "hob", "microwave", "ricecooker"], "household_size": 2, "diet": []},
         )
         db.add(user)

@@ -112,6 +112,7 @@ class UserRead(BaseModel):
     created_at: datetime = Field(..., description="Account creation time")
     reminder_days_before: int = Field(..., description="Remind this many days before a best-before date (1-3)")
     reminder_hour: int = Field(..., description="Reminders are raised from this hour of the day, local time (0-23)")
+    onboarded: bool = Field(..., description="The first-run profile questions were finished or put off; false: show them")
 
 
 class UserUpdate(BaseModel):
@@ -123,6 +124,7 @@ class UserUpdate(BaseModel):
     consent_store_crops: bool | None = Field(None, description="UC14: keep corrected crops for retraining")
     reminder_days_before: int | None = Field(None, ge=1, le=3, description="Remind this many days before a best-before date")
     reminder_hour: int | None = Field(None, ge=0, le=23, description="Raise reminders from this hour of the day, local time")
+    onboarded: bool | None = Field(None, description="true once the first-run profile questions were finished or put off")
 
 
 def _past_year(v: int | None) -> int | None:

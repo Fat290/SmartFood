@@ -5,7 +5,7 @@ from datetime import date
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, File, Form, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, File, Form, Query, UploadFile, status
 
 from app.core import events
 from app.core.config import settings
@@ -21,6 +21,7 @@ from app.core.exceptions import InvalidInput, PayloadTooLarge
 from app.core.rate_limit import Limit
 from app.modules.advisory.application.use_cases import calculate_predictions
 from app.modules.advisory.domain.shelf_life import (
+    find_foods,
     match_record,
     suggest_zone,
     zone_advice,
@@ -32,7 +33,7 @@ from app.modules.advisory.infrastructure.scheduler import remind_now
 from app.modules.advisory.interfaces.schemas import ZoneAdviceRead
 from app.modules.identity.infrastructure.models import User
 from app.modules.inventory.application import shopping
-from app.modules.inventory.domain.entities import CatalogItem
+from app.modules.inventory.domain.entities import CatalogItem, Entry
 from app.modules.inventory.domain.rules import ADVICE
 from app.modules.inventory.infrastructure.repository import (
     SqlCatalogRepository,
@@ -57,6 +58,7 @@ from app.modules.recognition.interfaces.schemas import (
     BoxRead,
     ConfirmRequest,
     ConfirmResponse,
+    FoodSuggestionRead,
     FreshnessCheckRead,
     FreshnessFoodsRead,
     ScanItemRead,
@@ -201,9 +203,74 @@ async def confirm_scan(
         scan_id,
         reviewed,
     )
+    await _after_store(session, background, household_id, user_id, entries, body)
+    events.publish(household_id, user_id, "stock", "scanned", count=len(entries))
+    user = await session.get(User, user_id)
+    if corrected and user is not None and user.consent_store_crops:
+        background.add_task(_keep_crops, scan_id, user_id, corrected)
+    return await _stored(session, household_id, entries)
+
+
+@router.post("/by-hand", response_model=ConfirmResponse, status_code=status.HTTP_201_CREATED)
+async def store_by_hand(
+    body: ConfirmRequest,
+    background: BackgroundTasks,
+    session: SessionDep,
+    household_id: CurrentHouseholdId,
+    user_id: CurrentUserId,
+) -> ConfirmResponse:
+    """The shopping tab without a photo: the items the user typed one by one (no detection, no state), stored like a
+    reviewed scan: dates from FoodKeeper where the user gave none, Bought items leave the list, reminders."""
+    reviewed = [ReviewedItem(**{**i.model_dump(), "expiry_date": i.expiry_date.isoformat() if i.expiry_date else None}) for i in body.items]
+    entries = await use_cases.store_by_hand(
+        SqlEntryRepository(session), SqlStorageRepository(session), SqlCatalogRepository(session), household_id, user_id, reviewed
+    )
+    await _after_store(session, background, household_id, user_id, entries, body)
+    events.publish(household_id, user_id, "stock", "added", ", ".join(e.name for e in entries))
+    return await _stored(session, household_id, entries)
+
+
+@router.get("/foods", response_model=list[FoodSuggestionRead])
+async def find_food_names(
+    session: SessionDep,
+    _: CurrentUserId,
+    q: Annotated[str, Query(min_length=1, max_length=100, description="What the user typed so far; under 2 letters gives nothing")],
+) -> list[FoodSuggestionRead]:
+    """Names to offer while the user types a food by hand: catalogue foods, Vietnamese names and USDA FoodKeeper
+    titles containing the text, each with FoodKeeper's date per zone for food bought today."""
+    catalog = await SqlCatalogRepository(session).items(None, None)
+    today = date.today()
+    out = []
+    for name, record in find_foods(q, [c.name for c in catalog], list(foodkeeper.records())):
+        known = _match(name, catalog)
+        zones = zone_advice(
+            freshness=None, zone="Fridge", purchase_date=today, today=today, record=record,
+            catalog_days=known.default_shelf_life_days if known else None,
+        )  # fmt: skip
+        out.append(
+            FoodSuggestionRead(
+                name=name,
+                food_item_id=known.id if known else None,
+                category=known.category_name if known else None,
+                default_unit=known.default_unit if known else None,
+                suggested_zone=suggest_zone(zones),
+                storage=[ZoneAdviceRead.model_validate(asdict(z)) for z in zones],
+            )
+        )
+    return out
+
+
+async def _after_store(
+    session: SessionDep,
+    background: BackgroundTasks,
+    household_id: uuid.UUID,
+    user_id: uuid.UUID,
+    entries: list[Entry],
+    body: ConfirmRequest,
+) -> None:
+    """What follows storing reviewed or typed items: they leave the shared list's Bought items, FoodKeeper dates, reminders."""
     # A scan of the shopping (2026-11-27): what it stocked leaves the shared list's Bought items
     await shopping.clear_bought(SqlShoppingRepository(session), household_id, {e.name for e in entries})
-    events.publish(household_id, user_id, "stock", "scanned", count=len(entries))
     # Shelf life for what was just stored; FoodKeeper's date replaces the catalogue default where the user gave none
     no_date = {e.id for e, i in zip(entries, body.items, strict=True) if i.expiry_date is None}
     await calculate_predictions(
@@ -218,24 +285,30 @@ async def confirm_scan(
         embedder=get_embedder(),
     )
     background.add_task(remind_now, household_id, user_id, [e.id for e in entries])  # with the dates just worked out
-    user = await session.get(User, user_id)
-    if corrected and user is not None and user.consent_store_crops:
-        background.add_task(_keep_crops, scan_id, user_id, corrected)
+
+
+async def _stored(session: SessionDep, household_id: uuid.UUID, entries: list[Entry]) -> ConfirmResponse:
+    """The new entries as stored, with the dates worked out after they were created."""
     stored = {e.id: e for e in await SqlEntryRepository(session).list(household_id, None, "active", None)}
     return ConfirmResponse(entries=[entry_read(stored.get(e.id, e)) for e in entries])
 
 
 @router.get("/freshness/foods", response_model=FreshnessFoodsRead)
-async def list_freshness_foods(_: CurrentUserId) -> FreshnessFoodsRead:
-    """Foods the freshness model on this server names, and the states it tells apart; none without a model."""
-    model = ai.get_classifier()
-    return FreshnessFoodsRead(foods=model.foods if model else [], states=model.states if model else [], guide=freshness.GUIDE, smallest=freshness.SMALLEST)
+async def list_freshness_foods(
+    _: CurrentUserId,
+    group: Annotated[freshness.Group, Query(description="Food group of the tab: produce, or meat")] = "produce",
+) -> FreshnessFoodsRead:
+    """Foods the group's freshness model on this server names, and the states it tells apart; none without a model."""
+    model = ai.get_classifier(group)
+    foods = [f for f in model.foods if freshness.shown(group, f)] if model else []
+    return FreshnessFoodsRead(foods=foods, states=model.states if model else [], guide=freshness.GUIDE, smallest=freshness.SMALLEST)
 
 
 @router.post("/freshness", response_model=FreshnessCheckRead)
 async def check_freshness(
-    file: Annotated[UploadFile, File(description="Photo of one piece of produce, JPEG, PNG or WebP, at most 10 MB")],
+    file: Annotated[UploadFile, File(description="Photo of one piece of produce or meat, JPEG, PNG or WebP, at most 10 MB")],
     _: CurrentUserId,
+    group: Annotated[freshness.Group, Form(description="Food group of the tab: produce, or meat (a fish is Other there)")] = "produce",
     x: Annotated[float, Form(ge=0, le=1, description="Centre of the judged square, share of the photo's width")] = 0.5,
     y: Annotated[float, Form(ge=0, le=1, description="Centre of the judged square, share of the photo's height")] = 0.5,
     width: Annotated[float | None, Form(gt=0, le=1, description="Width of the judged frame, share of the photo's width")] = None,
@@ -246,12 +319,12 @@ async def check_freshness(
     shorter side), in the middle or where the user tapped (x, y), kept inside the photo. A food it does not know (other) gets no state.
     Nothing is stored. Under 0.7 sure there is no state and the user judges (rule 1). No daily quota (user decision
     2026-12-15): it runs on this server's CPU; only the per-IP default rate limit applies."""
-    model = ai.get_classifier()
+    model = ai.get_classifier(group)
     if model is None:
-        raise InvalidInput("No freshness model on this server")
+        raise InvalidInput(f"No freshness model for {group} on this server")
     image = await _photo(file)
     food, food_confidence, probabilities = await asyncio.to_thread(lambda: model.classify(framed(image, freshness.GUIDE, x, y, width, height, freshness.SMALLEST)))
-    check = freshness.judge(food, food_confidence, probabilities, model.version)
+    check = freshness.judge(freshness.shown(group, food), food_confidence, probabilities, model.version)
     return FreshnessCheckRead(
         food=check.food,
         food_confidence=check.food_confidence,

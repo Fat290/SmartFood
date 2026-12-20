@@ -203,7 +203,7 @@ async def accounts(db: AsyncSession) -> tuple[identity.Household, list[identity.
     for (name, email), home in [*((p, kitchen) for p in PEOPLE), (ALONE, own)]:
         user = await db.scalar(select(identity.User).where(identity.User.email == email))
         if user is None:
-            user = identity.User(full_name=name, email=email, household_id=home.id)
+            user = identity.User(full_name=name, email=email, household_id=home.id, onboarded=True)
             db.add(user)
             await db.flush()
             db.add(identity.AuthIdentity(

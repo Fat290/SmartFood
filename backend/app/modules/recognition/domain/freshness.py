@@ -1,10 +1,11 @@
-"""The freshness tab (user decision 2026-12-16): the user photographs one piece of produce, and one two-output model
-(notebook 03b, Freshness44) names the food and judges it Fresh or Rotten in a square of the photo (the middle, or where
-the user tapped). Nothing is stored. A food the model does not know is "other" and gets no state. Rule 4.1: the advice
+"""The freshness tab (user decision 2026-12-16): the user photographs one piece of produce, or of meat (2026-12-18), and
+one two-output model per group (notebook 03b, Freshness44; notebook 03c, FoodClass2 meat) names the food and judges it
+Fresh or Rotten in a square of the photo (the middle, or where the user tapped). Nothing is stored. A food the model does not know is "other" and gets no state. Rule 4.1: the advice
 comes from the state (inventory ADVICE), the square starts at GUIDE and the user may drag its corners and edges
 into a rectangle, each side at least SMALLEST, and a state under LOW_CONFIDENCE is dropped, so the user judges it."""
 
 from dataclasses import dataclass
+from typing import Literal
 
 from app.modules.recognition.domain.entities import Freshness
 from app.modules.recognition.domain.rules import LOW_CONFIDENCE
@@ -15,6 +16,17 @@ GUIDE = 0.7
 # The shortest side the user may drag it to (user decision 2026-12-16: a rectangle, up to the whole photo): under 0.3
 # the crop holds too few pixels to judge
 SMALLEST = 0.3
+
+# The tab's two groups, one model each (user decisions 2026-12-16, 2026-12-18): produce (notebook 03b) and meat (03c)
+Group = Literal["produce", "meat"]
+# The meat model also knows fish, but FoodClass2's fish photos let it judge the trays, not the fish, so the meat group
+# names only meat and a fish is Other (user decision 2026-12-18)
+MEAT = "meat"
+
+
+def shown(group: Group, food: str | None) -> str | None:
+    """The food the model named, as the group may show it: anything but meat is Other in the meat group."""
+    return food if group == "produce" or food == MEAT else None
 
 
 @dataclass(frozen=True)

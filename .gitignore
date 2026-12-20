@@ -7,6 +7,9 @@
 *.pt
 # Downloaded again by `uv run python -m scripts.ingest_fooddata`
 /backend/data/fooddata/*.zip
+# Recipes crawled from Bách hoá Xanh / TheMealDB and written by Gemini (user decision 2026-12-19: kept off GitHub,
+# rebuilt with scripts.crawl_recipes + scripts.enrich_recipes, loaded by scripts.import_recipes)
+/backend/data/recipes/
 # Local photo storage of the dev server
 /backend/media/
 

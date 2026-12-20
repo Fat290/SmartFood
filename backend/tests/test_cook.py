@@ -6,10 +6,13 @@ from decimal import Decimal
 
 import httpx
 import pytest
+from sqlalchemy import delete
 
+from app.core.db import SessionLocal
 from app.modules.advisory.domain import cook
 from app.modules.advisory.domain.cook import CookIngredient, Dish
 from app.modules.advisory.domain.recipes import Stock
+from app.modules.advisory.infrastructure.models import Recipe, RecipeIngredient
 from tests.accounts import delete_accounts, sign_up
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
@@ -96,5 +99,126 @@ async def test_ideas_and_saved(client: httpx.AsyncClient, monkeypatch: pytest.Mo
         draft = (await client.get(f"/cook/ideas/{first['id']}/meal", headers=auth)).json()
         assert draft["dish"] == "Món 1a" and draft["ingredients"][0]["grams"] == 120  # one portion, edited in Meals
         assert (await client.patch(f"/cook/ideas/{uuid.uuid4()}", headers=auth, json={"saved": True})).status_code == 404
+    finally:
+        await delete_accounts(email)
+
+
+async def test_recipe_library_and_copies(client: httpx.AsyncClient) -> None:  # noqa: F811
+    """User decision 2026-12-19: the Cook tab lists library recipes in place of AI dishes; opening one copies it."""
+    email, tag = f"l-{uuid.uuid4().hex[:10]}@example.com", uuid.uuid4().hex[:6]
+    names = [f"Canh cà chua {tag}", f"Gỏi tôm {tag}", f"Trứng hấp {tag}"]
+    async with SessionLocal() as s:
+        rows = [
+            Recipe(name=names[0], prep_time_minutes=20, difficulty="easy", styles=["soup"], base_servings=2, instructions=["Nấu."], source="gemini",
+                   image_url="https://x/1.jpg", nutrition={"per_serving": {"energy_kcal": [120.0, "kcal"]}}),
+            Recipe(name=names[1], prep_time_minutes=10, difficulty="easy", base_servings=2, instructions=["Trộn."], source="bachhoaxanh"),
+            Recipe(name=names[2], prep_time_minutes=15, difficulty="easy", base_servings=2, instructions=["Hấp."], source="themealdb"),
+        ]  # fmt: skip
+        s.add_all(rows)
+        await s.flush()
+        s.add_all([
+            RecipeIngredient(recipe_id=rows[0].id, name="cà chua", quantity=Decimal(2), unit="pcs", grams=Decimal(240)),
+            RecipeIngredient(recipe_id=rows[0].id, name="hành lá", quantity=Decimal(1), unit="bunch"),
+            RecipeIngredient(recipe_id=rows[0].id, name="muối", staple=True),
+            RecipeIngredient(recipe_id=rows[1].id, name="tôm", quantity=Decimal(200), unit="g"),
+            RecipeIngredient(recipe_id=rows[2].id, name="trứng", quantity=Decimal(3), unit="pcs"),
+        ])  # fmt: skip
+        await s.commit()
+        ids = [r.id for r in rows]
+    try:
+        r = await sign_up(client, {"full_name": "Li", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        assert (await client.patch("/users/me/kitchen-profile", headers=auth, json={"allergies": ["tôm"]})).status_code == 200
+        shelf = next(s["id"] for loc in (await client.get("/storage/locations", headers=auth)).json() for s in loc["sections"] if s["name"] == "Upper Shelf")
+        body = {"storage_section_id": shelf, "quantity": 3, "custom_name": "Ca chua", "unit": "pcs", "freshness_state": "Semi-Fresh"}
+        tomato = (await client.post("/inventory/entries", headers=auth, json=body)).json()["id"]
+
+        got = (await client.get("/cook/library", headers=auth, params={"q": tag, "equipment": []})).json()
+        cards = {c["name"]: c for c in got["items"]}
+        assert list(cards) == [names[0], names[2]] and got["total"] == 2  # the allergen dish is left out; use-soon first
+        soup = cards[names[0]]
+        assert (soup["have"], soup["need"], soup["use_soon"], soup["kcal"], soup["style"], soup["vietnamese"]) == (1, 2, 1, 120.0, "soup", True)
+        assert cards[names[2]]["vietnamese"] is False and cards[names[2]]["kcal"] is None
+        only_vi = (await client.get("/cook/library", headers=auth, params={"q": tag, "vietnamese": True, "equipment": []})).json()
+        assert [c["name"] for c in only_vi["items"]] == [names[0]]
+
+        dish = (await client.post(f"/cook/library/{ids[0]}", headers=auth)).json()
+        assert (dish["recipe_id"], dish["image_url"], dish["nutrition"]) == (str(ids[0]), "https://x/1.jpg", {"energy_kcal": [120.0, "kcal"]})
+        tomato_line = dish["ingredients"][0]
+        assert tomato_line["entry_id"] == tomato and tomato_line["grams"] == 120  # matched without diacritics; one serving
+        assert (await client.post(f"/cook/library/{ids[0]}", headers=auth)).json()["id"] == dish["id"]  # opened again: the same copy
+        other = (await client.post(f"/cook/library/{ids[2]}", headers=auth)).json()
+        assert [d["id"] for d in (await client.get("/cook/ideas", headers=auth)).json()["dishes"]] == [other["id"]]  # unsaved copy replaced
+        await client.patch(f"/cook/ideas/{other['id']}", headers=auth, json={"saved": True})
+        await client.post(f"/cook/library/{ids[0]}", headers=auth)
+        assert len((await client.get("/cook/ideas", headers=auth)).json()["dishes"]) == 2  # the hearted one stays
+        assert (await client.post(f"/cook/library/{uuid.uuid4()}", headers=auth)).status_code == 404
+    finally:
+        await delete_accounts(email)
+        async with SessionLocal() as s:
+            await s.execute(delete(Recipe).where(Recipe.id.in_(ids)))
+            await s.commit()
+
+
+def test_choose_keeps_valid_picks_drops_figures_and_fills_by_code() -> None:
+    ids = [uuid.uuid4() for _ in range(20)]
+    raw = [(3, "  Dùng  cà chua sắp hỏng "), (3, "again"), (0, "none"), (99, "none"), (1, "Chỉ 15 phút"), (2, "Ít calo, giảm cân"), (4, "Canh rau bổ dưỡng")]
+    got = cook.choose(raw, ids)
+    assert got[:4] == [(ids[2], "Dùng cà chua sắp hỏng"), (ids[0], ""), (ids[1], ""), (ids[3], "")]  # a figure or a health word: no reason
+    assert [rid for rid, _ in got[4:]] == ids[4:15] and len(got) == cook.PICKS  # the code's order fills the rest
+    assert cook.choose([], ids[:4]) == [(rid, "") for rid in ids[:4]]
+
+
+class FakePicker:
+    def __init__(self, picks: list[tuple[int, str]] | Exception) -> None:
+        self.reply = picks
+        self.prompts: list[str] = []
+
+    async def picks(self, prompt: str) -> list[tuple[int, str]]:
+        self.prompts.append(prompt)
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        return self.reply
+
+
+async def test_ai_picks_from_the_library(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """User decisions 2026-12-20: the AI picks 15 of the code's best fits with a reason; the code's order without it."""
+    from app.core.rate_limit import Limit
+    from app.modules.advisory.interfaces import cook_router
+
+    email = f"p-{uuid.uuid4().hex[:10]}@example.com"
+    picker = FakePicker([(2, "Hợp với món canh bạn muốn"), (1, "Có 2 quả cà")])
+    monkeypatch.setattr(cook_router, "get_cook_writer", lambda: picker)
+    try:
+        r = await sign_up(client, {"full_name": "Pi", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        assert (await client.get("/cook/picks", headers=auth)).json() == {"items": [], "ask": None, "note": None, "stale": False}
+        await client.patch("/users/me/kitchen-profile", headers=auth, json={"daily_kcal_target": 1800, "diet": ["no pork"]})
+        ask = {"styles": ["soup"], "max_minutes": 30, "wish": "món canh chua"}
+        order = [c["recipe_id"] for c in (await client.get("/cook/library", headers=auth, params={"styles": ["soup"], "max_minutes": 30, "limit": 60})).json()["items"]]
+
+        got = (await client.post("/cook/picks", headers=auth, json=ask)).json()
+        ids = [c["recipe_id"] for c in got["items"]]
+        assert ids[:2] == [order[1], order[0]] and ids[2:] == order[2:15]
+        assert [c["reason"] for c in got["items"][:3]] == ["Hợp với món canh bạn muốn", "", ""]  # "2 quả": a figure, dropped
+        assert got["note"] is None and got["stale"] is False and got["ask"]["wish"] == "món canh chua"
+        prompt = picker.prompts[0]
+        assert '"món canh chua"' in prompt and "1800 kcal" in prompt and "no pork" in prompt and "soup or broth" in prompt
+        assert (await client.get("/cook/picks", headers=auth)).json() == got  # kept for the next visit
+
+        shelf = next(s["id"] for loc in (await client.get("/storage/locations", headers=auth)).json() for s in loc["sections"] if s["name"] == "Upper Shelf")
+        await client.post("/inventory/entries", headers=auth, json={"storage_section_id": shelf, "quantity": 1, "custom_name": "Bí", "unit": "pcs"})
+        assert (await client.get("/cook/picks", headers=auth)).json()["stale"] is True
+
+        order = [c["recipe_id"] for c in (await client.get("/cook/library", headers=auth, params={"styles": ["soup"], "max_minutes": 30, "limit": 60})).json()["items"]]
+        monkeypatch.setattr(cook_router, "PICK_ASKS", Limit(0, 60, "used up"))
+        limited = (await client.post("/cook/picks", headers=auth, json=ask)).json()
+        assert limited["note"] == "limit" and [c["recipe_id"] for c in limited["items"]] == order[:15] and limited["stale"] is False
+        monkeypatch.setattr(cook_router, "PICK_ASKS", Limit(10, 60, "used up"))
+        monkeypatch.setattr(cook_router, "get_cook_writer", lambda: FakePicker(RuntimeError("down")))
+        assert (await client.post("/cook/picks", headers=auth, json=ask)).json()["note"] == "failed"
+        monkeypatch.setattr(cook_router, "get_cook_writer", lambda: None)
+        assert (await client.post("/cook/picks", headers=auth, json=ask)).json()["note"] == "unavailable"
+        assert (await client.post("/cook/picks", headers=auth, json={**ask, "wish": "x" * 201})).status_code == 422
     finally:
         await delete_accounts(email)

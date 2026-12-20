@@ -17,7 +17,6 @@ from app.modules.advisory.infrastructure.models import (
     Recipe as RecipeRow,
 )
 from app.modules.identity.infrastructure.models import User
-from app.modules.inventory.infrastructure.models import FoodItem
 from app.modules.notification.infrastructure.models import Notification
 
 
@@ -119,12 +118,18 @@ class SqlAdvisoryRepository:
         return int(result.rowcount or 0)  # type: ignore[attr-defined]  # CursorResult of an UPDATE
 
     # Recipes ------------------------------------------------------------------------------------------------------
-    async def recipes(self) -> list[Recipe]:
-        rows = (await self.session.scalars(select(RecipeRow).order_by(RecipeRow.name))).all()
-        ing = (await self.session.execute(select(RecipeIngredient, FoodItem.name).join(FoodItem, RecipeIngredient.food_item_id == FoodItem.id))).all()
+    async def recipes(self, recipe_id: uuid.UUID | None = None) -> list[Recipe]:
+        """Every recipe, or only `recipe_id`'s."""
+        # Plain rows, not ORM objects: 12 000 ingredients took 0.7 s as objects (measured 2026-12-19)
+        ri = RecipeIngredient
+        query = select(RecipeRow).order_by(RecipeRow.name)
+        ing_query = select(ri.recipe_id, ri.food_item_id, ri.name, ri.quantity, ri.unit, ri.staple, ri.grams, ri.fdc_id)
+        if recipe_id is not None:
+            query, ing_query = query.where(RecipeRow.id == recipe_id), ing_query.where(ri.recipe_id == recipe_id)
+        rows = (await self.session.scalars(query)).all()
         by_recipe: dict[uuid.UUID, list[Ingredient]] = {}
-        for i, name in ing:
-            by_recipe.setdefault(i.recipe_id, []).append(Ingredient(i.food_item_id, name, i.quantity, i.unit))
+        for rid, food, name, quantity, unit, staple, grams, fdc_id in (await self.session.execute(ing_query)).all():
+            by_recipe.setdefault(rid, []).append(Ingredient(food, name, quantity, unit, staple, grams, fdc_id))
         return [
             Recipe(
                 id=r.id,
@@ -137,6 +142,11 @@ class SqlAdvisoryRepository:
                 base_servings=r.base_servings,
                 ingredients=by_recipe.get(r.id, []),
                 instructions=list(r.instructions),
+                source=r.source,
+                name_en=r.name_en,
+                image_url=r.image_url,
+                source_url=r.source_url,
+                nutrition=r.nutrition,
             )
             for r in rows
         ]

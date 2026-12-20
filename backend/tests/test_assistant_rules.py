@@ -3,6 +3,7 @@
 from app.modules.advisory.domain.assistant import (
     Cited,
     check_reply,
+    is_thinking,
     plain_history,
     visible_so_far,
 )
@@ -62,6 +63,21 @@ def test_citations_are_renumbered_and_unknown_ones_dropped() -> None:
     assert plain_history("Táo có 52 kcal [1].") == "Táo có 52 kcal."
 
 
+def test_several_sources_in_one_bracket_count_and_are_renumbered() -> None:
+    # Seen live 2026-12-20: "112 kcal đến 120 kcal [26, 28]" was dropped and "[25, 26]" reached the screen
+    text = "Táo có 52 kcal [2, 3]. Táo giữ 4-6 tuần [1; 3]."
+    reply = check_reply(text, [FK, FDC, HOME])
+    assert reply.removed == 0 and reply.text == "Táo có 52 kcal [2][3]. Táo giữ 4-6 tuần [1][3]." and reply.sources == [FK, FDC, HOME]
+    assert visible_so_far(text + "\n", [FK, FDC, HOME]) =="Táo có 52 kcal [2][3]. Táo giữ 4-6 tuần [1][3]."
+
+
+def test_a_dropped_storage_time_gets_the_storage_note() -> None:
+    # Seen live 2026-12-20: a storage question was told to use the Meals tab
+    assert "FoodKeeper chưa có thời hạn" in check_reply("Thịt gà để ngăn mát được 1-2 ngày.", []).text
+    assert check_reply("Chicken keeps 1-2 days.", []).text.startswith("USDA FoodKeeper has no cited storage time")
+    assert "USDA chưa có số liệu" in check_reply("Ức gà có 120 kcal.", []).text
+
+
 def test_fooddata_parser_keeps_known_nutrients_per_100_g() -> None:
     food = {
         "fdcId": 171688,
@@ -94,3 +110,14 @@ def test_a_list_that_lost_every_figure_loses_its_intro_and_says_why() -> None:
     assert reply.text.endswith("để app tính theo gram.") and reply.removed == 3
     english = check_reply("Here it is:\n- Energy: 110 kcal", [])
     assert english.text.startswith("USDA has no cited figures")
+
+
+def test_the_models_reasoning_is_told_from_an_answer() -> None:
+    leak = "User asks what can be cooked with ingredients in the kitchen (thịt gà).\nLooking at the menu for today"
+    assert is_thinking(leak, "Hôm nay nấu gì?")
+    assert is_thinking("Let's see what we can suggest here", "what can I cook?")
+    assert is_thinking("The dish fits the time they gave and the tools they have", "Hôm nay nấu gì?")
+    assert not is_thinking("Hôm nay thực đơn có canh chua cá lóc, nấu trong 30 phút.", "Hôm nay nấu gì?")
+    # English is fine when asked in English, or asked for
+    assert not is_thinking("Chicken keeps one to two days in the fridge, see the source.", "How long does chicken keep?")
+    assert not is_thinking("Chicken keeps one to two days in the fridge, see the source.", "Trả lời bằng tiếng Anh: thịt gà để bao lâu?")

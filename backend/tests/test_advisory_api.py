@@ -3,7 +3,7 @@ assistant model that calls the real tools (no Gemini)."""
 
 import json
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from datetime import date, timedelta
 from typing import Any, ClassVar
 
@@ -30,7 +30,7 @@ class FakeAssistant:
 
     seen: ClassVar[dict[str, Any]] = {}
 
-    async def run(self, system: str, history: list[tuple[str, str]], tools: list[dict[str, Any]], call: ToolCall) -> AsyncIterator[tuple[str, str]]:
+    async def run(self, system: str, history: list[tuple[str, str]], tools: list[dict[str, Any]], call: ToolCall) -> AsyncGenerator[tuple[str, str]]:
         FakeAssistant.seen = {"system": system, "history": history, "results": {}}
         steps: tuple[tuple[str, dict[str, Any]], ...] = (
             ("get_kitchen", {}),

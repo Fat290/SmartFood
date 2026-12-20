@@ -8,16 +8,17 @@ knows what is in the fridge); the conversation goes in as a summary of the older
 the agent may call tools for a few rounds; the guardrail checks the finished text."""
 
 import logging
+import re
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
-from dataclasses import dataclass, field
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Protocol
 
 from app.core.gemini import is_overloaded, is_rate_limited
 from app.modules.advisory.application.use_cases import (
     AdvisoryRepository,
-    suggest_recipes,
+    browse_recipes,
 )
 from app.modules.advisory.domain import assistant as guard
 from app.modules.advisory.domain.assistant import Cited, Reply
@@ -38,6 +39,7 @@ OVERLOADED = "The AI model is overloaded right now. Try again in a minute."
 FAILED = "The assistant could not answer this time. Try again."
 KITCHEN_MAX = 40  # foods listed to the model, most urgent first
 RECENT = 10  # messages sent verbatim; older ones reach the model as a summary (ChatStore.summary)
+_MENU_BUY = re.compile(r"^[^:]+: (.+) \(to buy: (.+)\)$")  # a menu_lines line: "today, dinner: Soup (to buy: Beef, Dill)"
 NUTRIENT_LABELS = {
     "energy_kcal": "energy", "protein": "protein", "fat": "fat", "saturated_fat": "saturated fat", "carbohydrate": "carbohydrate",
     "fiber": "fiber", "sugars": "sugars", "cholesterol": "cholesterol", "sodium": "sodium", "potassium": "potassium",
@@ -53,8 +55,10 @@ TOOLS: list[dict[str, Any]] = [
      "parameters": {"type": "object", "properties": {"food": {"type": "string", "description": "Food name in English, e.g. 'cooked rice', 'raw chicken'"}}, "required": ["food"]}},
     {"name": "lookup_nutrition", "description": "USDA FoodData Central nutrients per 100 g for one food. Required before stating any nutrient amount.",
      "parameters": {"type": "object", "properties": {"food": {"type": "string", "description": "Specific English name with its state, e.g. 'chicken breast raw', 'rice white cooked', 'egg whole raw'"}}, "required": ["food"]}},
-    {"name": "suggest_recipes", "description": "Recipes from the app's recipe book that use what the user has, food to use soon first, with what is missing.",
-     "parameters": {"type": "object", "properties": {"max_minutes": {"type": "integer", "description": "Longest preparation time, if the user gave one"}}}},
+    {"name": "suggest_recipes", "description": "Recipes from the app's recipe book (about 1,300 dishes, the user's allergens left out): those using food to use soon and what the user has first, with what is missing; or the dishes named like `query`.",
+     "parameters": {"type": "object", "properties": {
+         "query": {"type": "string", "description": "A dish name to look up, in Vietnamese or English, if the user named one"},
+         "max_minutes": {"type": "integer", "description": "Longest preparation time, if the user gave one"}}}},
     {"name": "get_shopping_list", "description": "The user's open shopping list.", "parameters": {"type": "object", "properties": {}}},
     {"name": "propose_shopping_items", "description": "Offer to add foods to the shopping list. The app shows a button; nothing is added until the user taps it.",
      "parameters": {"type": "object", "properties": {"items": {"type": "array", "items": {"type": "string"}, "description": "Food names in the user's language"}}, "required": ["items"]}},
@@ -78,7 +82,7 @@ class AssistantModel(Protocol):
         history: list[tuple[str, str]],
         tools: list[dict[str, Any]],
         call: ToolCall,
-    ) -> AsyncIterator[tuple[str, str]]: ...
+    ) -> AsyncGenerator[tuple[str, str]]: ...
 
     async def summarize(self, previous: str, turns: list[tuple[str, str]]) -> str: ...
 
@@ -132,6 +136,7 @@ class Toolbox:
     spoiled: dict[str, str] = field(default_factory=dict)  # name -> state, for the fixed notice (rule 1)
     retriever: Retriever | None = None
     menu: list[str] = field(default_factory=list)  # the week menu's coming meals, one line each
+    missing: dict[str, list[str]] = field(default_factory=dict)  # dish -> food to buy, from the recipe tool
     _stock: list[Entry] | None = None
 
     def cite(self, source: Cited) -> int:
@@ -233,19 +238,24 @@ class Toolbox:
 
     async def _suggest_recipes(self, args: dict[str, Any]) -> str:
         minutes = args.get("max_minutes")
-        found = await suggest_recipes(
-            self.advisory, self.entries, self.household_id, self.today,
-            equipment=set(self.profile.get("equipment") or []), styles=set(),
+        query = str(args.get("query") or "").strip()[:80]
+        found = await browse_recipes(
+            self.advisory, self.entries, self.household_id, self.today, query=query,
+            equipment=set(self.profile.get("equipment") or []),
             max_minutes=int(minutes) if isinstance(minutes, int | float) and minutes > 0 else None,
-            servings=int(self.profile.get("household_size") or 2), prioritize_expiring=True,
+            allergies=list(self.profile.get("allergies") or []),
         )  # fmt: skip
         if not found:
-            return "No recipe in the app's recipe book fits the user's tools and time."
+            if query:
+                return f"The app's recipe book has no dish named {query!r} that fits the user's tools, time and allergens."
+            return "No recipe in the app's recipe book fits the user's tools, time and allergens."
         lines = []
         for s in found[:3]:
             have = [u.ingredient.name + (" (use soon)" if u.use_soon else "") for u in s.uses if u.entry_id]
             missing = [u.ingredient.name for u in s.uses if not u.entry_id]
-            steps = " ".join(s.recipe.instructions[:6])
+            if missing:
+                self.missing[s.recipe.name] = missing
+            steps =" ".join(s.recipe.instructions if query else s.recipe.instructions[:6])  # all steps for a named dish
             lines.append(f"{s.recipe.name}: {s.recipe.prep_time_minutes} min, {s.match_percentage}% of the ingredients at home; "
                          f"have: {', '.join(have) or 'none'}; missing: {', '.join(missing) or 'none'}. Steps: {steps}")  # fmt: skip
         n = self.cite(Cited("recipes", "recipes", "App recipe book", "\n".join(lines)))
@@ -257,6 +267,20 @@ class Toolbox:
             return "The shopping list is empty."
         n = self.cite(Cited("shopping", "shopping", "Your shopping list", ", ".join(names)))
         return f"Source [{n}] Your shopping list: " + ", ".join(names)
+
+    async def offer_missing(self, reply: str) -> None:
+        """The button the model forgot (2026-12-20: it asked "add the missing food?" and proposed nothing): the food
+        still to buy for each dish the reply names, from the recipe tool and the week menu."""
+        if any(a["type"] == "shopping" for a in self.actions):
+            return
+        missing = dict(self.missing)
+        for line in self.menu:
+            if m := _MENU_BUY.match(line):
+                missing.setdefault(m[1], m[2].split(", "))
+        said = reply.lower()
+        items = list(dict.fromkeys(i for dish, need in missing.items() if dish.lower() in said for i in need))
+        if items:
+            await self._propose_shopping_items({"items": items})
 
     async def _propose_shopping_items(self, args: dict[str, Any]) -> str:
         items = _clean(args.get("items"), 10, 80)
@@ -320,18 +344,43 @@ async def answer(
     """One reply: streams ("delta", text) / ("tool", name) while the model works, then the checked reply as Done.
     The deltas are the checked finished sentences only (guard.visible_so_far), never the model's raw text.
     A quota or overload error becomes ("error", message) instead of an exception."""
-    text = shown = ""
+    text = ""
     try:
         system = with_context(system, await toolbox.call("get_kitchen", {}), summary)
-        async for kind, value in model.run(system, [*history, ("user", question)], TOOLS, toolbox.call):
-            if kind != "delta":
-                yield kind, value
-                continue
-            text += value
-            now = guard.visible_so_far(text, toolbox.sources)
-            if len(now) > len(shown) and now.startswith(shown):
-                yield "delta", now[len(shown) :]
-                shown = now
+        for attempt in range(2):
+            # Nothing is shown until the start is judged: a reply that opens with the model's reasoning is cut off
+            # and asked again once, its proposals dropped.
+            text = shown = ""
+            judged = leaked = False
+            stream = model.run(system, [*history, ("user", question)], TOOLS, toolbox.call)
+            try:
+                async for kind, value in stream:
+                    if kind != "delta":
+                        yield kind, value
+                        continue
+                    text += value
+                    if not judged:
+                        start = text.strip()
+                        if len(start.split()) < guard.THINKING_WORDS and "\n" not in start:
+                            continue
+                        leaked = guard.is_thinking(text, question)
+                        if leaked:
+                            break
+                        judged = True
+                    now = guard.visible_so_far(text, toolbox.sources)
+                    if len(now) > len(shown) and now.startswith(shown):
+                        yield "delta", now[len(shown) :]
+                        shown = now
+            finally:
+                await stream.aclose()
+            if not (leaked or (not judged and guard.is_thinking(text, question))):
+                break
+            log.warning("Assistant reply began with the model's reasoning (attempt %d): %.120r", attempt + 1, text)
+            toolbox.actions.clear()
+            toolbox.missing.clear()
+        else:
+            yield "error", FAILED
+            return
     except Exception as exc:
         if is_rate_limited(exc):
             yield "error", BUSY
@@ -342,7 +391,10 @@ async def answer(
             yield "error", FAILED
         return
     reply = guard.check_reply(text, toolbox.sources)
-    notices = [{"food": name, "state": state} for name, state in toolbox.spoiled.items()]
+    await toolbox.offer_missing(reply.text)
+    if not any(a.get("type") == "shopping" for a in toolbox.actions):
+        reply = replace(reply, text=guard.without_shopping_question(reply.text))
+    notices =[{"food": name, "state": state} for name, state in toolbox.spoiled.items()]
     yield Done(reply, toolbox.actions, notices)
 
 

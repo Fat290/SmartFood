@@ -1,8 +1,12 @@
 """Use-first recipe ranking (UC7), plain Python. Spoiled food never counts as an ingredient at home."""
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
+
+from app.modules.advisory.domain.shelf_life import plain
 
 USE_SOON_DAYS = 3
 URGENT_WEIGHT = 30  # one use-soon ingredient outweighs ~a third of the ingredient match
@@ -11,10 +15,13 @@ MIN_MATCH = 50  # below half the ingredients at home a recipe is not suggested
 
 @dataclass(frozen=True)
 class Ingredient:
-    food_item_id: uuid.UUID
+    food_item_id: uuid.UUID | None  # None: not in the catalogue, matched by name only
     name: str
     quantity: Decimal | None
     unit: str | None
+    staple: bool = False  # salt, fish sauce, oil...: assumed at home, left out of the match (user decision 2026-12-19)
+    grams: Decimal | None = None  # for the whole recipe (base_servings)
+    fdc_id: int | None = None  # its USDA FoodData Central row, if one matched on import
 
 
 @dataclass(frozen=True)
@@ -29,6 +36,11 @@ class Recipe:
     base_servings: int
     ingredients: list[Ingredient]
     instructions: list[str]
+    source: str = "seed"  # seed, themealdb, bachhoaxanh, gemini (scripts.import_recipes)
+    name_en: str | None = None
+    image_url: str | None = None
+    source_url: str | None = None
+    nutrition: dict[str, Any] | None = None  # one serving, from USDA rows; None when they do not cover the dish
 
 
 @dataclass(frozen=True)
@@ -70,16 +82,18 @@ def _fits(r: Recipe, equipment: set[str], styles: set[str], max_minutes: int | N
     )
 
 
-def _match(r: Recipe, usable: dict[uuid.UUID, Stock], servings: int, prioritize_expiring: bool) -> Suggestion | None:
-    """The recipe scored against what is usable, or None below MIN_MATCH."""
+def _match(r: Recipe, usable: dict[uuid.UUID | str, Stock], servings: int, prioritize_expiring: bool, min_match: int = MIN_MATCH) -> Suggestion | None:
+    """The recipe scored against what is usable, or None below `min_match` (or with no fresh ingredient at all)."""
     uses = []
     for ing in r.ingredients:
-        have = usable.get(ing.food_item_id)
+        if ing.staple:
+            continue
+        have = (usable.get(ing.food_item_id) if ing.food_item_id else None) or usable.get(name_key(ing.name))
         uses.append(Use(ing, have.entry_id if have else None, bool(have and _use_soon(have))))
     if not uses:
         return None
     match = round(100 * sum(u.entry_id is not None for u in uses) / len(uses))
-    if match < MIN_MATCH:
+    if match < min_match:
         return None
     urgent = sum(u.use_soon for u in uses)
     return Suggestion(r, match, match + (URGENT_WEIGHT * urgent if prioritize_expiring else 0), uses, servings)
@@ -89,12 +103,24 @@ def _best_first(found: list[Suggestion]) -> list[Suggestion]:
     return sorted(found, key=lambda s: (-s.match_score, s.recipe.prep_time_minutes, s.recipe.name))
 
 
-def _usable(stock: list[Stock]) -> dict[uuid.UUID, Stock]:
-    """One entry per food, the most urgent first. Rule 1: Rotten is discarded, so it is never "at home" for a recipe."""
-    usable: dict[uuid.UUID, Stock] = {}
+def name_key(name: str) -> str:
+    """A food name as matched against the kitchen: lower case, single spaces, no diacritics."""
+    return " ".join(plain(name).lower().split())
+
+
+def _usable(stock: list[Stock]) -> dict[uuid.UUID | str, Stock]:
+    """One entry per food, the most urgent first, found by catalogue id or by its name (typed-in food has no id).
+    Rule 1: Rotten is discarded, so it is never "at home" for a recipe.
+    shortcut: names match only when equal without diacritics ("sườn non" is not "sườn non heo"); match by word if
+    imported recipes are seldom suggested."""
+    usable: dict[uuid.UUID | str, Stock] = {}
     for s in sorted(stock, key=lambda s: (not _use_soon(s), s.days_left if s.days_left is not None else 10**6)):
-        if s.food_item_id and s.freshness != "Rotten":
+        if s.freshness == "Rotten":
+            continue
+        if s.food_item_id:
             usable.setdefault(s.food_item_id, s)
+        if s.name:
+            usable.setdefault(name_key(s.name), s)
     return usable
 
 
@@ -112,6 +138,38 @@ def suggest(
     usable = _usable(stock)
     found = [m for r in recipes if _fits(r, equipment, styles, max_minutes) and (m := _match(r, usable, servings, prioritize_expiring))]
     return _best_first(found)[:limit]
+
+
+VIETNAMESE = ("bachhoaxanh", "gemini")  # sources of Vietnamese dishes; TheMealDB's are translated, not Vietnamese
+
+
+def browse(
+    recipes: list[Recipe],
+    stock: list[Stock],
+    *,
+    query: str,
+    equipment: set[str],
+    styles: set[str],
+    max_minutes: int | None,
+    vietnamese: bool,
+    allergic: Callable[[str], bool],
+) -> list[Suggestion]:
+    """The recipe library of the Cook tab (user decision 2026-12-19): every imported recipe that fits, whether or not the
+    kitchen has its food, those using food to use soon first, then the share at home, then the quickest. `query`
+    matches the name in either language without diacritics; `allergic(name)` drops a recipe naming an allergen."""
+    usable = _usable(stock)
+    key = name_key(query)
+    found = []
+    for r in recipes:
+        if r.source == "seed" or (vietnamese and r.source not in VIETNAMESE) or not _fits(r, equipment, styles, max_minutes):
+            continue
+        if key and key not in name_key(r.name) and key not in name_key(r.name_en or ""):
+            continue
+        if allergic(r.name) or any(allergic(i.name) for i in r.ingredients):
+            continue
+        if m := _match(r, usable, r.base_servings, True, min_match=0):
+            found.append(m)
+    return sorted(found, key=lambda s: (-sum(u.use_soon for u in s.uses), -s.match_percentage, s.recipe.prep_time_minutes, s.recipe.name))
 
 
 def _plannable(s: Stock, day: int, claimed: set[uuid.UUID]) -> bool:

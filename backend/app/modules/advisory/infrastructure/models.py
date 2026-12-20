@@ -56,6 +56,14 @@ class Recipe(UUIDPk, Base):
     # Meal styles of the Recipe Wizard (quick, light, soup, stirfry, snack) and the servings the quantities are for
     styles: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     base_servings: Mapped[int] = mapped_column(server_default=text("2"))
+    # Where it comes from (user decision 2026-12-19, scripts.import_recipes): seed, themealdb, bachhoaxanh, gemini
+    source: Mapped[str] = mapped_column(String(20), server_default=text("'seed'"))
+    source_url: Mapped[str | None] = mapped_column(Text)
+    name_en: Mapped[str | None] = mapped_column(String(160))
+    image_url: Mapped[str | None] = mapped_column(Text)
+    # One serving, summed in code from USDA FoodData Central rows (never written by an LLM):
+    # {"per_serving": {"energy_kcal": [412.0, "kcal"], ...}, "matched_grams": 610.0, "total_grams": 655.0}
+    nutrition: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))  # SQL NULL, not JSON null
 
 
 class RecipeIngredient(UUIDPk, Base):
@@ -66,9 +74,14 @@ class RecipeIngredient(UUIDPk, Base):
     )
 
     recipe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("recipes.id", ondelete="CASCADE"), index=True)
-    food_item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("food_items.id", ondelete="RESTRICT"), index=True)
+    # A catalogue food when one matches; otherwise only `name` (most imported ingredients are not in the catalogue)
+    food_item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("food_items.id", ondelete="RESTRICT"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
     quantity: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     unit: Mapped[str | None] = mapped_column(String(20))
+    staple: Mapped[bool] = mapped_column(server_default=text("false"))  # seasoning assumed at home: not counted in a match
+    grams: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    fdc_id: Mapped[int | None] = mapped_column(ForeignKey("nutrition_foods.fdc_id", ondelete="SET NULL"))  # its USDA row
 
 
 class FoodKnowledgeChunk(UUIDPk, Base):
@@ -195,6 +208,20 @@ class ShoppingIdea(UUIDPk, Base):
     created_at: Mapped[datetime] = created_at()
 
 
+class CookPick(Base):
+    """The library dishes the AI picked for one user's last ask in the Cook tab (user decision 2026-12-20), best first,
+    each with its one-line reason; replaced by the next ask. `note` says why the code's order stands in for the AI."""
+
+    __tablename__ = "cook_picks"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    picks: Mapped[list[dict[str, str]]] = mapped_column(JSONB)  # [{"recipe_id": ..., "reason": ...}]
+    ask: Mapped[dict[str, Any]] = mapped_column(JSONB)  # the choices it was made for, to ask again
+    stock_key: Mapped[str] = mapped_column(String(32))
+    note: Mapped[str | None] = mapped_column(String(12))  # unavailable | limit | failed; None: picked by the AI
+    created_at: Mapped[datetime] = created_at()
+
+
 class CookIdea(UUIDPk, Base):
     """A dish the AI proposed one user cook from their kitchen (Cook tab, 2026-12-05; domain/cook.py checks it).
     A new batch replaces the dishes not saved with the heart; `stock_key` is the kitchen it was made for, so the app
@@ -217,6 +244,8 @@ class CookIdea(UUIDPk, Base):
     stock_key: Mapped[str] = mapped_column(String(32))
     position: Mapped[int] = mapped_column(server_default=text("0"))  # the model's order within its batch
     created_at: Mapped[datetime] = created_at()
+    # Copied from the recipe library when the user opened it (2026-12-19); its photo, link and figures are read there
+    recipe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("recipes.id", ondelete="SET NULL"))
 
 
 PLAN_SLOTS = ("breakfast", "lunch", "dinner")

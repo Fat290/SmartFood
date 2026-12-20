@@ -5,10 +5,10 @@ import asyncio
 import logging
 import uuid
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Header, UploadFile
+from fastapi import APIRouter, File, Header, Query, UploadFile
 from pydantic import BaseModel, Field
 
 from app.core.config import settings
@@ -17,8 +17,10 @@ from app.core.exceptions import NotFound, PayloadTooLarge, TooManyRequests, Unav
 from app.core.gemini import is_overloaded, is_rate_limited
 from app.core.rate_limit import Limit
 from app.modules.advisory.domain import cook, meals
-from app.modules.advisory.domain.recipes import Stock
+from app.modules.advisory.domain.recipes import VIETNAMESE, Stock, Suggestion, browse
+from app.modules.advisory.domain.shopping_ideas import _allergic
 from app.modules.advisory.infrastructure.cook_ai import (
+    PICK_PROMPT,
     PROMPT,
     TONIGHT,
     get_cook_writer,
@@ -26,6 +28,9 @@ from app.modules.advisory.infrastructure.cook_ai import (
 )
 from app.modules.advisory.infrastructure.cook_repository import SqlCookRepository, _dish
 from app.modules.advisory.infrastructure.meal_repository import SqlMealRepository
+from app.modules.advisory.infrastructure.models import CookPick
+from app.modules.advisory.infrastructure.plan_repository import SqlPlanRepository
+from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.advisory.interfaces.meal_schemas import (
     DishDraftRead,
     DraftIngredientRead,
@@ -43,6 +48,7 @@ from app.modules.recognition.infrastructure.images import clean_image
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/cook", tags=["cook"])
 ASKS = Limit(20, 24 * 3600, "You have asked for today's dishes many times; try again tomorrow")
+PICK_ASKS = Limit(10, 24 * 3600, "AI picks used up for today")  # 10 a day per user (user decision 2026-12-20)
 
 Style = Literal["soup", "stirfry", "braise", "steam", "grill", "salad", "rice_noodle", "other"]
 # What the user asks for this time (step 2 of the Cook tab), as the model is told it
@@ -75,6 +81,51 @@ class CookDishRead(BaseModel):
     steps: list[str]
     saved: bool = Field(..., description="Kept with the heart: survives new batches")
     photo_url: str | None = Field(..., description="The user's photo once cooked")
+    recipe_id: uuid.UUID | None = Field(None, description="The library recipe it was copied from; null: written by the AI")
+    image_url: str | None = Field(None, description="The library recipe's photo, from its source")
+    source_url: str | None = Field(None, description="Where the library recipe comes from")
+    nutrition: dict[str, list[float | str]] | None = Field(
+        None, description="One serving of the library recipe, summed from USDA FoodData Central rows: {nutrient: [amount, unit]}; null: not enough data"
+    )
+
+
+class LibraryCardRead(BaseModel):
+    recipe_id: uuid.UUID
+    name: str
+    style: Style = Field(..., description="Picks the card's icon and colour when there is no photo")
+    image_url: str | None
+    minutes: int = Field(..., description="Total time, preparation included")
+    servings: int = Field(..., description="People the recipe is written for")
+    vietnamese: bool = Field(..., description="A Vietnamese dish (Bách hoá Xanh or written for the app), not a translated one")
+    have: int = Field(..., description="Fresh ingredients at home now (seasonings left out)")
+    need: int = Field(..., description="Fresh ingredients the recipe takes")
+    use_soon: int = Field(..., description="Of those at home, how many should be used soon")
+    kcal: float | None = Field(..., description="One serving's energy from USDA rows; null: not enough data")
+
+
+class LibraryRead(BaseModel):
+    items: list[LibraryCardRead]
+    total: int = Field(..., description="Recipes that fit, for paging")
+
+
+class PickAsk(BaseModel):
+    equipment: list[Equipment] | None = Field(None, description="Tools for this meal; null: those in the kitchen profile")
+    styles: list[Wanted] = Field(default_factory=list, max_length=2, description="Kinds of dish wanted this time; empty: any")
+    max_minutes: int | None = Field(None, ge=10, le=240, description="Longest total time; null: any")
+    wish: str = Field("", max_length=200, description="What the user feels like eating, in their own words")
+
+
+class PickCardRead(LibraryCardRead):
+    reason: str = Field(..., description="The AI's one line on why it suits the user now; empty: none")
+
+
+class PicksRead(BaseModel):
+    items: list[PickCardRead] = Field(..., description="Best first; empty: nothing asked yet or nothing fits")
+    ask: PickAsk | None = Field(..., description="The choices they were picked for (to ask again); null: never asked")
+    note: Literal["unavailable", "limit", "failed"] | None = Field(
+        ..., description="Why the code's order stands in for the AI: not set up, today's picks used up, the AI failed; null: picked by the AI"
+    )
+    stale: bool = Field(..., description="The kitchen changed (food added, used up or changed state) since they were picked")
 
 
 class CookIdeasRead(BaseModel):
@@ -116,8 +167,8 @@ def _read(d: cook.Dish, kitchen: cook.Kitchen) -> CookDishRead:
     assert d.id is not None
     return CookDishRead(
         id=d.id, name=d.name, style=d.style, minutes=d.minutes, servings=d.servings, summary=d.summary, steps=d.steps,  # type: ignore[arg-type]
-        saved=d.saved, photo_url=d.photo_url,
-        ingredients=[ingredient_read(c) for c in cook.check(d, kitchen)],
+        saved=d.saved, photo_url=d.photo_url, recipe_id=d.recipe_id, image_url=d.image_url, source_url=d.source_url,
+        nutrition=(d.nutrition or {}).get("per_serving"), ingredients=[ingredient_read(c) for c in cook.check(d, kitchen)],
     )  # fmt: skip
 
 
@@ -209,6 +260,160 @@ async def ask_cook_ideas(
     return await _ideas(session, user_id, kitchen)
 
 
+@router.get("/library", response_model=LibraryRead)
+async def list_library(
+    session: SessionDep,
+    household_id: CurrentHouseholdId,
+    user_id: CurrentUserId,
+    q: Annotated[str, Query(max_length=80, description="Part of the name, either language, diacritics optional")] = "",
+    equipment: Annotated[list[Equipment] | None, Query(description="Tools for this meal; none given: those in the kitchen profile")] = None,
+    styles: Annotated[list[Wanted], Query(max_length=2, description="Kinds of dish wanted; empty: any")] = [],  # noqa: B006  # FastAPI copies query defaults
+    max_minutes: Annotated[int | None, Query(ge=10, le=240, description="Longest total time; null: any")] = None,
+    vietnamese: Annotated[bool, Query(description="Only Vietnamese dishes")] = False,
+    limit: Annotated[int, Query(ge=1, le=60)] = 24,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> LibraryRead:
+    """The recipe library (user decision 2026-12-19, in place of the AI's six dishes): recipes that fit this meal's
+    tools, kinds and time, those using food to use soon first, then the share of their fresh food at home (seasonings
+    left out), spoiled food never at home. Recipes naming one of the user's allergies are left out."""
+    found, _, _ = await _browse(session, user_id, household_id, PickAsk(equipment=equipment, styles=styles, max_minutes=max_minutes), q, vietnamese)
+    return LibraryRead(total=len(found), items=[_card(s) for s in found[offset : offset + limit]])
+
+
+async def _browse(
+    session: SessionDep, user_id: uuid.UUID, household_id: uuid.UUID, ask: PickAsk, q: str = "", vietnamese: bool = False
+) -> tuple[list[Suggestion], cook.Kitchen, KitchenProfile]:
+    user = await session.get(User, user_id)
+    profile = KitchenProfile.model_validate(user.kitchen_profile if user else {})
+    kitchen = await _kitchen(session, household_id)
+    found = browse(
+        await SqlAdvisoryRepository(session).recipes(), kitchen.stock, query=q, equipment=set(ask.equipment if ask.equipment is not None else profile.equipment),
+        styles=set(ask.styles), max_minutes=ask.max_minutes, vietnamese=vietnamese, allergic=lambda name: _allergic(name, list(profile.allergies)),
+    )  # fmt: skip
+    return found, kitchen, profile
+
+
+def _card(s: Suggestion) -> LibraryCardRead:
+    return LibraryCardRead(
+        recipe_id=s.recipe.id, name=s.recipe.name, style=cook.from_recipe(s.recipe).style, image_url=s.recipe.image_url,  # type: ignore[arg-type]
+        minutes=s.recipe.prep_time_minutes, servings=s.recipe.base_servings, vietnamese=s.recipe.source in VIETNAMESE,
+        have=sum(u.entry_id is not None for u in s.uses), need=len(s.uses), use_soon=sum(u.use_soon for u in s.uses),
+        kcal=_kcal(s),
+    )  # fmt: skip
+
+
+def _kcal(s: Suggestion) -> float | None:
+    return ((s.recipe.nutrition or {}).get("per_serving", {}).get("energy_kcal") or [None])[0]
+
+
+async def _picks(session: SessionDep, user_id: uuid.UUID, household_id: uuid.UUID) -> PicksRead:
+    row = await session.get(CookPick, user_id)
+    if row is None:
+        return PicksRead(items=[], ask=None, note=None, stale=False)
+    ask = PickAsk.model_validate(row.ask)
+    found, kitchen, _ = await _browse(session, user_id, household_id, ask)
+    fits = {s.recipe.id: s for s in found}  # a recipe gone or no longer fitting (a new allergy) is left out
+    return PicksRead(
+        items=[PickCardRead(**_card(fits[rid]).model_dump(), reason=p["reason"]) for p in row.picks if (rid := uuid.UUID(p["recipe_id"])) in fits],
+        ask=ask, note=row.note, stale=row.stock_key != cook.stock_key(kitchen.stock),  # type: ignore[arg-type]
+    )  # fmt: skip
+
+
+@router.get("/picks", response_model=PicksRead)
+async def list_cook_picks(session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId) -> PicksRead:
+    """The dishes picked for the user's last ask, checked against the kitchen now."""
+    return await _picks(session, user_id, household_id)
+
+
+@router.post("/picks", response_model=PicksRead)
+async def pick_cook_dishes(
+    body: PickAsk, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId, accept_language: str | None = Header(None)
+) -> PicksRead:
+    """The AI picks 15 of the library's best fits by code (tools, kinds, time, allergies; use-soon food first) for this
+    user: what they wish for, their kitchen, diet and tastes, the dishes they hearted, ate lately or planned, and the
+    energy left today. It only chooses and gives a reason; names and figures stay the library's. Without the AI, over
+    10 asks a day or on a failure the code's order stands, with a note saying why (user decisions 2026-12-20)."""
+    found, kitchen, profile = await _browse(session, user_id, household_id, body)
+    candidates = found[: cook.CANDIDATES]
+    writer = get_cook_writer()
+    note: Literal["unavailable", "limit", "failed"] | None = None
+    raw: list[tuple[int, str]] = []
+    if writer is None:
+        note = "unavailable"
+    elif candidates:
+        try:
+            PICK_ASKS.hit(str(user_id))
+            prompt = await _pick_prompt(session, user_id, household_id, body, candidates, kitchen, profile, accept_language)
+            raw = await asyncio.wait_for(writer.picks(prompt), timeout=settings.inference_timeout_seconds * 2)
+        except TooManyRequests:
+            note = "limit"
+        except Exception as exc:
+            log.exception("Cook picks failed")
+            note = "limit" if is_rate_limited(exc) else "failed"
+    values = {
+        "picks": [{"recipe_id": str(rid), "reason": why} for rid, why in cook.choose(raw, [s.recipe.id for s in candidates])],
+        "ask": body.model_dump(mode="json"), "stock_key": cook.stock_key(kitchen.stock), "note": note,
+    }  # fmt: skip
+    row = await session.get(CookPick, user_id)
+    if row is None:
+        session.add(CookPick(user_id=user_id, **values))
+    else:
+        for key, value in values.items():
+            setattr(row, key, value)
+    await session.commit()
+    return await _picks(session, user_id, household_id)
+
+
+async def _pick_prompt(
+    session: SessionDep, user_id: uuid.UUID, household_id: uuid.UUID, ask: PickAsk, candidates: list[Suggestion], kitchen: cook.Kitchen,
+    profile: KitchenProfile, language: str | None,
+) -> str:
+    """What the AI is told. Body data never goes (CLAUDE.md §1b): only the kcal left today, from the user's own target."""
+    today = date.today()
+    liked = [d.name for d in await SqlCookRepository(session).all(user_id) if d.saved]
+    meal_repo = SqlMealRepository(session)
+    eaten = [m.dish_name for m in await meal_repo.eaten(user_id, 10)]
+    planned = [m.dish.name for m in await SqlPlanRepository(session, household_id).between(today, today + timedelta(days=6)) if not m.cooked]
+    left = None
+    if profile.daily_kcal_target:
+        left = profile.daily_kcal_target - sum(float((m.totals.get("energy_kcal") or [0])[0]) for m in await meal_repo.day(user_id, today))
+    about = {
+        "What they feel like eating now": f'"{ask.wish}"' if ask.wish.strip() else "nothing written",
+        "Kinds of dish asked": ", ".join(WANTED[s] for s in ask.styles) or "any",
+        "Diet rules and goals": ", ".join([*profile.diet, *profile.goals]) or "none",
+        "Usual tastes": ", ".join(profile.tastes) or "none",
+        "Dishes they liked": ", ".join(liked[:10]) or "none",
+        "Eaten lately": ", ".join(eaten) or "none",
+        "Planned for the coming days": ", ".join(planned[:14]) or "none",
+        "Energy left today": f"{max(0, round(left))} kcal" if left is not None else "unknown",
+    }
+    recipes = "\n".join(
+        f"{n}. {s.recipe.name} | {s.recipe.prep_time_minutes} min | {sum(u.entry_id is not None for u in s.uses)}/{len(s.uses)} | "
+        f"{', '.join(u.ingredient.name for u in s.uses if u.use_soon) or 'no'} | {round(k) if (k := _kcal(s)) else '?'}"
+        for n, s in enumerate(candidates, start=1)
+    )
+    return PICK_PROMPT.format(
+        count=cook.PICKS, language="Vietnamese" if (language or "").lower().startswith("vi") else "English",
+        profile="\n".join(f"- {k}: {v}" for k, v in about.items()), kitchen=kitchen_text(cook.usable(kitchen.stock)[:60], kitchen.quantities), recipes=recipes,
+    )  # fmt: skip
+
+
+@router.post("/library/{recipe_id}", response_model=CookDishRead)
+async def open_library_recipe(recipe_id: uuid.UUID, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId) -> CookDishRead:
+    """The user's copy of a library recipe, checked against the kitchen like an AI dish, so the heart, the week menu
+    and "cooked" work the same. Opening another recipe replaces a copy that was not saved, as a new batch did."""
+    recipe = next((r for r in await SqlAdvisoryRepository(session).recipes(recipe_id) if r.source != "seed"), None)
+    if recipe is None:
+        raise NotFound("Recipe not found")
+    kitchen = await _kitchen(session, household_id)
+    repo = SqlCookRepository(session)
+    row, dropped = await repo.copy_of(user_id, cook.from_recipe(recipe), cook.stock_key(kitchen.stock))
+    await repo.commit()
+    for url in dropped:
+        await _drop_photo(url)
+    return _read((await repo.dishes([row]))[0], kitchen)
+
+
 @router.patch("/ideas/{idea_id}", response_model=CookDishRead)
 async def save_cook_idea(idea_id: uuid.UUID, body: CookSave, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId) -> CookDishRead:
     """Keep a dish with the heart (it survives new batches), or let it go."""
@@ -218,7 +423,7 @@ async def save_cook_idea(idea_id: uuid.UUID, body: CookSave, session: SessionDep
         raise NotFound("Dish not found")
     row.saved = body.saved
     await repo.commit()
-    return _read(_dish(row), await _kitchen(session, household_id))
+    return _read((await repo.dishes([row]))[0], await _kitchen(session, household_id))
 
 
 @router.post("/ideas/{idea_id}/photo", response_model=CookDishRead)
@@ -245,7 +450,7 @@ async def upload_cook_photo(
     await repo.commit()
     if old:
         await _drop_photo(old)
-    return _read(_dish(row), await _kitchen(session, household_id))
+    return _read((await repo.dishes([row]))[0], await _kitchen(session, household_id))
 
 
 async def _drop_photo(url: str) -> None:

@@ -106,6 +106,24 @@ async def test_body_data_is_kept_for_its_owner_alone(client: httpx.AsyncClient, 
         assert (await client.put("/users/me/body", headers=auth, json=wrong)).status_code == 422, wrong
 
 
+async def test_a_new_account_is_asked_its_profile_once(client: httpx.AsyncClient, me: tuple[str, dict[str, str]]) -> None:  # noqa: F811
+    _, auth = me
+    assert (await client.get("/users/me", headers=auth)).json()["onboarded"] is False
+    assert (await client.patch("/users/me", headers=auth, json={"onboarded": True})).json()["onboarded"] is True
+    assert (await client.get("/users/me", headers=auth)).json()["onboarded"] is True
+
+
+async def test_the_kcal_preview_stores_nothing(client: httpx.AsyncClient, me: tuple[str, dict[str, str]]) -> None:  # noqa: F811
+    _, auth = me
+    figures = {"height_cm": 170, "weight_kg": 65, "birth_year": 1990, "sex": "male", "activity": "light"}
+    r = await client.post("/users/me/body/kcal", headers=auth, json=figures)
+    assert r.status_code == 200 and r.json()["lose"] < r.json()["keep"] < r.json()["gain"]
+    assert (await client.get("/users/me/body", headers=auth)).json()["height_cm"] is None
+    assert (await client.post("/users/me/body/kcal", headers=auth, json={"height_cm": 170})).json() is None
+    young = {**figures, "birth_year": date.today().year - 16}
+    assert (await client.post("/users/me/body/kcal", headers=auth, json=young)).json() is None
+
+
 async def test_avatar_is_a_small_square_without_metadata(
     client: httpx.AsyncClient, me: tuple[str, dict[str, str]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path  # noqa: F811
 ) -> None:

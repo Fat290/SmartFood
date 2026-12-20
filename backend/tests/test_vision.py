@@ -17,6 +17,7 @@ from app.core import gemini as core_gemini
 from app.core.db import SessionLocal
 from app.core.exceptions import InvalidInput, NotFound
 from app.main import app
+from app.modules.advisory.domain.shelf_life import FoodKeeperRecord, find_foods
 from app.modules.inventory.domain.entities import CatalogItem
 from app.modules.recognition.domain import rules
 from app.modules.recognition.domain.entities import Box, DetectedFood, Freshness
@@ -361,6 +362,55 @@ async def test_merged_detections_become_one_entry(client: httpx.AsyncClient) -> 
         await delete_accounts(email)
 
 
+async def test_items_typed_by_hand(client: httpx.AsyncClient) -> None:
+    """The shopping tab without a photo: names offered as the user types, then the typed items stored like a scan."""
+    email = f"hand-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await sign_up(client, {"full_name": "Hand", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        locations = (await client.get("/storage/locations", headers=auth)).json()
+        section = next(s["id"] for loc in locations for s in loc["sections"] if s["zone"] == "Fridge")
+
+        offered = (await client.get("/vision/foods", headers=auth, params={"q": "thịt bò"})).json()
+        assert offered[0]["name"] == "Thịt bò" and offered[0]["food_item_id"] is None
+        assert offered[0]["storage"] and offered[0]["suggested_zone"] in ("Fridge", "Freezer")  # FoodKeeper's dates for beef
+        banana = (await client.get("/vision/foods", headers=auth, params={"q": "banan"})).json()[0]
+        assert banana["name"] == "Banana" and banana["food_item_id"] and banana["default_unit"]  # the catalogue food comes first
+        assert (await client.get("/vision/foods", headers=auth, params={"q": "b"})).json() == []
+
+        made = (await client.post("/shopping/items", headers=auth, json={"name": "Thịt bò"})).json()
+        await client.patch(f"/shopping/items/{made['id']}", headers=auth, json={"is_done": True})
+        items = [
+            {"name": "Thịt bò", "storage_section_id": section, "quantity": 2, "unit": "kg"},
+            {"name": "Banana", "food_item_id": banana["food_item_id"], "storage_section_id": section, "expiry_date": "2030-01-02"},
+        ]
+        r = await client.post("/vision/by-hand", headers=auth, json={"items": items})
+        assert r.status_code == 201, r.text
+        beef, stored_banana = r.json()["entries"]
+        assert beef["name"] == "Thịt bò" and beef["expiry_date"] and beef["freshness_state"] is None  # FoodKeeper dated it
+        assert stored_banana["expiry_date"] == "2030-01-02" and stored_banana["source_assessment_id"] is None
+        assert (await client.get("/shopping/items", headers=auth)).json() == []  # stocked: off the Bought list
+
+        for bad in ({"freshness": "Fresh"}, {"assessment_id": str(uuid.uuid4())}):
+            r = await client.post("/vision/by-hand", headers=auth, json={"items": [{**items[0], **bad}]})
+            assert r.status_code == 422, bad  # typed items have no state and no detection
+    finally:
+        await delete_accounts(email)
+
+
+def test_food_names_offered_while_typing() -> None:
+    records = [
+        FoodKeeperRecord(1, "Chicken", "whole", ("chicken",), {}, {}),
+        FoodKeeperRecord(2, "Garlic", None, (), {}, {}),
+    ]
+    names = lambda q: [n for n, _ in find_foods(q, ["Chicken"], records)]
+    assert names("chick") == ["Chicken", "Chicken (whole)"]  # the catalogue food once, then FoodKeeper's title
+    assert "Gà" in names("ga") and "Garlic" in names("ga")  # typed without diacritics, both match
+    assert "Garlic" not in names("gà")  # typed with them, they must match
+    assert names("thit ga")[0] == "Thịt gà" and find_foods("thịt gà", [], records)[0][1] == records[0]
+    assert names("g") == []
+
+
 def test_scanned_names_find_their_catalogue_food() -> None:
     catalog = [CatalogItem(uuid.uuid4(), uuid.uuid4(), "Vegetables", name, "pcs", True, 5, True) for name in ("Tomato", "Bitter melon")]
     assert [m.name if (m := _match(name, catalog)) else None for name in ("tomatoes", "Bitter gourd", "Papaya")] == ["Tomato", "Bitter melon", None]
@@ -383,7 +433,7 @@ class FakeClassifier:
 
 async def test_the_freshness_tab(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
     model = FakeClassifier()
-    monkeypatch.setattr(ai, "get_classifier", lambda: model)
+    monkeypatch.setattr(ai, "get_classifier", lambda group="produce": model if group == "produce" else None)
     email = f"fresh-{uuid.uuid4().hex[:10]}@example.com"
     try:
         r = await sign_up(client, {"full_name": "Fresh", "email": email, "password": "secret123"})
@@ -416,9 +466,45 @@ async def test_the_freshness_tab(client: httpx.AsyncClient, monkeypatch: pytest.
         r = await client.post("/vision/freshness", headers=auth, files=photo)
         assert r.json()["food"] is None and r.json()["freshness"] is None  # other: not judged
 
-        monkeypatch.setattr(ai, "get_classifier", lambda: None)
+        assert (await client.get("/vision/freshness/foods", headers=auth, params={"group": "meat"})).json()["foods"] == []
+        r = await client.post("/vision/freshness", headers=auth, data={"group": "meat"}, files=photo)
+        assert r.status_code == 422  # no meat model on this server, the produce one is never used for it
+
+        meat = FakeClassifier()
+        meat.foods = ["fish", "meat"]
+        monkeypatch.setattr(ai, "get_classifier", lambda group="produce": meat if group == "meat" else model)
+        assert (await client.get("/vision/freshness/foods", headers=auth, params={"group": "meat"})).json()["foods"] == ["meat"]
+        r = await client.get("/vision/freshness/foods", headers=auth, params={"group": "fish"})
+        assert r.status_code == 422  # only the two groups
+        meat.answers = [("meat", 0.99, {"Fresh": 0.1, "Rotten": 0.9}), ("fish", 0.99, {"Fresh": 0.95, "Rotten": 0.05})]
+        r = await client.post("/vision/freshness", headers=auth, data={"group": "meat"}, files=photo)
+        assert r.json()["food"] == "meat" and r.json()["freshness"] == "Rotten" and r.json()["advice"] == "Discard, do not eat"
+        r = await client.post("/vision/freshness", headers=auth, data={"group": "meat"}, files=photo)
+        assert r.json()["food"] is None and r.json()["freshness"] is None  # a fish is Other in the meat group (2026-12-18)
+
+        monkeypatch.setattr(ai, "get_classifier", lambda group="produce": None)
         assert (await client.get("/vision/freshness/foods", headers=auth)).json()["foods"] == []
         r = await client.post("/vision/freshness", headers=auth, files=photo)
         assert r.status_code == 422  # no model on this server
     finally:
         await delete_accounts(email)
+
+
+def test_each_group_loads_its_own_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, version in (("classifier_fresh44_resnet18", "produce r2"), ("classifier_meatfish_efficientnet_b0", "meat r1")):
+        (tmp_path / f"{name}.json").write_text(json.dumps({
+            "version": version, "onnx": "m.onnx", "types": ["a", "other"], "other": "other", "states": ["Fresh", "Rotten"],
+            "outputs": {"type": "t", "fresh": "f"}, "input_size": 8, "mean": [0.5] * 3, "std": [0.5] * 3,
+            "temperature_type": 1.0, "temperature_fresh": 1.0, "other_threshold": 0.95,
+        }))
+    monkeypatch.setattr(onnx.ort, "InferenceSession", lambda *a, **k: _FakeSession([]))
+    monkeypatch.setattr(ai.settings, "onnx_models_dir", str(tmp_path))
+    ai.get_classifier.cache_clear()
+    try:
+        produce, meat = ai.get_classifier("produce"), ai.get_classifier("meat")
+        assert produce is not None and produce.version == "produce r2" and meat is not None and meat.version == "meat r1"
+        (tmp_path / "classifier_fresh44_resnet18.json").unlink()
+        ai.get_classifier.cache_clear()
+        assert ai.get_classifier("produce") is None  # the meat model never stands in for produce
+    finally:
+        ai.get_classifier.cache_clear()

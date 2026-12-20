@@ -61,6 +61,7 @@ from app.modules.identity.interfaces.schemas import (
     HouseholdRead,
     HouseholdUpdate,
     JoinRequest,
+    KcalSuggestionRead,
     KitchenProfile,
     KitchenProfileUpdate,
     LoginRequest,
@@ -356,7 +357,8 @@ async def read_me(session: SessionDep, user_id: CurrentUserId) -> UserRead:
 
 @users_router.patch("/me", response_model=UserRead)
 async def update_me(body: UserUpdate, session: SessionDep, user_id: CurrentUserId) -> UserRead:
-    """Change the display name, the UC14 consent to keep corrected crops for retraining, or the reminder settings."""
+    """Change the display name, the UC14 consent to keep corrected crops for retraining, the reminder settings, or mark
+    the first-run profile questions done."""
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     return await _user(session, await use_cases.update_me(SqlUserRepository(session), user_id, changes))
 
@@ -419,6 +421,14 @@ async def save_body(body: BodyProfileIn, session: SessionDep, user_id: CurrentUs
     saved = BodyProfile(**body.model_dump())
     await use_cases.set_body(SqlUserRepository(session), user_id, saved)
     return _body(saved)
+
+
+@users_router.post("/me/body/kcal", response_model=KcalSuggestionRead | None)
+async def preview_kcal(body: BodyProfileIn, _: CurrentUserId) -> KcalSuggestionRead | None:
+    """The kcal/day these figures would suggest, stored nowhere (the first-run questions show it while typing). null
+    while a figure is missing or for anyone under 18."""
+    kcal = suggest_kcal(BodyProfile(**body.model_dump()), date.today().year)
+    return KcalSuggestionRead.model_validate(asdict(kcal)) if kcal else None
 
 
 @users_router.get("/me/stats", response_model=UsageStats)

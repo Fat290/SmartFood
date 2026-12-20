@@ -213,7 +213,7 @@ VI_NAMES: dict[str, str | int] = {
 }  # fmt: skip
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
     """Without Vietnamese diacritics ("cà chua" → "ca chua"), for names typed without them."""
     return "".join(c for c in unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D")) if unicodedata.category(c) != "Mn")
 
@@ -221,15 +221,15 @@ def _plain(text: str) -> str:
 # Unaccented spellings, only where they are not shared: "bo" could be bò (beef) or bơ (avocado), "ca" cá or cà
 _plain_targets: dict[str, set[str | int]] = {}
 for _vi, _target in VI_NAMES.items():
-    _plain_targets.setdefault(_plain(_vi), set()).add(_target)
+    _plain_targets.setdefault(plain(_vi), set()).add(_target)
 VI_PLAIN = {k: next(iter(v)) for k, v in _plain_targets.items() if len(v) == 1 and k not in VI_NAMES}
 
 
 def _vi_target(key: str) -> str | int | None:
     """The FoodKeeper target of a Vietnamese name: the whole name (with or without diacritics), else its longest
     leading words with diacritics ("gà ta" → gà). Leading words never go unaccented: "ca phao" must not become cá."""
-    if key in VI_NAMES or _plain(key) in VI_PLAIN:
-        return VI_NAMES.get(key, VI_PLAIN.get(_plain(key)))
+    if key in VI_NAMES or plain(key) in VI_PLAIN:
+        return VI_NAMES.get(key, VI_PLAIN.get(plain(key)))
     words = key.split()
     for n in range(len(words) - 1, 0, -1):
         if (head := " ".join(words[:n])) in VI_NAMES:
@@ -262,6 +262,31 @@ def match_record(name: str, records: list[FoodKeeperRecord]) -> FoodKeeperRecord
                 key=lambda r: ("Fridge" not in r.windows, r.subtitle is not None, r.id),
             )
     return None
+
+
+def find_foods(query: str, names: list[str], records: list[FoodKeeperRecord], limit: int = 8) -> list[tuple[str, FoodKeeperRecord | None]]:
+    """Names to offer while the user types a food: `names` (the catalogue) first, then the Vietnamese names and the
+    FoodKeeper titles containing the text (diacritics optional), names starting with it before the rest. Each comes
+    with the FoodKeeper record its date is read from, None when there is none."""
+    key = " ".join(query.strip().lower().split())
+    if len(key) < 2:
+        return []
+    bare = plain(key)
+    # Typed without diacritics, any name matches without them; typed with them ("gà"), they must match (not "garlic")
+    fold = (lambda t: plain(t.lower())) if key == bare else str.lower
+    found: dict[str, tuple[str, FoodKeeperRecord | None]] = {}  # by lowercase name: "Beef" from the catalogue and FoodKeeper once
+
+    def offer(name: str, record: FoodKeeperRecord | None) -> None:
+        if key in fold(name):
+            found.setdefault(name.lower(), (name, record))
+
+    for name in names:
+        offer(name, match_record(name, records))
+    for vi in VI_NAMES:
+        offer(vi[0].upper() + vi[1:], match_record(vi, records))
+    for r in records:
+        offer(r.name + (f" ({r.subtitle})" if r.subtitle else ""), r)
+    return sorted(found.values(), key=lambda f: not fold(f[0]).startswith(key))[:limit]
 
 
 def describe(record: FoodKeeperRecord) -> str:

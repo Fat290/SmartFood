@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.advisory.domain.cook import CookIngredient, Dish
-from app.modules.advisory.infrastructure.models import CookIdea
+from app.modules.advisory.infrastructure.models import CookIdea, Recipe
 
 
 def ingredients_of(rows: list[dict[str, Any]]) -> list[CookIngredient]:
@@ -21,8 +21,12 @@ def ingredients_of(rows: list[dict[str, Any]]) -> list[CookIngredient]:
     ]  # fmt: skip
 
 
-def _dish(r: CookIdea) -> Dish:
-    return Dish(r.name, r.style, r.minutes, r.servings, r.summary, ingredients_of(r.ingredients), list(r.steps), r.id, r.saved, r.photo_url)
+def _dish(r: CookIdea, recipe: Recipe | None = None) -> Dish:
+    return Dish(
+        r.name, r.style, r.minutes, r.servings, r.summary, ingredients_of(r.ingredients), list(r.steps), r.id, r.saved, r.photo_url,
+        recipe_id=r.recipe_id, image_url=recipe.image_url if recipe else None, source_url=recipe.source_url if recipe else None,
+        nutrition=recipe.nutrition if recipe else None,
+    )  # fmt: skip
 
 
 def ingredient_json(i: CookIngredient) -> dict[str, Any]:
@@ -44,7 +48,24 @@ class SqlCookRepository:
         return list(found)
 
     async def all(self, user_id: uuid.UUID) -> list[Dish]:
-        return [_dish(r) for r in await self.rows(user_id)]
+        return await self.dishes(await self.rows(user_id))
+
+    async def dishes(self, rows: list[CookIdea]) -> list[Dish]:
+        """The rows as dishes, a library copy with its recipe's photo, link and figures."""
+        ids = {r.recipe_id for r in rows if r.recipe_id}
+        recipes = {x.id: x for x in await self.session.scalars(select(Recipe).where(Recipe.id.in_(ids)))} if ids else {}
+        return [_dish(r, recipes.get(r.recipe_id) if r.recipe_id else None) for r in rows]
+
+    async def copy_of(self, user_id: uuid.UUID, dish: Dish, key: str) -> tuple[CookIdea, list[str]]:
+        """The user's copy of a library recipe: the one they have (a saved one first), else a new one in place of the
+        dishes not saved, as a new batch would. Returns it and the photos of the dropped dishes (to delete)."""
+        query = select(CookIdea).where(CookIdea.user_id == user_id, CookIdea.recipe_id == dish.recipe_id).order_by(CookIdea.saved.desc())
+        if have := await self.session.scalar(query.limit(1)):
+            return have, []
+        dropped = await self.replace_unsaved(user_id, [dish], key)
+        row = await self.session.scalar(query.limit(1))
+        assert row is not None
+        return row, dropped
 
     async def last_key(self, user_id: uuid.UUID) -> str | None:
         return await self.session.scalar(
@@ -58,7 +79,7 @@ class SqlCookRepository:
         self.session.add_all(
             CookIdea(
                 user_id=user_id, name=d.name, style=d.style, minutes=d.minutes, servings=d.servings, summary=d.summary,
-                ingredients=[ingredient_json(i) for i in d.ingredients], steps=d.steps, stock_key=key, position=n,
+                ingredients=[ingredient_json(i) for i in d.ingredients], steps=d.steps, stock_key=key, position=n, recipe_id=d.recipe_id,
             )
             for n, d in enumerate(dishes)
         )  # fmt: skip

@@ -46,6 +46,7 @@ class UserAccount:
     reminder_days_before: int = 2
     reminder_hour: int = 8
     avatar_url: str | None = None
+    onboarded: bool = True
 
 
 @dataclass(frozen=True)
