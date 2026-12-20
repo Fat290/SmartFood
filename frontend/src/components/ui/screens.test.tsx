@@ -169,16 +169,15 @@ describe("FreshnessCheck", () => {
     await screen.findByText("This food is not one the model knows, so it is not judged.");
   });
 
-  it("says when the server has no meat model", async () => {
+  it("shows no Meat tab while the server has no meat model", async () => {
     mockApi({
       ...allRoutes(),
       "GET /vision/freshness/foods": (c: { query: URLSearchParams }) => (c.query.get("group") === "meat" ? { guide: 0.7, smallest: 0.3, states: [], foods: [] } : fx.freshnessFoods),
     });
     renderApp(<FreshnessCheck />);
     await screen.findByText("Put one piece in the frame");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Meat" }));
-    expect(await screen.findByText(/No freshness model for meat yet/)).toBeTruthy();
-    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: "Meat" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Food group" })).toBeNull();
   });
 
   it("reports a server without freshness models and a refused photo", async () => {

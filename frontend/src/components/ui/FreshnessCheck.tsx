@@ -137,6 +137,8 @@ export function FreshnessCheck() {
   const name = useFoodName();
   const [group, setGroup] = useState<Group>("produce");
   const foods = useQuery(visionListFreshnessFoodsOptions({ query: { group } }));
+  // The Meat tab only while the server has a meat model (user decision 2026-12-20: the model is taken out, the code stays)
+  const meat = (useQuery(visionListFreshnessFoodsOptions({ query: { group: "meat" } })).data?.foods.length ?? 0) > 0;
   const Icon = group === "produce" ? Apple : Beef;
   const [photo, setPhoto] = useState<{ url: string; file: File; w: number; h: number } | null>(null);
   const [at, setAt] = useState({ x: 0.5, y: 0.5 }); // centre of the judged frame, as shares of the photo
@@ -235,15 +237,17 @@ export function FreshnessCheck() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label={t("group")} className={TRACK}>
-        <PillMark active={group} />
-        {(["produce", "meat"] as const).map((g) => (
-          <button key={g} type="button" aria-pressed={group === g} onClick={() => pick(g)} className={SEGMENT}>
-            {g === "produce" ? <Apple size={16} strokeWidth={1.5} aria-hidden /> : <Beef size={16} strokeWidth={1.5} aria-hidden />}
-            {t(g === "produce" ? "groupProduce" : "groupMeat")}
-          </button>
-        ))}
-      </div>
+      {meat ? (
+        <div role="group" aria-label={t("group")} className={TRACK}>
+          <PillMark active={group} />
+          {(["produce", "meat"] as const).map((g) => (
+            <button key={g} type="button" aria-pressed={group === g} onClick={() => pick(g)} className={SEGMENT}>
+              {g === "produce" ? <Apple size={16} strokeWidth={1.5} aria-hidden /> : <Beef size={16} strokeWidth={1.5} aria-hidden />}
+              {t(g === "produce" ? "groupProduce" : "groupMeat")}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {foods.isPending ? (
         <Bone className="aspect-square w-full max-w-80 self-center rounded-2xl" />
