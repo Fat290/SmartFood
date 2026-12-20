@@ -97,8 +97,10 @@ export function Toaster() {
   useEffect(() => {
     const look = () => setHost(topModal());
     look();
-    const watch = new MutationObserver(look); // showModal() and close() set and remove `open`
-    watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
+    // showModal() and close() set and remove `open`; a dialog can also be taken off the page while open (signing in
+    // unmounts the sign-in sheet), which leaves the notes in a detached node unless that is watched too
+    const watch = new MutationObserver(look);
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
     return () => watch.disconnect();
   }, []);
 
@@ -107,7 +109,7 @@ export function Toaster() {
   const newest = list[0]?.id;
   useEffect(() => {
     const p = box.current;
-    if (!p?.showPopover) return;
+    if (!p?.showPopover || !p.isConnected) return; // still in a removed dialog: the new host reruns this
     if (p.matches(":popover-open")) p.hidePopover();
     if (newest !== undefined) p.showPopover();
   }, [newest, host]);

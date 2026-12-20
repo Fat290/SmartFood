@@ -6,7 +6,7 @@ import { CookIdeas } from "@/components/ui/CookIdeas";
 import { EntryCheck } from "@/components/ui/EntryCheck";
 import { FreshnessCheck, foodKeyOf } from "@/components/ui/FreshnessCheck";
 import { HomePanel } from "@/components/ui/HomePanel";
-import { KitchenAssistant } from "@/components/ui/KitchenAssistant";
+import { KitchenAssistant, ReplyText } from "@/components/ui/KitchenAssistant";
 import { MealJourney } from "@/components/ui/MealJourney";
 import { isoDay, MealLog, shiftDay } from "@/components/ui/MealLog";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
@@ -142,11 +142,42 @@ describe("FreshnessCheck", () => {
     expect(screen.queryByText("Model scores")).toBeNull();
   });
 
-  it("has no meat and fish model yet", async () => {
-    mockApi(allRoutes());
+  it("judges meat with the meat model, and a fish is Other there", async () => {
+    let check: unknown = { ...fx.freshnessCheck, food: "meat", food_confidence: 0.99 };
+    const calls = mockApi({
+      ...allRoutes(),
+      "GET /vision/freshness/foods": (c: { query: URLSearchParams }) =>
+        c.query.get("group") === "meat" ? { guide: 0.7, smallest: 0.3, states: ["Fresh", "Rotten"], foods: ["meat"] } : fx.freshnessFoods,
+      "POST /vision/freshness": () => check,
+    });
+    const user = userEvent.setup();
+    const { container } = renderApp(<FreshnessCheck />);
+    await screen.findByText("Put one piece in the frame");
+    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
+    await screen.findByRole("status");
+    await user.click(screen.getByRole("button", { name: "Meat" }));
+    expect(await screen.findByText("Put one piece of meat in the frame")).toBeTruthy(); // the produce photo and verdict went
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText(/learned from raw beef, chicken and mutton\. Fish/)).toBeTruthy();
+    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
+    const result = await screen.findByRole("status");
+    expect(result.textContent).toContain("Meat99 % sure");
+    expect(result.textContent).toContain("it has not seen pork");
+    expect(String(calls.at(-1)?.body)).toMatch(/name="group"\s+meat/);
+    check = { ...fx.freshnessCheck, food: null, food_confidence: 0.99, freshness: null, advice: null };
+    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
+    await screen.findByText("This food is not one the model knows, so it is not judged.");
+  });
+
+  it("says when the server has no meat model", async () => {
+    mockApi({
+      ...allRoutes(),
+      "GET /vision/freshness/foods": (c: { query: URLSearchParams }) => (c.query.get("group") === "meat" ? { guide: 0.7, smallest: 0.3, states: [], foods: [] } : fx.freshnessFoods),
+    });
     renderApp(<FreshnessCheck />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Meat and fish" }));
-    expect(screen.getByText(/No model for meat and fish yet/)).toBeTruthy();
+    await screen.findByText("Put one piece in the frame");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Meat" }));
+    expect(await screen.findByText(/No freshness model for meat yet/)).toBeTruthy();
     expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 
@@ -193,6 +224,38 @@ describe("AIScanner", () => {
     await sweep(container, /remove|sample|Undo/i);
   });
 
+  it("types items in without a photo: a suggested name brings FoodKeeper's zone and date, then all are stored", async () => {
+    const beef = {
+      name: "Thịt bò", food_item_id: null, category: null, default_unit: null, suggested_zone: "Freezer",
+      storage: [
+        { zone: "Fridge", window: "3-5 days", tip: null, use_by: "2026-12-23", remaining_days: 4 },
+        { zone: "Freezer", window: "6-12 months", tip: null, use_by: "2027-06-19", remaining_days: 182 },
+      ],
+    }; // prettier-ignore
+    const calls = mockApi({ ...allRoutes(), "GET /vision/foods": (c: { query: URLSearchParams }) => (c.query.get("q")?.startsWith("thịt") ? [beef] : []) });
+    const user = userEvent.setup();
+    renderApp(<AIScanner />);
+    await user.click(screen.getByRole("button", { name: "Type items in, no photo" }));
+    expect(screen.queryByRole("checkbox")).toBeNull(); // typed items are not AI detections: nothing to tick
+    await user.type(screen.getByLabelText(/Food name/i), "thịt");
+    await user.click(await screen.findByRole("button", { name: "Thịt bò" }, { timeout: 2000 }));
+    expect((screen.getByLabelText(/Food name/i) as HTMLInputElement).value).toBe("Thịt bò");
+    expect((screen.getByLabelText(/^Where to keep/i) as HTMLSelectElement).value).toBe("Freezer"); // FoodKeeper's latest date
+    expect(screen.queryByRole("list", { name: "Food name suggestions" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Add an item" }));
+    await user.type(screen.getAllByLabelText(/Food name/i)[1], "Gạo");
+    await user.click(screen.getByRole("button", { name: /^Save 2 items/ }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/vision/by-hand")).toBe(true));
+    const sent = calls.find((c) => c.path === "/vision/by-hand")!.body as { items: Record<string, unknown>[] };
+    expect(sent.items).toMatchObject([
+      { name: "Thịt bò", assessment_id: null, expiry_date: "2027-06-19", freshness: null },
+      { name: "Gạo", expiry_date: null, freshness: null }, // no date picked: the backend asks FoodKeeper
+    ]);
+    expect(calls.some((c) => c.path.startsWith("/vision/scans"))).toBe(false);
+    await screen.findByText(/Saved|saved/);
+  });
+
   it("refuses a file that is not a photo and reports a failed scan", async () => {
     mockApi({ ...allRoutes(), "POST /vision/scans": status(429, { detail: "Daily scan limit reached" }) });
     const { container } = renderApp(<AIScanner />);
@@ -220,6 +283,16 @@ describe("KitchenAssistant", () => {
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/messages"))).toBe(true), { timeout: 5000 });
     const dialog = screen.getAllByRole("dialog")[0];
     await sweep(dialog, /close|delete/i);
+  });
+
+  it("lays a plain-text reply out as paragraphs, headings, bullets and numbered steps, without source markers", () => {
+    const text = "Món này hợp với bạn [1].\n\nĐồ có sẵn:\n- Cà tím [1][2]\n- Sữa chua,\nCách làm:\n1. Phết dầu\n2. Áp chảo Source [3]\n\nThêm vào danh sách?";
+    const { container } = renderApp(<ReplyText text={text} />);
+    expect(container.textContent).not.toMatch(/\[|Source/);
+    expect([...container.querySelectorAll("ul > li")].map((li) => li.textContent)).toEqual(["Cà tím", "Sữa chua"]);
+    expect([...container.querySelectorAll("ol > li")].map((li) => li.textContent)).toEqual(["Phết dầu", "Áp chảo"]);
+    expect([...container.querySelectorAll("p.font-medium")].map((p) => p.textContent)).toEqual(["Đồ có sẵn:", "Cách làm:"]);
+    expect(container.querySelector("ol")?.getAttribute("start")).toBe("1");
   });
 
   it("shows a failed or limited reply", async () => {
@@ -299,16 +372,80 @@ describe("Meals", () => {
 });
 
 describe("Cook", () => {
-  it("shows the dishes, opens one, hearts it and asks for new ideas", async () => {
+  it("lists the recipe library: search, Vietnamese only, more, and opening one shows its figures and source", async () => {
     const calls = mockApi(allRoutes());
     const user = userEvent.setup();
-    const dish = fx.cookIdeas.dishes[0];
+    const card = fx.cookLibrary.items[0];
+    renderApp(<CookIdeas />);
+    await screen.findByText(card.name);
+    expect(screen.getByText("182 kcal", { exact: false })).toBeTruthy();
+    expect(calls.some((c) => c.path === "/cook/library" && c.query.get("limit") === "15")).toBe(true);
+    const photos = () => document.querySelectorAll(`img[src="${card.image_url}"]`);
+    expect(photos()).toHaveLength(1);
+    fireEvent.error(photos()[0]); // the source site no longer serves it: the dish's icon instead
+    expect(photos()).toHaveLength(0);
+    await user.type(screen.getByRole("searchbox"), "canh");
+    await waitFor(() => expect(calls.some((c) => c.path === "/cook/library" && c.query.get("q") === "canh")).toBe(true));
+    await user.click(screen.getByRole("button", { name: "Vietnamese" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/cook/library" && c.query.get("vietnamese") === "true")).toBe(true));
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/cook/library" && c.query.get("limit") === "30")).toBe(true));
+
+    await user.click(screen.getByRole("button", { name: new RegExp(card.name) }));
+    await screen.findByText("One serving");
+    expect(calls.some((c) => c.method === "POST" && c.path === `/cook/library/${card.recipe_id}`)).toBe(true);
+    expect(screen.getByText("182 kcal")).toBeTruthy();
+    expect(screen.getByText("Estimated from USDA FoodData Central.")).toBeTruthy();
+    expect(screen.getByText("Recipe source").closest("a")?.getAttribute("href")).toBe(fx.libraryDish.source_url); // still fading in: not a role yet
+  });
+
+  it("asks the AI with a wish: its picks with a reason first, then the library; a note and a retry without it", async () => {
+    const calls = mockApi(allRoutes());
+    const user = userEvent.setup();
+    renderApp(<CookIdeas />);
+    await user.click(await screen.findByRole("button", { name: "Change choices" }));
+    await user.click(await screen.findByRole("button", { name: "Next: taste" }));
+    await user.click(await screen.findByRole("button", { name: "Soup or broth" }));
+    await user.type(screen.getByRole("textbox", { name: "What do you feel like?" }), "canh chua");
+    await user.click(screen.getByRole("button", { name: "See dishes" }));
+    expect(await screen.findByText("Chua nhẹ, đúng món bạn muốn")).toBeTruthy();
+    const post = calls.find((c) => c.method === "POST" && c.path === "/cook/picks");
+    expect(post?.body).toMatchObject({ styles: ["soup"], wish: "canh chua" });
+    await screen.findByText("Moussaka");
+    const names = [...document.querySelectorAll(".dish-card")].map((c) => c.textContent ?? "");
+    expect(names[0]).toContain("Canh chua cá lóc"); // the pick first, the library after it
+    expect(names.slice(1).some((n) => n.includes("Moussaka"))).toBe(true);
+    await waitFor(() => expect(calls.some((c) => c.path === "/cook/library" && c.query.get("limit") === "16" && c.query.getAll("styles").includes("soup"))).toBe(true));
+  });
+
+  it("says why the dishes are in the kitchen's order, and asks again with the same choices", async () => {
+    const calls = mockApi({ ...allRoutes(), "GET /cook/picks": { ...fx.picked, note: "limit" }, "POST /cook/picks": { ...fx.picked, stale: true } });
+    const user = userEvent.setup();
+    renderApp(<CookIdeas />);
+    expect(await screen.findByText("Today's AI picks are used up; dishes are ordered by your kitchen")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/cook/picks")?.body).toMatchObject(fx.picked.ask));
+    expect(await screen.findByText("Your kitchen changed since these were picked")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pick again" })).toBeTruthy();
+  });
+
+  it("shows the saved dishes, opens one and hearts it", async () => {
+    const dish = { ...fx.cookIdeas.dishes[0], saved: true };
+    const calls = mockApi({ ...allRoutes(), "GET /cook/ideas": { ...fx.cookIdeas, dishes: [dish] } });
+    const user = userEvent.setup();
     const { container } = renderApp(<CookIdeas />);
+    await user.click(await screen.findByRole("button", { name: /Saved/ }));
     const named = await screen.findAllByRole("button", { name: new RegExp(dish.name) }); // once it has faded in
-    await user.click(named.find((b) => b.hasAttribute("aria-pressed"))!);
-    await waitFor(() => expect(calls.some((c) => c.method === "PATCH" && c.path === `/cook/ideas/${dish.id}`)).toBe(true));
     await user.click(named.find((b) => !b.hasAttribute("aria-pressed"))!);
     await screen.findByText(dish.steps[0]);
+    expect(screen.queryByText("One serving")).toBeNull(); // an AI dish has no figures of its own
+    const heart = await waitFor(() => {
+      const found = screen.getAllByRole("button", { name: new RegExp(dish.name) }).find((b) => b.hasAttribute("aria-pressed"));
+      expect(found).toBeTruthy(); // still fading in until then
+      return found!;
+    });
+    await user.click(heart);
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH" && c.path === `/cook/ideas/${dish.id}`)).toBe(true));
     await sweep(container, /back/i);
     await act(async () => {});
     await sweep(container, /back/i);

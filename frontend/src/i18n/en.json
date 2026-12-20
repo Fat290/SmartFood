@@ -268,6 +268,9 @@
     "tour": "Show the tour again",
     "tourTitle": "App tour",
     "tourLead": "The three-step tour of the app",
+    "onboardingTitle": "First-run questions",
+    "onboardingLead": "Go through the questions from your first visit again",
+    "onboarding": "Set up my profile again",
     "privacyLink": "Privacy policy",
     "deleteTitle": "Delete account",
     "deleteLead": "Remove your account, your data and your photos for good",
@@ -568,6 +571,8 @@
     "retake": "Retake photo",
     "takeOrUpload": "Take or upload",
     "trySample": "Try the sample",
+    "typeIn": "Type items in, no photo",
+    "suggestions": "Food name suggestions",
     "privacy": "Location and camera data are removed from the photo first. It is then sent to Google Gemini to be read and kept in Cloudinary. Nothing goes into your fridge until you confirm",
     "review": "Review {count, plural, one {# item} other {# items}} before saving",
     "items": "Items",
@@ -1021,6 +1026,102 @@
       "ask": "{when}: did you cook it?"
     }
   },
+  "onboarding": {
+    "step": "Step {n} of 4",
+    "why": "Why does the app ask?",
+    "later": "Later",
+    "start": "Start",
+    "back": "Back",
+    "skip": "Skip",
+    "skipAll": "Skip all",
+    "next": "Next",
+    "finish": "Done",
+    "toKitchen": "See my kitchen",
+    "add": "Add",
+    "welcome": {
+      "title": "Welcome to your kitchen",
+      "lead": "Four short questions so the app can suggest dishes that suit you. Every one can be skipped.",
+      "why": "Knowing what you eat, what you are allergic to and what your kitchen has, the app suggests dishes you can cook now and leaves out the ones that do not suit you."
+    },
+    "allergy": {
+      "short": "Allergies",
+      "title": "Any food allergies?",
+      "lead": "Pick or type what you cannot eat.",
+      "why": "The Cook tab and the kitchen assistant leave out every dish with something you are allergic to.",
+      "other": "Something else",
+      "shrimp": "Shellfish",
+      "fish": "Fish",
+      "peanut": "Peanuts",
+      "nuts": "Tree nuts",
+      "milk": "Milk",
+      "egg": "Eggs",
+      "soy": "Soy",
+      "wheat": "Wheat"
+    },
+    "body": {
+      "short": "Body",
+      "title": "About you",
+      "lead": "To suggest how many kcal a day suit you. Leave out anything you like.",
+      "why": "Only you see these figures. The app never sends them to the AI or to the people in your kitchen.",
+      "suggestion": "Suggested a day · to stay",
+      "private": "Only you see this; never sent to the AI.",
+      "activity": {
+        "sedentary": "Little",
+        "light": "Light",
+        "moderate": "Medium",
+        "active": "A lot",
+        "very_active": "Very much"
+      }
+    },
+    "eat": {
+      "short": "Eating",
+      "title": "How do you eat?",
+      "lead": "Your diet, the tastes you like and your goals.",
+      "why": "Suggested dishes and the assistant's answers follow your tastes and goals.",
+      "dietLabel": "Diet",
+      "tasteLabel": "Tastes",
+      "goalLabel": "Goals",
+      "other": "Other",
+      "diet": {
+        "vegetarian": "Vegetarian",
+        "vegan": "Vegan",
+        "lowcarb": "Low carb",
+        "lowsugar": "Low sugar"
+      },
+      "taste": {
+        "spicy": "Spicy",
+        "sour": "Sour",
+        "sweet": "Sweet",
+        "rich": "Rich",
+        "light": "Light"
+      },
+      "goal": {
+        "lose": "Lose weight",
+        "fit": "Stay in shape",
+        "muscle": "Build muscle",
+        "veg": "More vegetables"
+      }
+    },
+    "kitchen": {
+      "short": "Kitchen",
+      "title": "Your kitchen",
+      "lead": "How many you cook for and the tools you have.",
+      "why": "The app only suggests dishes your tools can make, enough for everyone you cook for.",
+      "tools": "Tools you have",
+      "people": "{n, plural, one {# person} other {# people}}",
+      "peopleNote": "The others can join later with the invite code."
+    },
+    "done": {
+      "title": "All set!",
+      "lead": "You can change any of it in Settings.",
+      "why": "Everything is saved. Suggestions and the kitchen assistant use it from now on.",
+      "skipped": "Skipped",
+      "nothing": "Nothing picked",
+      "edit": "Edit",
+      "add": "Add",
+      "tour": "Next: a quick three-step tour of the app."
+    }
+  },
   "tour": {
     "step": "Step {n} of 3",
     "skip": "Skip",
@@ -1111,7 +1212,35 @@
     "again": "Suggest again",
     "toMenu": "Add to week menu",
     "placed": "On the menu: {when}",
-    "menuDone": "This meal of the week menu is marked as cooked too."
+    "menuDone": "This meal of the week menu is marked as cooked too.",
+    "showDishes": "See dishes",
+    "search": "Search dishes",
+    "searchHint": "Search, e.g. sour soup",
+    "change": "Change choices",
+    "vietnamese": "Vietnamese",
+    "showMore": "Show more",
+    "noMatch": "No dish fits these choices. Try fewer kinds of dish or more time.",
+    "kcal": "{kcal} kcal",
+    "perServing": "One serving",
+    "noFigures": "Not enough USDA data to count this dish.",
+    "usdaEstimate": "Estimated from USDA FoodData Central.",
+    "source": "Recipe source",
+    "nutrient": {
+      "energy_kcal": "Energy",
+      "protein": "Protein",
+      "fat": "Fat",
+      "carbohydrate": "Carbs"
+    },
+    "wish": "What do you feel like?",
+    "wishHint": "e.g. spicy, light on oil, with fish",
+    "pickStale": "Your kitchen changed since these were picked",
+    "pickAgain": "Pick again",
+    "pickRetry": "Try again",
+    "pickNote": {
+      "unavailable": "AI picks are not set up on this server; dishes are ordered by your kitchen",
+      "limit": "Today's AI picks are used up; dishes are ordered by your kitchen",
+      "failed": "The AI could not pick dishes now; they are ordered by your kitchen"
+    }
   },
   "kitchen": {
     "title": "Shared kitchen",
@@ -1151,7 +1280,7 @@
           "Body data, if you fill it in: height, weight, birth year, sex and activity. It is only used to estimate your daily kcal and you can delete it at any time.",
           "The devices you are signed in on: browser, system, how they signed in (password or Google) and when they were last used.",
           "Your kitchen: food, shopping list, week menu, what was used or thrown away, and scan results.",
-          "What you type in: allergies, diet, eating goals, daily kcal target, meal log and messages to the assistant.",
+          "What you type in: allergies, diet, eating goals, daily kcal target, meal log, messages to the assistant and your last wish in the Cook tab.",
           "Photos you take of food and dishes. Location and other hidden details in a photo are removed as soon as it is uploaded.",
           "If you turn on reminders: the notification address your browser gives the app."
         ]
@@ -1167,7 +1296,7 @@
         "title": "Who receives data",
         "lines": [
           "People in your kitchen see your name, picture and email, the food, the shopping list, the week menu and the kitchen's activity. They do not see your meals, your body data or your messages to the assistant.",
-          "Google Gemini receives the photos of food and dishes you send, your questions to the assistant, your allergies, diet, tastes and goals, the food in your kitchen, what was lately used up or thrown away and what you lately ate, in order to answer and make suggestions. The app does not send your name, email, profile picture or body data. Under Google's terms, content sent through the free tier may be used to improve Google's services and be read by human reviewers, so do not photograph or type anything sensitive.",
+          "Google Gemini receives the photos of food and dishes you send, your questions to the assistant, your allergies, diet, tastes and goals, the food in your kitchen, what was lately used up or thrown away, what you lately ate, the dishes you saved, the week menu, what you write you feel like eating and the energy left today from your own target, in order to answer and make suggestions. The app does not send your name, email, profile picture or body data. Under Google's terms, content sent through the free tier may be used to improve Google's services and be read by human reviewers, so do not photograph or type anything sensitive.",
           "Cloudinary stores the photos. Anyone who has a photo's exact link can open it.",
           "The app and its database run on a server rented from InterData, Vietnam."
         ]
@@ -1213,7 +1342,7 @@
   },
   "freshness": {
     "groupProduce": "Fruit and veg",
-    "groupMeatFish": "Meat and fish",
+    "groupMeat": "Meat",
     "food": {
       "apple": "Apple",
       "banana": "Banana",
@@ -1235,9 +1364,11 @@
       "potato": "Potato",
       "strawberry": "Strawberry",
       "tomato": "Tomato",
-      "watermelon": "Watermelon"
+      "watermelon": "Watermelon",
+      "meat": "Meat"
     },
     "noModels": "This server has no freshness model yet.",
+    "noMeatModel": "No freshness model for meat yet. The trial one missed most meat photos taken outside its dataset, so it is off.",
     "hint": "Only the part inside the square is judged, so a photo with several pieces still works.",
     "unclear": "Unclear",
     "unsure": "The model is not sure ({value} %). Check it yourself, or take the photo closer and in good light.",
@@ -1252,11 +1383,13 @@
     "moveFrame": "Move the frame: tap where the food is, arrow keys move it, + and - change its size, Enter judges again",
     "tapToMove": "Frame in the wrong place or the wrong size? Tap where the food is to move it, drag a corner or an edge to resize it, and it judges again.",
     "group": "Food group",
-    "meatFishSoon": "No model for meat and fish yet. The old one judged the photo's background, so it was removed; it comes back once a model judges the piece itself.",
     "knows": "The model knows {count} foods: {list}. Anything else shows as Other and is not judged.",
+    "knowsMeat": "The model learned from raw beef, chicken and mutton. Fish and anything else show as Other and are not judged.",
     "placeOne": "Put one piece in the frame",
+    "placeMeat": "Put one piece of meat in the frame",
     "other": "Other",
     "otherDetail": "This food is not one the model knows, so it is not judged.",
-    "sure": "{value} % sure"
+    "sure": "{value} % sure",
+    "meatSource": "The model learned from raw beef, chicken and mutton; it has not seen pork."
   }
 }

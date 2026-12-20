@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { advisoryCalculatePredictions, advisoryGetCalendar, advisoryListNotifications, advisoryMarkAllNotificationsRead, advisoryMarkNotificationRead, advisoryStorageAdvice, assistantCreateConversation, assistantDeleteConversation, assistantGetConversation, assistantListConversations, authChangePassword, authEndSession, authForgotPassword, authGoogleLogin, authLinkGoogle, authListSessions, authLogin, authLogout, authOptions, authRefresh, authRegister, authRemoveMethod, authResetPassword, authVerifyEmail, catalogListCategories, catalogListItems, catalogLookupBarcode, cookArrange, cookAskCookIdeas, cookAskOneDish, cookCookMealDraft, cookGetPlan, cookListCookIdeas, cookListEaten, cookMealCooked, cookMoveMeal, cookPutMeal, cookRemoveMeal, cookSaveCookIdea, cookUploadCookPhoto, householdsJoinHousehold, householdsLeaveHousehold, householdsReadHousehold, householdsRegenerateInviteCode, householdsRemoveMember, householdsRenameHousehold, inventoryConsumeEntry, inventoryCreateEntry, inventoryDeleteEntry, inventoryDiscardEntry, inventoryEntryHistory, inventoryGetSummary, inventoryKitchenActivity, inventoryListEntries, inventoryUpdateEntry, inventoryWasteReport, inventoryWasteReportCsv, mealsAnalyzeMeal, mealsCreateMeal, mealsDeleteMeal, mealsMealDay, mealsMealSummary, mealsSearchFoods, mealsUploadMealPhoto, notificationsPushStatus, notificationsSubscribe, notificationsUnsubscribe, type Options, recipesPlanWeek, recipesSuggest, shoppingAddIdea, shoppingAddItem, shoppingAskIdeas, shoppingDeleteItem, shoppingDismissIdea, shoppingListIdeas, shoppingListItems, shoppingListSuggestions, shoppingUpdateItem, storageListLocations, systemHealth, usersDeleteAvatar, usersDeleteMe, usersReadBody, usersReadKitchenProfile, usersReadMe, usersReadStats, usersSaveBody, usersUpdateKitchenProfile, usersUpdateMe, usersUploadAvatar, visionCheckFreshness, visionConfirmScan, visionCreateScan, visionGetScan, visionListFreshnessFoods, visionListScans } from '../sdk.gen';
-import type { AdvisoryCalculatePredictionsData, AdvisoryCalculatePredictionsError, AdvisoryCalculatePredictionsResponse, AdvisoryGetCalendarData, AdvisoryGetCalendarError, AdvisoryGetCalendarResponse, AdvisoryListNotificationsData, AdvisoryListNotificationsError, AdvisoryListNotificationsResponse, AdvisoryMarkAllNotificationsReadData, AdvisoryMarkAllNotificationsReadError, AdvisoryMarkAllNotificationsReadResponse, AdvisoryMarkNotificationReadData, AdvisoryMarkNotificationReadError, AdvisoryMarkNotificationReadResponse, AdvisoryStorageAdviceData, AdvisoryStorageAdviceError, AdvisoryStorageAdviceResponse, AssistantCreateConversationData, AssistantCreateConversationError, AssistantCreateConversationResponse, AssistantDeleteConversationData, AssistantDeleteConversationError, AssistantDeleteConversationResponse, AssistantGetConversationData, AssistantGetConversationError, AssistantGetConversationResponse, AssistantListConversationsData, AssistantListConversationsError, AssistantListConversationsResponse, AuthChangePasswordData, AuthChangePasswordError, AuthChangePasswordResponse, AuthEndSessionData, AuthEndSessionError, AuthEndSessionResponse, AuthForgotPasswordData, AuthForgotPasswordError, AuthForgotPasswordResponse, AuthGoogleLoginData, AuthGoogleLoginError, AuthGoogleLoginResponse, AuthLinkGoogleData, AuthLinkGoogleError, AuthLinkGoogleResponse, AuthListSessionsData, AuthListSessionsError, AuthListSessionsResponse, AuthLoginData, AuthLoginError, AuthLoginResponse, AuthLogoutData, AuthLogoutError, AuthLogoutResponse, AuthOptionsData, AuthOptionsResponse, AuthRefreshData, AuthRefreshError, AuthRefreshResponse, AuthRegisterData, AuthRegisterError, AuthRemoveMethodData, AuthRemoveMethodError, AuthRemoveMethodResponse, AuthResetPasswordData, AuthResetPasswordError, AuthResetPasswordResponse, AuthVerifyEmailData, AuthVerifyEmailError, AuthVerifyEmailResponse, CatalogListCategoriesData, CatalogListCategoriesResponse, CatalogListItemsData, CatalogListItemsError, CatalogListItemsResponse, CatalogLookupBarcodeData, CatalogLookupBarcodeError, CatalogLookupBarcodeResponse, CookArrangeData, CookArrangeError, CookArrangeResponse, CookAskCookIdeasData, CookAskCookIdeasError, CookAskCookIdeasResponse, CookAskOneDishData, CookAskOneDishError, CookAskOneDishResponse, CookCookMealDraftData, CookCookMealDraftError, CookCookMealDraftResponse, CookGetPlanData, CookGetPlanError, CookGetPlanResponse, CookListCookIdeasData, CookListCookIdeasError, CookListCookIdeasResponse, CookListEatenData, CookListEatenError, CookListEatenResponse, CookMealCookedData, CookMealCookedError, CookMealCookedResponse, CookMoveMealData, CookMoveMealError, CookMoveMealResponse, CookPutMealData, CookPutMealError, CookPutMealResponse, CookRemoveMealData, CookRemoveMealError, CookRemoveMealResponse, CookSaveCookIdeaData, CookSaveCookIdeaError, CookSaveCookIdeaResponse, CookUploadCookPhotoData, CookUploadCookPhotoError, CookUploadCookPhotoResponse, HouseholdsJoinHouseholdData, HouseholdsJoinHouseholdError, HouseholdsJoinHouseholdResponse, HouseholdsLeaveHouseholdData, HouseholdsLeaveHouseholdError, HouseholdsLeaveHouseholdResponse, HouseholdsReadHouseholdData, HouseholdsReadHouseholdError, HouseholdsReadHouseholdResponse, HouseholdsRegenerateInviteCodeData, HouseholdsRegenerateInviteCodeError, HouseholdsRegenerateInviteCodeResponse, HouseholdsRemoveMemberData, HouseholdsRemoveMemberError, HouseholdsRemoveMemberResponse, HouseholdsRenameHouseholdData, HouseholdsRenameHouseholdError, HouseholdsRenameHouseholdResponse, InventoryConsumeEntryData, InventoryConsumeEntryError, InventoryConsumeEntryResponse, InventoryCreateEntryData, InventoryCreateEntryError, InventoryCreateEntryResponse, InventoryDeleteEntryData, InventoryDeleteEntryError, InventoryDeleteEntryResponse, InventoryDiscardEntryData, InventoryDiscardEntryError, InventoryDiscardEntryResponse, InventoryEntryHistoryData, InventoryEntryHistoryError, InventoryEntryHistoryResponse, InventoryGetSummaryData, InventoryGetSummaryError, InventoryGetSummaryResponse, InventoryKitchenActivityData, InventoryKitchenActivityError, InventoryKitchenActivityResponse, InventoryListEntriesData, InventoryListEntriesError, InventoryListEntriesResponse, InventoryUpdateEntryData, InventoryUpdateEntryError, InventoryUpdateEntryResponse, InventoryWasteReportCsvData, InventoryWasteReportCsvError, InventoryWasteReportData, InventoryWasteReportError, InventoryWasteReportResponse, MealsAnalyzeMealData, MealsAnalyzeMealError, MealsAnalyzeMealResponse, MealsCreateMealData, MealsCreateMealError, MealsCreateMealResponse, MealsDeleteMealData, MealsDeleteMealError, MealsDeleteMealResponse, MealsMealDayData, MealsMealDayError, MealsMealDayResponse, MealsMealSummaryData, MealsMealSummaryError, MealsMealSummaryResponse, MealsSearchFoodsData, MealsSearchFoodsError, MealsSearchFoodsResponse, MealsUploadMealPhotoData, MealsUploadMealPhotoError, MealsUploadMealPhotoResponse, NotificationsPushStatusData, NotificationsPushStatusError, NotificationsPushStatusResponse, NotificationsSubscribeData, NotificationsSubscribeError, NotificationsSubscribeResponse, NotificationsUnsubscribeData, NotificationsUnsubscribeError, NotificationsUnsubscribeResponse, RecipesPlanWeekData, RecipesPlanWeekError, RecipesPlanWeekResponse, RecipesSuggestData, RecipesSuggestError, RecipesSuggestResponse, ShoppingAddIdeaData, ShoppingAddIdeaError, ShoppingAddIdeaResponse, ShoppingAddItemData, ShoppingAddItemError, ShoppingAddItemResponse, ShoppingAskIdeasData, ShoppingAskIdeasError, ShoppingAskIdeasResponse, ShoppingDeleteItemData, ShoppingDeleteItemError, ShoppingDeleteItemResponse, ShoppingDismissIdeaData, ShoppingDismissIdeaError, ShoppingDismissIdeaResponse, ShoppingListIdeasData, ShoppingListIdeasError, ShoppingListIdeasResponse, ShoppingListItemsData, ShoppingListItemsError, ShoppingListItemsResponse, ShoppingListSuggestionsData, ShoppingListSuggestionsError, ShoppingListSuggestionsResponse, ShoppingUpdateItemData, ShoppingUpdateItemError, ShoppingUpdateItemResponse, StorageListLocationsData, StorageListLocationsError, StorageListLocationsResponse, SystemHealthData, SystemHealthResponse, UsersDeleteAvatarData, UsersDeleteAvatarError, UsersDeleteAvatarResponse, UsersDeleteMeData, UsersDeleteMeError, UsersDeleteMeResponse, UsersReadBodyData, UsersReadBodyError, UsersReadBodyResponse, UsersReadKitchenProfileData, UsersReadKitchenProfileError, UsersReadKitchenProfileResponse, UsersReadMeData, UsersReadMeError, UsersReadMeResponse, UsersReadStatsData, UsersReadStatsError, UsersReadStatsResponse, UsersSaveBodyData, UsersSaveBodyError, UsersSaveBodyResponse, UsersUpdateKitchenProfileData, UsersUpdateKitchenProfileError, UsersUpdateKitchenProfileResponse, UsersUpdateMeData, UsersUpdateMeError, UsersUpdateMeResponse, UsersUploadAvatarData, UsersUploadAvatarError, UsersUploadAvatarResponse, VisionCheckFreshnessData, VisionCheckFreshnessError, VisionCheckFreshnessResponse, VisionConfirmScanData, VisionConfirmScanError, VisionConfirmScanResponse, VisionCreateScanData, VisionCreateScanError, VisionCreateScanResponse, VisionGetScanData, VisionGetScanError, VisionGetScanResponse, VisionListFreshnessFoodsData, VisionListFreshnessFoodsError, VisionListFreshnessFoodsResponse, VisionListScansData, VisionListScansError, VisionListScansResponse } from '../types.gen';
+import { advisoryCalculatePredictions, advisoryGetCalendar, advisoryListNotifications, advisoryMarkAllNotificationsRead, advisoryMarkNotificationRead, advisoryStorageAdvice, assistantCreateConversation, assistantDeleteConversation, assistantGetConversation, assistantListConversations, authChangePassword, authEndSession, authForgotPassword, authGoogleLogin, authLinkGoogle, authListSessions, authLogin, authLogout, authOptions, authRefresh, authRegister, authRemoveMethod, authResetPassword, authVerifyEmail, catalogListCategories, catalogListItems, catalogLookupBarcode, cookArrange, cookAskCookIdeas, cookAskOneDish, cookCookMealDraft, cookGetPlan, cookListCookIdeas, cookListCookPicks, cookListEaten, cookListLibrary, cookMealCooked, cookMoveMeal, cookOpenLibraryRecipe, cookPickCookDishes, cookPutMeal, cookRemoveMeal, cookSaveCookIdea, cookUploadCookPhoto, householdsJoinHousehold, householdsLeaveHousehold, householdsReadHousehold, householdsRegenerateInviteCode, householdsRemoveMember, householdsRenameHousehold, inventoryConsumeEntry, inventoryCreateEntry, inventoryDeleteEntry, inventoryDiscardEntry, inventoryEntryHistory, inventoryGetSummary, inventoryKitchenActivity, inventoryListEntries, inventoryUpdateEntry, inventoryWasteReport, inventoryWasteReportCsv, mealsAnalyzeMeal, mealsCreateMeal, mealsDeleteMeal, mealsMealDay, mealsMealSummary, mealsSearchFoods, mealsUploadMealPhoto, notificationsPushStatus, notificationsSubscribe, notificationsUnsubscribe, type Options, recipesPlanWeek, recipesSuggest, shoppingAddIdea, shoppingAddItem, shoppingAskIdeas, shoppingDeleteItem, shoppingDismissIdea, shoppingListIdeas, shoppingListItems, shoppingListSuggestions, shoppingUpdateItem, storageListLocations, systemHealth, usersDeleteAvatar, usersDeleteMe, usersPreviewKcal, usersReadBody, usersReadKitchenProfile, usersReadMe, usersReadStats, usersSaveBody, usersUpdateKitchenProfile, usersUpdateMe, usersUploadAvatar, visionCheckFreshness, visionConfirmScan, visionCreateScan, visionFindFoodNames, visionGetScan, visionListFreshnessFoods, visionListScans, visionStoreByHand } from '../sdk.gen';
+import type { AdvisoryCalculatePredictionsData, AdvisoryCalculatePredictionsError, AdvisoryCalculatePredictionsResponse, AdvisoryGetCalendarData, AdvisoryGetCalendarError, AdvisoryGetCalendarResponse, AdvisoryListNotificationsData, AdvisoryListNotificationsError, AdvisoryListNotificationsResponse, AdvisoryMarkAllNotificationsReadData, AdvisoryMarkAllNotificationsReadError, AdvisoryMarkAllNotificationsReadResponse, AdvisoryMarkNotificationReadData, AdvisoryMarkNotificationReadError, AdvisoryMarkNotificationReadResponse, AdvisoryStorageAdviceData, AdvisoryStorageAdviceError, AdvisoryStorageAdviceResponse, AssistantCreateConversationData, AssistantCreateConversationError, AssistantCreateConversationResponse, AssistantDeleteConversationData, AssistantDeleteConversationError, AssistantDeleteConversationResponse, AssistantGetConversationData, AssistantGetConversationError, AssistantGetConversationResponse, AssistantListConversationsData, AssistantListConversationsError, AssistantListConversationsResponse, AuthChangePasswordData, AuthChangePasswordError, AuthChangePasswordResponse, AuthEndSessionData, AuthEndSessionError, AuthEndSessionResponse, AuthForgotPasswordData, AuthForgotPasswordError, AuthForgotPasswordResponse, AuthGoogleLoginData, AuthGoogleLoginError, AuthGoogleLoginResponse, AuthLinkGoogleData, AuthLinkGoogleError, AuthLinkGoogleResponse, AuthListSessionsData, AuthListSessionsError, AuthListSessionsResponse, AuthLoginData, AuthLoginError, AuthLoginResponse, AuthLogoutData, AuthLogoutError, AuthLogoutResponse, AuthOptionsData, AuthOptionsResponse, AuthRefreshData, AuthRefreshError, AuthRefreshResponse, AuthRegisterData, AuthRegisterError, AuthRemoveMethodData, AuthRemoveMethodError, AuthRemoveMethodResponse, AuthResetPasswordData, AuthResetPasswordError, AuthResetPasswordResponse, AuthVerifyEmailData, AuthVerifyEmailError, AuthVerifyEmailResponse, CatalogListCategoriesData, CatalogListCategoriesResponse, CatalogListItemsData, CatalogListItemsError, CatalogListItemsResponse, CatalogLookupBarcodeData, CatalogLookupBarcodeError, CatalogLookupBarcodeResponse, CookArrangeData, CookArrangeError, CookArrangeResponse, CookAskCookIdeasData, CookAskCookIdeasError, CookAskCookIdeasResponse, CookAskOneDishData, CookAskOneDishError, CookAskOneDishResponse, CookCookMealDraftData, CookCookMealDraftError, CookCookMealDraftResponse, CookGetPlanData, CookGetPlanError, CookGetPlanResponse, CookListCookIdeasData, CookListCookIdeasError, CookListCookIdeasResponse, CookListCookPicksData, CookListCookPicksError, CookListCookPicksResponse, CookListEatenData, CookListEatenError, CookListEatenResponse, CookListLibraryData, CookListLibraryError, CookListLibraryResponse, CookMealCookedData, CookMealCookedError, CookMealCookedResponse, CookMoveMealData, CookMoveMealError, CookMoveMealResponse, CookOpenLibraryRecipeData, CookOpenLibraryRecipeError, CookOpenLibraryRecipeResponse, CookPickCookDishesData, CookPickCookDishesError, CookPickCookDishesResponse, CookPutMealData, CookPutMealError, CookPutMealResponse, CookRemoveMealData, CookRemoveMealError, CookRemoveMealResponse, CookSaveCookIdeaData, CookSaveCookIdeaError, CookSaveCookIdeaResponse, CookUploadCookPhotoData, CookUploadCookPhotoError, CookUploadCookPhotoResponse, HouseholdsJoinHouseholdData, HouseholdsJoinHouseholdError, HouseholdsJoinHouseholdResponse, HouseholdsLeaveHouseholdData, HouseholdsLeaveHouseholdError, HouseholdsLeaveHouseholdResponse, HouseholdsReadHouseholdData, HouseholdsReadHouseholdError, HouseholdsReadHouseholdResponse, HouseholdsRegenerateInviteCodeData, HouseholdsRegenerateInviteCodeError, HouseholdsRegenerateInviteCodeResponse, HouseholdsRemoveMemberData, HouseholdsRemoveMemberError, HouseholdsRemoveMemberResponse, HouseholdsRenameHouseholdData, HouseholdsRenameHouseholdError, HouseholdsRenameHouseholdResponse, InventoryConsumeEntryData, InventoryConsumeEntryError, InventoryConsumeEntryResponse, InventoryCreateEntryData, InventoryCreateEntryError, InventoryCreateEntryResponse, InventoryDeleteEntryData, InventoryDeleteEntryError, InventoryDeleteEntryResponse, InventoryDiscardEntryData, InventoryDiscardEntryError, InventoryDiscardEntryResponse, InventoryEntryHistoryData, InventoryEntryHistoryError, InventoryEntryHistoryResponse, InventoryGetSummaryData, InventoryGetSummaryError, InventoryGetSummaryResponse, InventoryKitchenActivityData, InventoryKitchenActivityError, InventoryKitchenActivityResponse, InventoryListEntriesData, InventoryListEntriesError, InventoryListEntriesResponse, InventoryUpdateEntryData, InventoryUpdateEntryError, InventoryUpdateEntryResponse, InventoryWasteReportCsvData, InventoryWasteReportCsvError, InventoryWasteReportData, InventoryWasteReportError, InventoryWasteReportResponse, MealsAnalyzeMealData, MealsAnalyzeMealError, MealsAnalyzeMealResponse, MealsCreateMealData, MealsCreateMealError, MealsCreateMealResponse, MealsDeleteMealData, MealsDeleteMealError, MealsDeleteMealResponse, MealsMealDayData, MealsMealDayError, MealsMealDayResponse, MealsMealSummaryData, MealsMealSummaryError, MealsMealSummaryResponse, MealsSearchFoodsData, MealsSearchFoodsError, MealsSearchFoodsResponse, MealsUploadMealPhotoData, MealsUploadMealPhotoError, MealsUploadMealPhotoResponse, NotificationsPushStatusData, NotificationsPushStatusError, NotificationsPushStatusResponse, NotificationsSubscribeData, NotificationsSubscribeError, NotificationsSubscribeResponse, NotificationsUnsubscribeData, NotificationsUnsubscribeError, NotificationsUnsubscribeResponse, RecipesPlanWeekData, RecipesPlanWeekError, RecipesPlanWeekResponse, RecipesSuggestData, RecipesSuggestError, RecipesSuggestResponse, ShoppingAddIdeaData, ShoppingAddIdeaError, ShoppingAddIdeaResponse, ShoppingAddItemData, ShoppingAddItemError, ShoppingAddItemResponse, ShoppingAskIdeasData, ShoppingAskIdeasError, ShoppingAskIdeasResponse, ShoppingDeleteItemData, ShoppingDeleteItemError, ShoppingDeleteItemResponse, ShoppingDismissIdeaData, ShoppingDismissIdeaError, ShoppingDismissIdeaResponse, ShoppingListIdeasData, ShoppingListIdeasError, ShoppingListIdeasResponse, ShoppingListItemsData, ShoppingListItemsError, ShoppingListItemsResponse, ShoppingListSuggestionsData, ShoppingListSuggestionsError, ShoppingListSuggestionsResponse, ShoppingUpdateItemData, ShoppingUpdateItemError, ShoppingUpdateItemResponse, StorageListLocationsData, StorageListLocationsError, StorageListLocationsResponse, SystemHealthData, SystemHealthResponse, UsersDeleteAvatarData, UsersDeleteAvatarError, UsersDeleteAvatarResponse, UsersDeleteMeData, UsersDeleteMeError, UsersDeleteMeResponse, UsersPreviewKcalData, UsersPreviewKcalError, UsersPreviewKcalResponse, UsersReadBodyData, UsersReadBodyError, UsersReadBodyResponse, UsersReadKitchenProfileData, UsersReadKitchenProfileError, UsersReadKitchenProfileResponse, UsersReadMeData, UsersReadMeError, UsersReadMeResponse, UsersReadStatsData, UsersReadStatsError, UsersReadStatsResponse, UsersSaveBodyData, UsersSaveBodyError, UsersSaveBodyResponse, UsersUpdateKitchenProfileData, UsersUpdateKitchenProfileError, UsersUpdateKitchenProfileResponse, UsersUpdateMeData, UsersUpdateMeError, UsersUpdateMeResponse, UsersUploadAvatarData, UsersUploadAvatarError, UsersUploadAvatarResponse, VisionCheckFreshnessData, VisionCheckFreshnessError, VisionCheckFreshnessResponse, VisionConfirmScanData, VisionConfirmScanError, VisionConfirmScanResponse, VisionCreateScanData, VisionCreateScanError, VisionCreateScanResponse, VisionFindFoodNamesData, VisionFindFoodNamesError, VisionFindFoodNamesResponse, VisionGetScanData, VisionGetScanError, VisionGetScanResponse, VisionListFreshnessFoodsData, VisionListFreshnessFoodsError, VisionListFreshnessFoodsResponse, VisionListScansData, VisionListScansError, VisionListScansResponse, VisionStoreByHandData, VisionStoreByHandError, VisionStoreByHandResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -359,7 +359,8 @@ export const usersReadMeOptions = (options?: Options<UsersReadMeData>) => queryO
 /**
  * Update Me
  *
- * Change the display name, the UC14 consent to keep corrected crops for retraining, or the reminder settings.
+ * Change the display name, the UC14 consent to keep corrected crops for retraining, the reminder settings, or mark
+ * the first-run profile questions done.
  */
 export const usersUpdateMeMutation = (options?: Partial<Options<UsersUpdateMeData>>): UseMutationOptions<UsersUpdateMeResponse, UsersUpdateMeError, Options<UsersUpdateMeData>> => {
     const mutationOptions: UseMutationOptions<UsersUpdateMeResponse, UsersUpdateMeError, Options<UsersUpdateMeData>> = {
@@ -442,6 +443,26 @@ export const usersSaveBodyMutation = (options?: Partial<Options<UsersSaveBodyDat
     const mutationOptions: UseMutationOptions<UsersSaveBodyResponse, UsersSaveBodyError, Options<UsersSaveBodyData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await usersSaveBody({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Preview Kcal
+ *
+ * The kcal/day these figures would suggest, stored nowhere (the first-run questions show it while typing). null
+ * while a figure is missing or for anyone under 18.
+ */
+export const usersPreviewKcalMutation = (options?: Partial<Options<UsersPreviewKcalData>>): UseMutationOptions<UsersPreviewKcalResponse, UsersPreviewKcalError, Options<UsersPreviewKcalData>> => {
+    const mutationOptions: UseMutationOptions<UsersPreviewKcalResponse, UsersPreviewKcalError, Options<UsersPreviewKcalData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await usersPreviewKcal({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -1324,12 +1345,53 @@ export const visionConfirmScanMutation = (options?: Partial<Options<VisionConfir
     return mutationOptions;
 };
 
+/**
+ * Store By Hand
+ *
+ * The shopping tab without a photo: the items the user typed one by one (no detection, no state), stored like a
+ * reviewed scan: dates from FoodKeeper where the user gave none, Bought items leave the list, reminders.
+ */
+export const visionStoreByHandMutation = (options?: Partial<Options<VisionStoreByHandData>>): UseMutationOptions<VisionStoreByHandResponse, VisionStoreByHandError, Options<VisionStoreByHandData>> => {
+    const mutationOptions: UseMutationOptions<VisionStoreByHandResponse, VisionStoreByHandError, Options<VisionStoreByHandData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await visionStoreByHand({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const visionFindFoodNamesQueryKey = (options: Options<VisionFindFoodNamesData>) => createQueryKey('visionFindFoodNames', options);
+
+/**
+ * Find Food Names
+ *
+ * Names to offer while the user types a food by hand: catalogue foods, Vietnamese names and USDA FoodKeeper
+ * titles containing the text, each with FoodKeeper's date per zone for food bought today.
+ */
+export const visionFindFoodNamesOptions = (options: Options<VisionFindFoodNamesData>) => queryOptions<VisionFindFoodNamesResponse, VisionFindFoodNamesError, VisionFindFoodNamesResponse, ReturnType<typeof visionFindFoodNamesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await visionFindFoodNames({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: visionFindFoodNamesQueryKey(options)
+});
+
 export const visionListFreshnessFoodsQueryKey = (options?: Options<VisionListFreshnessFoodsData>) => createQueryKey('visionListFreshnessFoods', options);
 
 /**
  * List Freshness Foods
  *
- * Foods the freshness model on this server names, and the states it tells apart; none without a model.
+ * Foods the group's freshness model on this server names, and the states it tells apart; none without a model.
  */
 export const visionListFreshnessFoodsOptions = (options?: Options<VisionListFreshnessFoodsData>) => queryOptions<VisionListFreshnessFoodsResponse, VisionListFreshnessFoodsError, VisionListFreshnessFoodsResponse, ReturnType<typeof visionListFreshnessFoodsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1866,6 +1928,124 @@ export const cookAskCookIdeasMutation = (options?: Partial<Options<CookAskCookId
     const mutationOptions: UseMutationOptions<CookAskCookIdeasResponse, CookAskCookIdeasError, Options<CookAskCookIdeasData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await cookAskCookIdeas({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const cookListLibraryQueryKey = (options?: Options<CookListLibraryData>) => createQueryKey('cookListLibrary', options);
+
+/**
+ * List Library
+ *
+ * The recipe library (user decision 2026-12-19, in place of the AI's six dishes): recipes that fit this meal's
+ * tools, kinds and time, those using food to use soon first, then the share of their fresh food at home (seasonings
+ * left out), spoiled food never at home. Recipes naming one of the user's allergies are left out.
+ */
+export const cookListLibraryOptions = (options?: Options<CookListLibraryData>) => queryOptions<CookListLibraryResponse, CookListLibraryError, CookListLibraryResponse, ReturnType<typeof cookListLibraryQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await cookListLibrary({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: cookListLibraryQueryKey(options)
+});
+
+export const cookListLibraryInfiniteQueryKey = (options?: Options<CookListLibraryData>): QueryKey<Options<CookListLibraryData>> => createQueryKey('cookListLibrary', options, true);
+
+/**
+ * List Library
+ *
+ * The recipe library (user decision 2026-12-19, in place of the AI's six dishes): recipes that fit this meal's
+ * tools, kinds and time, those using food to use soon first, then the share of their fresh food at home (seasonings
+ * left out), spoiled food never at home. Recipes naming one of the user's allergies are left out.
+ */
+export const cookListLibraryInfiniteOptions = (options?: Options<CookListLibraryData>) => {
+    const opts = infiniteQueryOptions<CookListLibraryResponse, CookListLibraryError, InfiniteData<CookListLibraryResponse>, QueryKey<Options<CookListLibraryData>>, number | Pick<QueryKey<Options<CookListLibraryData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<CookListLibraryData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    offset: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await cookListLibrary({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: cookListLibraryInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const cookListCookPicksQueryKey = (options?: Options<CookListCookPicksData>) => createQueryKey('cookListCookPicks', options);
+
+/**
+ * List Cook Picks
+ *
+ * The dishes picked for the user's last ask, checked against the kitchen now.
+ */
+export const cookListCookPicksOptions = (options?: Options<CookListCookPicksData>) => queryOptions<CookListCookPicksResponse, CookListCookPicksError, CookListCookPicksResponse, ReturnType<typeof cookListCookPicksQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await cookListCookPicks({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: cookListCookPicksQueryKey(options)
+});
+
+/**
+ * Pick Cook Dishes
+ *
+ * The AI picks 15 of the library's best fits by code (tools, kinds, time, allergies; use-soon food first) for this
+ * user: what they wish for, their kitchen, diet and tastes, the dishes they hearted, ate lately or planned, and the
+ * energy left today. It only chooses and gives a reason; names and figures stay the library's. Without the AI, over
+ * 10 asks a day or on a failure the code's order stands, with a note saying why (user decisions 2026-12-20).
+ */
+export const cookPickCookDishesMutation = (options?: Partial<Options<CookPickCookDishesData>>): UseMutationOptions<CookPickCookDishesResponse, CookPickCookDishesError, Options<CookPickCookDishesData>> => {
+    const mutationOptions: UseMutationOptions<CookPickCookDishesResponse, CookPickCookDishesError, Options<CookPickCookDishesData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await cookPickCookDishes({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Open Library Recipe
+ *
+ * The user's copy of a library recipe, checked against the kitchen like an AI dish, so the heart, the week menu
+ * and "cooked" work the same. Opening another recipe replaces a copy that was not saved, as a new batch did.
+ */
+export const cookOpenLibraryRecipeMutation = (options?: Partial<Options<CookOpenLibraryRecipeData>>): UseMutationOptions<CookOpenLibraryRecipeResponse, CookOpenLibraryRecipeError, Options<CookOpenLibraryRecipeData>> => {
+    const mutationOptions: UseMutationOptions<CookOpenLibraryRecipeResponse, CookOpenLibraryRecipeError, Options<CookOpenLibraryRecipeData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await cookOpenLibraryRecipe({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

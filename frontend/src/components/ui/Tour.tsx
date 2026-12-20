@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { usersReadMeOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { useSceneStore } from "@/store/useSceneStore";
 
 // The three things a first-time user needs (v6, 2026-12-05): the tab bar, the scan button, the assistant and its
@@ -28,13 +30,15 @@ export function Tour() {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const next = useRef<HTMLButtonElement>(null);
   const title = useId();
+  // A new account answers the profile questions first (Onboarding.tsx)
+  const ready = useQuery(usersReadMeOptions()).data?.onboarded === true;
 
   // Once, after the intro flight and the HUD entrance have settled
   useEffect(() => {
-    if (seen()) return;
+    if (!ready || seen()) return;
     const timer = window.setTimeout(() => setTour(0), 2600);
     return () => clearTimeout(timer);
-  }, [setTour]);
+  }, [ready, setTour]);
 
   useEffect(() => {
     if (step === null) return;

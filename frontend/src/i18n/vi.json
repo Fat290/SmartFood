@@ -268,6 +268,9 @@
     "tour": "Xem lại hướng dẫn",
     "tourTitle": "Hướng dẫn nhanh",
     "tourLead": "Ba bước giới thiệu ứng dụng",
+    "onboardingTitle": "Hồ sơ ban đầu",
+    "onboardingLead": "Đi lại các câu hỏi lúc mới vào app",
+    "onboarding": "Thiết lập lại hồ sơ",
     "privacyLink": "Chính sách quyền riêng tư",
     "deleteTitle": "Xoá tài khoản",
     "deleteLead": "Xoá hẳn tài khoản cùng dữ liệu và ảnh của bạn",
@@ -440,7 +443,7 @@
     "mealsJourney": "Hành trình",
     "freshness": "Độ tươi",
     "freshnessTitle": "Kiểm độ tươi",
-    "freshnessLead": "Chụp gần một quả: model gọi tên và chấm tươi hay hỏng. Chỉ để xem, không lưu vào bếp"
+    "freshnessLead": "Chụp gần một quả hoặc một miếng thịt: model gọi tên và chấm tươi hay hỏng. Chỉ để xem, không lưu vào bếp"
   },
   "food": {
     "pastDate": "Đã quá hạn dùng, hãy kiểm tra",
@@ -568,6 +571,8 @@
     "retake": "Chụp lại",
     "takeOrUpload": "Chụp hoặc tải ảnh",
     "trySample": "Thử ảnh mẫu",
+    "typeIn": "Nhập tay, không cần ảnh",
+    "suggestions": "Gợi ý tên món",
     "privacy": "Dữ liệu vị trí và camera được xoá khỏi ảnh trước. Sau đó ảnh được gửi tới Google Gemini để đọc và lưu trên Cloudinary. Không món nào vào tủ cho tới khi bạn xác nhận",
     "review": "Kiểm tra {count} món trước khi lưu",
     "items": "Các món",
@@ -1021,6 +1026,102 @@
       "ask": "{when} có nấu món này không?"
     }
   },
+  "onboarding": {
+    "step": "Bước {n} / 4",
+    "why": "Vì sao app hỏi?",
+    "later": "Để sau",
+    "start": "Bắt đầu",
+    "back": "Quay lại",
+    "skip": "Bỏ qua",
+    "skipAll": "Bỏ qua tất cả",
+    "next": "Tiếp",
+    "finish": "Xong",
+    "toKitchen": "Xem bếp của tôi",
+    "add": "Thêm",
+    "welcome": {
+      "title": "Chào mừng đến bếp của bạn",
+      "lead": "Bốn câu hỏi ngắn để app gợi ý món hợp với bạn. Câu nào cũng bỏ qua được.",
+      "why": "Biết bạn ăn gì, dị ứng gì và bếp có gì, app gợi ý món nấu được ngay và tránh món không hợp."
+    },
+    "allergy": {
+      "short": "Dị ứng",
+      "title": "Bạn có dị ứng gì không?",
+      "lead": "Chọn hoặc gõ thêm những thứ bạn không ăn được.",
+      "why": "Tab Nấu ăn và trợ lý bếp bỏ hẳn các món có thứ bạn dị ứng.",
+      "other": "Món khác",
+      "shrimp": "Tôm, cua",
+      "fish": "Cá",
+      "peanut": "Đậu phộng",
+      "nuts": "Các loại hạt",
+      "milk": "Sữa",
+      "egg": "Trứng",
+      "soy": "Đậu nành",
+      "wheat": "Lúa mì"
+    },
+    "body": {
+      "short": "Cơ thể",
+      "title": "Về cơ thể bạn",
+      "lead": "Để gợi ý số kcal mỗi ngày. Mục nào cũng để trống được.",
+      "why": "Chỉ bạn thấy các số này. App không gửi chúng cho AI hay cho người cùng bếp.",
+      "suggestion": "Gợi ý mỗi ngày · giữ cân",
+      "private": "Chỉ bạn thấy, không gửi cho AI.",
+      "activity": {
+        "sedentary": "Ít",
+        "light": "Nhẹ",
+        "moderate": "Vừa",
+        "active": "Nhiều",
+        "very_active": "Rất nhiều"
+      }
+    },
+    "eat": {
+      "short": "Ăn uống",
+      "title": "Bạn ăn uống thế nào?",
+      "lead": "Chế độ ăn, khẩu vị và mục tiêu của bạn.",
+      "why": "Món được gợi ý và câu trả lời của trợ lý đi theo khẩu vị và mục tiêu của bạn.",
+      "dietLabel": "Chế độ ăn",
+      "tasteLabel": "Khẩu vị",
+      "goalLabel": "Mục tiêu",
+      "other": "Khác",
+      "diet": {
+        "vegetarian": "Ăn chay",
+        "vegan": "Thuần chay",
+        "lowcarb": "Ít tinh bột",
+        "lowsugar": "Ít đường"
+      },
+      "taste": {
+        "spicy": "Cay",
+        "sour": "Chua",
+        "sweet": "Ngọt",
+        "rich": "Đậm đà",
+        "light": "Thanh đạm"
+      },
+      "goal": {
+        "lose": "Giảm cân",
+        "fit": "Giữ dáng",
+        "muscle": "Tăng cơ",
+        "veg": "Ăn nhiều rau"
+      }
+    },
+    "kitchen": {
+      "short": "Bếp",
+      "title": "Bếp nhà bạn",
+      "lead": "Số người ăn và dụng cụ bạn có.",
+      "why": "App chỉ gợi ý món nấu được bằng dụng cụ bạn có, đủ cho số người ăn.",
+      "tools": "Dụng cụ có sẵn",
+      "people": "{n} người",
+      "peopleNote": "Người cùng bếp có thể vào sau bằng mã mời."
+    },
+    "done": {
+      "title": "Xong rồi!",
+      "lead": "Bạn sửa lại lúc nào cũng được trong Cài đặt.",
+      "why": "Mọi thứ đã lưu. Gợi ý món và trợ lý bếp dùng ngay từ bây giờ.",
+      "skipped": "Đã bỏ qua",
+      "nothing": "Chưa chọn gì",
+      "edit": "Sửa",
+      "add": "Thêm",
+      "tour": "Tiếp theo: ba bước giới thiệu nhanh về app."
+    }
+  },
   "tour": {
     "step": "Bước {n} / 3",
     "skip": "Bỏ qua",
@@ -1111,7 +1212,35 @@
     "again": "Gợi ý lại",
     "toMenu": "Đưa vào thực đơn",
     "placed": "Đã vào thực đơn: {when}",
-    "menuDone": "Bữa này trong thực đơn tuần cũng đã được đánh dấu nấu xong."
+    "menuDone": "Bữa này trong thực đơn tuần cũng đã được đánh dấu nấu xong.",
+    "showDishes": "Xem món",
+    "search": "Tìm món",
+    "searchHint": "Tìm món, vd. canh chua",
+    "change": "Đổi lựa chọn",
+    "vietnamese": "Món Việt",
+    "showMore": "Xem thêm",
+    "noMatch": "Không có món nào hợp lựa chọn này. Thử bỏ bớt kiểu món hoặc thời gian.",
+    "kcal": "{kcal} kcal",
+    "perServing": "Mỗi phần",
+    "noFigures": "Chưa đủ dữ liệu USDA để tính món này.",
+    "usdaEstimate": "Ước tính theo USDA FoodData Central.",
+    "source": "Nguồn công thức",
+    "nutrient": {
+      "energy_kcal": "Năng lượng",
+      "protein": "Đạm",
+      "fat": "Béo",
+      "carbohydrate": "Carb"
+    },
+    "wish": "Muốn ăn gì?",
+    "wishHint": "vd. cay, ít dầu, có cá",
+    "pickStale": "Tủ đã thay đổi từ lần gợi ý trước",
+    "pickAgain": "Gợi ý lại",
+    "pickRetry": "Thử lại",
+    "pickNote": {
+      "unavailable": "Gợi ý bằng AI chưa được bật trên máy chủ này, món đang xếp theo đồ trong tủ",
+      "limit": "Hết lượt gợi ý AI hôm nay, món đang xếp theo đồ trong tủ",
+      "failed": "Chưa gợi ý bằng AI được, món đang xếp theo đồ trong tủ"
+    }
   },
   "kitchen": {
     "title": "Bếp chung",
@@ -1151,7 +1280,7 @@
           "Chỉ số cơ thể, nếu bạn nhập: chiều cao, cân nặng, năm sinh, giới tính và mức vận động. App chỉ dùng để ước tính lượng kcal mỗi ngày và bạn xoá lúc nào cũng được.",
           "Các thiết bị đang đăng nhập: trình duyệt, hệ điều hành, cách đăng nhập (mật khẩu hay Google) và lần dùng gần nhất.",
           "Nhà bếp: thực phẩm, danh sách mua sắm, thực đơn tuần, lịch sử dùng và bỏ đi, kết quả quét.",
-          "Những gì bạn tự nhập: dị ứng, chế độ ăn, mục tiêu ăn uống, mức kcal mỗi ngày, nhật ký bữa ăn và tin nhắn với trợ lý.",
+          "Những gì bạn tự nhập: dị ứng, chế độ ăn, mục tiêu ăn uống, mức kcal mỗi ngày, nhật ký bữa ăn, tin nhắn với trợ lý và điều bạn gõ muốn ăn lần gần nhất ở tab Nấu ăn.",
           "Ảnh thực phẩm và món ăn bạn chụp. Vị trí và các thông tin ẩn khác trong ảnh bị xoá ngay khi tải lên.",
           "Nếu bạn bật nhắc nhở: địa chỉ nhận thông báo do trình duyệt cấp."
         ]
@@ -1167,7 +1296,7 @@
         "title": "Ai nhận được dữ liệu",
         "lines": [
           "Thành viên cùng bếp: thấy tên, ảnh đại diện, email của bạn, thực phẩm, danh sách mua sắm, thực đơn tuần và hoạt động trong bếp. Họ không thấy bữa ăn, chỉ số cơ thể và tin nhắn với trợ lý của bạn.",
-          "Google Gemini: nhận ảnh thực phẩm và món ăn bạn gửi, câu hỏi cho trợ lý, dị ứng, chế độ ăn, sở thích, mục tiêu, thực phẩm trong bếp, món vừa dùng hết hoặc bỏ đi và món vừa ăn để trả lời và gợi ý. App không gửi tên, email, ảnh đại diện hay chỉ số cơ thể của bạn. Theo điều khoản của Google, nội dung gửi qua gói miễn phí có thể được dùng để cải thiện dịch vụ và được người của Google xem, nên đừng chụp hoặc nhập thông tin nhạy cảm.",
+          "Google Gemini: nhận ảnh thực phẩm và món ăn bạn gửi, câu hỏi cho trợ lý, dị ứng, chế độ ăn, sở thích, mục tiêu, thực phẩm trong bếp, món vừa dùng hết hoặc bỏ đi, món vừa ăn, món bạn đã lưu, thực đơn tuần, điều bạn gõ muốn ăn và lượng kcal còn lại hôm nay theo mục tiêu của bạn để trả lời và gợi ý. App không gửi tên, email, ảnh đại diện hay chỉ số cơ thể của bạn. Theo điều khoản của Google, nội dung gửi qua gói miễn phí có thể được dùng để cải thiện dịch vụ và được người của Google xem, nên đừng chụp hoặc nhập thông tin nhạy cảm.",
           "Cloudinary: lưu ảnh. Ai có đúng đường dẫn của ảnh thì xem được ảnh đó.",
           "Máy chủ chạy app và cơ sở dữ liệu thuê tại InterData, Việt Nam."
         ]
@@ -1213,7 +1342,7 @@
   },
   "freshness": {
     "groupProduce": "Rau củ",
-    "groupMeatFish": "Thịt cá",
+    "groupMeat": "Thịt",
     "food": {
       "apple": "Táo",
       "banana": "Chuối",
@@ -1235,10 +1364,12 @@
       "potato": "Khoai tây",
       "strawberry": "Dâu tây",
       "tomato": "Cà chua",
-      "watermelon": "Dưa hấu"
+      "watermelon": "Dưa hấu",
+      "meat": "Thịt"
     },
     "noModels": "Máy chủ chưa có model độ tươi nào.",
-    "hint": "App chỉ chấm phần ảnh trong khung vuông, nên ảnh có nhiều quả vẫn dùng được.",
+    "noMeatModel": "Chưa có model độ tươi cho thịt. Bản thử nhận sai phần lớn ảnh thịt chụp ngoài đời nên chưa bật.",
+    "hint": "App chỉ chấm phần ảnh trong khung vuông, nên ảnh có nhiều món vẫn dùng được.",
     "unclear": "Chưa rõ",
     "unsure": "Model không chắc ({value} %). Hãy tự kiểm tra, hoặc chụp lại gần hơn và đủ sáng.",
     "detail": {
@@ -1249,14 +1380,16 @@
     "scores": "Model chấm",
     "viewOnly": "Chỉ để xem, không lưu vào bếp. Model có thể sai: hãy tự nhìn, sờ và ngửi trước khi dùng.",
     "another": "Chụp ảnh khác",
-    "moveFrame": "Dời khung: chạm vào chỗ có quả, phím mũi tên để dời, phím + và - để đổi cỡ, Enter để chấm lại",
-    "tapToMove": "Khung lệch hay không vừa? Chạm vào chỗ có quả để dời khung, kéo góc hoặc cạnh để đổi cỡ, máy sẽ chấm lại.",
+    "moveFrame": "Dời khung: chạm vào chỗ có món, phím mũi tên để dời, phím + và - để đổi cỡ, Enter để chấm lại",
+    "tapToMove": "Khung lệch hay không vừa? Chạm vào chỗ có món để dời khung, kéo góc hoặc cạnh để đổi cỡ, máy sẽ chấm lại.",
     "group": "Loại thực phẩm",
-    "meatFishSoon": "Chưa có model cho thịt, cá. Model cũ chấm cả phần nền của ảnh nên đã gỡ; app sẽ thêm lại khi có model chấm đúng miếng thịt, cá.",
     "knows": "Model nhận ra {count} loại: {list}. Món khác hiện là Khác và không chấm.",
+    "knowsMeat": "Model học từ thịt bò, gà, cừu sống. Cá và món khác hiện là Khác và không chấm.",
     "placeOne": "Đặt một quả vào giữa khung",
+    "placeMeat": "Đặt một miếng thịt vào giữa khung",
     "other": "Khác",
     "otherDetail": "Không nhận ra món này, chưa chấm.",
-    "sure": "chắc {value} %"
+    "sure": "chắc {value} %",
+    "meatSource": "Model học từ thịt bò, gà, cừu sống; chưa thấy thịt heo."
   }
 }

@@ -34,7 +34,20 @@ describe("AppShell", () => {
     await user.click(screen.getAllByRole("button", { name: "Scan" })[0]);
     expect(useSceneStore.getState().tab).toBe("scanner");
     expect(calls.some((c) => c.path === "/inventory/entries")).toBe(true);
-  });
+   }, 30_000); // mounts every pane cold: 4 s alone, past 15 s in a full coverage run on a busy machine
+
+  it("keeps a tab as it was left when another one is opened in between", async () => {
+    mockApi(readRoutes());
+    const user = userEvent.setup();
+    renderApp(<AppShell />);
+    const nav = (await screen.findAllByRole("navigation", { name: "Sections" }, { timeout: 5000 }))[0];
+    await user.click(within(nav).getByRole("button", { name: "Cook" }));
+    await user.type(await screen.findByRole("searchbox"), "canh");
+    await user.click(within(nav).getByRole("button", { name: "Fridge" }));
+    await waitFor(() => expect(screen.queryByRole("searchbox", { name: /dish/i })).toBeNull());
+    await user.click(within(nav).getByRole("button", { name: "Cook" }));
+    expect(((await screen.findByRole("searchbox", { name: /dish/i })) as HTMLInputElement).value).toBe("canh");
+  }, 30_000);
 
   it("opens the bell, cart, assistant, kitchen and account sheets", async () => {
     mockApi(readRoutes());

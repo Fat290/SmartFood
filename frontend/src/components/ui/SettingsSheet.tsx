@@ -8,7 +8,7 @@ import { Body, Devices, GoogleLink, Password, ProfileCard } from "@/components/u
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Bell, ChefHat, Compass, ChevronLeft, ChevronRight, LogOut, UserRound, X, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, ChefHat, Compass, ChevronLeft, ChevronRight, LogOut, RotateCcw, UserRound, X, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   usersReadKitchenProfileOptions,
@@ -336,6 +336,19 @@ function GroupBody({ group, onClose }: { group: Group; onClose: () => void }) {
       <>
         <Kitchen />
         <Nutrition />
+        <Section title={t("onboardingTitle")} lead={t("onboardingLead")}>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              useSceneStore.getState().setOnboarding(true);
+            }}
+            className="flex h-11 w-fit cursor-pointer items-center gap-2 rounded-full bg-ink px-5 text-[14px] font-medium text-white transition-transform active:scale-[0.97]"
+          >
+            <RotateCcw size={16} strokeWidth={1.5} aria-hidden />
+            {t("onboarding")}
+          </button>
+        </Section>
       </>
     );
   return (

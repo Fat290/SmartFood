@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useDeferredValue, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -13,14 +13,16 @@ import {
   Cookie,
   CookingPot,
   Drumstick,
+  ExternalLink,
   Flame,
   Heart,
   HeartPulse,
   Heater,
   Microwave,
   Plus,
-  RefreshCw,
   Salad,
+  Search,
+  SlidersHorizontal,
   Soup,
   Sparkles,
   Timer,
@@ -32,17 +34,21 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
-  cookAskCookIdeasMutation,
   cookCookMealDraftOptions,
   cookListCookIdeasOptions,
   cookListCookIdeasQueryKey,
+  cookListCookPicksOptions,
+  cookListCookPicksQueryKey,
+  cookListLibraryOptions,
   cookMealCookedMutation,
+  cookOpenLibraryRecipeMutation,
+  cookPickCookDishesMutation,
   cookSaveCookIdeaMutation,
   cookUploadCookPhotoMutation,
   usersReadKitchenProfileOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { inventoryConsumeEntry, shoppingAddItem } from "@/lib/api/generated/sdk.gen";
-import type { CookAsk, CookDishRead, CookIngredientRead } from "@/lib/api/generated/types.gen";
+import type { CookAsk, CookDishRead, CookIdeasRead, CookIngredientRead, LibraryCardRead, PickAsk, PickCardRead, PicksRead } from "@/lib/api/generated/types.gen";
 import { errorText } from "@/lib/auth";
 import { preparePhoto } from "@/lib/image";
 import { quietly } from "@/lib/notices";
@@ -90,6 +96,7 @@ const MAX_STYLES = 2;
 const CHOICE =
   "flex h-14 cursor-pointer items-center gap-2 rounded-2xl bg-tile px-3 text-left text-[13px] text-ink ring-1 ring-inset ring-ink/8 transition-[transform,background-color] hover:bg-pill active:scale-[0.97] aria-pressed:bg-ink aria-pressed:text-white aria-pressed:font-medium aria-pressed:ring-0 disabled:cursor-not-allowed disabled:opacity-40";
 const PEOPLE = [1, 2, 3, 4, 5, 6];
+const PAGE = 15; // best fits first; "Show more" adds as many (user decision 2026-12-20)
 const TIMES = [15, 30, 60];
 const CHIP =
   "flex min-h-9 cursor-pointer items-center justify-center rounded-full px-2.5 @lg:px-3 text-[13px] font-medium tabular-nums transition-[transform,background-color] active:scale-[0.96] bg-white/60 ring-1 ring-inset ring-ink/8 hover:bg-white aria-pressed:bg-ink aria-pressed:text-white aria-pressed:ring-0";
@@ -99,9 +106,10 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const scaled = (i: CookIngredientRead, factor: number) => (i.quantity === null ? null : round2(i.quantity * factor));
 
 /** Cook tab (redesign 2026-12-05, steps back by user decision the same day): 1 the tools for this meal (from Settings,
- * changeable), 2 the kind of dish, people and time, 3 six dishes the AI makes from the kitchen, food to use soon first
- * and spoiled food never (checked by the backend). A heart keeps a dish. When the kitchen changed the app only says
- * so; asking for new dishes always starts again at step 1. */
+ * changeable), 2 the kind of dish, people, time and a wish in their words, 3 the recipe library (user decision
+ * 2026-12-19, in place of six AI dishes): the AI's 15 picks with a reason each (2026-12-20), then the rest in the code's
+ * order (use-soon food first), searchable by name. Opening one copies it into the
+ * user's dishes (the backend), so the heart, the week menu and "cooked" work as before. */
 export function CookIdeas() {
   const t = useTranslations("cook");
   const tool = useTranslations("tools");
@@ -112,28 +120,52 @@ export function CookIdeas() {
   const useFirst = [...new Map(soonItems.map((i) => [i.name, soonItems.filter((j) => j.name === i.name).length]))];
   const ideas = useQuery(cookListCookIdeasOptions());
   const all = ideas.data?.dishes ?? [];
+  const picks = useQuery(cookListCookPicksOptions());
+  const pick = useMutation({ ...cookPickCookDishesMutation(), onSuccess: (d) => queryClient.setQueryData(cookListCookPicksQueryKey(), d) });
+  const hasDishes = all.length > 0 || Boolean(picks.data?.items.length);
 
   const [picked, setStep] = useState<number | null>(null); // null: the dishes when there are some, else step 1
-  const step = picked ?? (all.length ? 2 : 0);
+  const step = picked ?? (hasDishes ? 2 : 0);
   const [chosenTools, setTools] = useState<Set<Tool> | null>(null); // null: the tools saved in Settings
   const tools = chosenTools ?? new Set<Tool>(profile.data?.equipment?.length ? profile.data.equipment : ["pan", "microwave", "ricecooker", "hob"]);
   const [styles, setStyles] = useState<Set<Wanted>>(() => new Set());
   const [people, setPeople] = useState<number | null>(null); // null: the household size from Settings
   const servings = people ?? Math.min(6, Math.max(1, profile.data?.household_size ?? 2));
   const [minutes, setMinutes] = useState<number | null>(null); // null: any time
+  const [wish, setWish] = useState("");
   const [savedOnly, setSavedOnly] = useState(false);
   const openId = useSceneStore((s) => s.cookDish); // in the store: Home's "cook now" card opens a dish too
   const setOpenId = useSceneStore((s) => s.openDish);
 
-  const ask = useMutation({
-    ...cookAskCookIdeasMutation(),
-    onSuccess: (d) => void queryClient.setQueryData(cookListCookIdeasQueryKey(), d),
+  const [query, setQuery] = useState("");
+  const q = useDeferredValue(query.trim());
+  const [vietnamese, setVietnamese] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
+  // The choices the picks were made for (also after a reload), else those on screen
+  const asked: PickAsk = picks.data?.ask ?? { equipment: [...tools], styles: [...styles], max_minutes: minutes };
+  const pickCards = q ? [] : (picks.data?.items ?? []).filter((c) => !vietnamese || c.vietnamese);
+  const pickIds = new Set(pickCards.map((c) => c.recipe_id));
+  const library = useQuery({
+    // as many more as the picks may take out of it again
+    ...cookListLibraryOptions({ query: { q, equipment: asked.equipment, styles: asked.styles, max_minutes: asked.max_minutes, vietnamese, limit: Math.min(60, limit + pickIds.size) } }),
+    enabled: step === 2 && !savedOnly,
+    placeholderData: (previous) => previous, // "show more" keeps the cards on screen while the longer page loads
   });
-  const generate = () => {
+  const openRecipe = useMutation({
+    ...cookOpenLibraryRecipeMutation(),
+    onSuccess: (d) => {
+      // As the backend did: the copy takes the place of the dishes not saved
+      queryClient.setQueryData<CookIdeasRead>(cookListCookIdeasQueryKey(), (old) => old && { ...old, dishes: [...old.dishes.filter((x) => x.saved && x.id !== d.id), d] });
+      setOpenId(d.id);
+    },
+  });
+  const ask = (body: PickAsk) => {
     setSavedOnly(false);
+    setLimit(PAGE);
     setStep(2);
-    ask.mutate({ body: { servings, max_minutes: minutes, equipment: [...tools], styles: [...styles] } });
+    pick.mutate({ body });
   };
+  const generate = () => ask({ equipment: [...tools], styles: [...styles], max_minutes: minutes, wish: wish.trim() });
   const restart = () => {
     setOpenId(null);
     setStep(0);
@@ -145,16 +177,18 @@ export function CookIdeas() {
     return next;
   };
 
-  const shown = all.filter((d) => !savedOnly || d.saved);
+  const shown = all.filter((d) => d.saved);
+  const rest = (library.data?.items ?? []).filter((c) => !pickIds.has(c.recipe_id));
+  const cards: (LibraryCardRead | PickCardRead)[] = [...pickCards, ...rest].slice(0, limit);
   const open = all.find((d) => d.id === openId);
   const root = useRef<HTMLDivElement>(null);
   useGSAP(
     () => {
       gsap.to(".step-fill", { scaleX: (i: number) => (i <= step ? 1 : 0), duration: motionDuration(0.45), ease: "power3.inOut", stagger: 0.06 });
-      if (step === 2 && shown.length) popIn(".dish-card", { stagger: 0.05 });
+      if (step === 2) popIn(".dish-card", { stagger: 0.03 });
       else popIn(".step-in", { stagger: 0.04 });
     },
-    { dependencies: [step, ideas.dataUpdatedAt, savedOnly, openId === null], scope: root },
+    { dependencies: [step, library.data?.total, picks.data, q, savedOnly, openId === null], scope: root },
   );
 
   if (open) return <DishDetail dish={open} servings={servings} onBack={() => setOpenId(null)} />;
@@ -192,7 +226,7 @@ export function CookIdeas() {
             <p className="px-1 text-[12px] leading-4">{t("toolsNote")}</p>
           </fieldset>
           <div className="step-in flex items-center justify-end gap-2">
-            {all.length ? (
+            {hasDishes ? (
               <button type="button" onClick={() => setStep(2)} className={`${BTN} bg-white ring-1 ring-inset ring-ink/8 hover:bg-pill`}>
                 {t("toDishes")}
               </button>
@@ -228,6 +262,16 @@ export function CookIdeas() {
               ))}
             </div>
           </fieldset>
+          <label className="step-in flex flex-col gap-2">
+            <span className="px-1 text-[12px] font-medium leading-4 text-body">{t("wish")}</span>
+            <input
+              value={wish}
+              maxLength={200}
+              onChange={(e) => setWish(e.target.value)}
+              placeholder={t("wishHint")}
+              className="min-h-11 rounded-2xl bg-white/60 px-3 text-[14px] outline-none ring-1 ring-inset ring-ink/8 placeholder:text-muted focus:ring-ink/30"
+            />
+          </label>
           <div role="group" aria-label={t("people")} className="step-in flex flex-wrap items-center gap-1.5">
             <span className="flex w-6 items-center text-body @lg:w-20 @lg:text-[12px] @lg:font-medium">
               <Users size={16} strokeWidth={1.5} aria-hidden className="@lg:hidden" />
@@ -270,15 +314,14 @@ export function CookIdeas() {
               </ul>
             </div>
           ) : null}
-          {ideas.data && !ideas.data.available ? <p className="step-in rounded-2xl bg-tile p-3 text-[13px] leading-5 text-body">{t("unavailable")}</p> : null}
           <div className="step-in flex items-center justify-between gap-2">
             <button type="button" onClick={() => setStep(0)} className={`${BTN} bg-white ring-1 ring-inset ring-ink/8 hover:bg-pill`}>
               <ArrowLeft size={16} strokeWidth={1.5} aria-hidden />
               {t("prev")}
             </button>
-            <button type="button" disabled={!ideas.data?.available} onClick={generate} className={`${BTN} bg-ink text-white hover:bg-ink/85`}>
-              <Sparkles size={16} strokeWidth={1.5} aria-hidden />
-              {t("generate")}
+            <button type="button" onClick={generate} className={`${BTN} bg-ink text-white hover:bg-ink/85`}>
+              {t("showDishes")}
+              <ArrowRight size={16} strokeWidth={1.5} aria-hidden />
             </button>
           </div>
         </>
@@ -286,36 +329,62 @@ export function CookIdeas() {
 
       {step === 2 ? (
         <>
-          {ideas.data?.stale && all.length && !ask.isPending ? (
-            <div role="status" className="flex flex-wrap items-center gap-2 rounded-2xl bg-semi/10 p-3">
-              <p className="min-w-0 flex-1 text-[13px] leading-5 text-semi-ink">{t("staleNote")}</p>
-              <button type="button" onClick={restart} className={`${BTN} min-h-9 bg-white px-4 text-[13px] ring-1 ring-inset ring-ink/8 hover:bg-pill`}>
-                {t("again")}
-              </button>
-            </div>
-          ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly((s) => !s)} className={`${CHIP} gap-1.5`}>
-              <Heart size={14} strokeWidth={1.5} aria-hidden className={savedOnly ? "fill-current" : ""} />
-              {t("saved", { count: all.filter((d) => d.saved).length })}
-            </button>
-            <span className="flex-1" />
-            <button type="button" disabled={ask.isPending} onClick={restart} className={`${BTN} min-h-10 bg-ink text-white hover:bg-ink/85`}>
-              <RefreshCw size={15} strokeWidth={1.5} aria-hidden className={ask.isPending ? "animate-spin" : ""} />
-              {t("more")}
+            <label className="flex min-h-10 min-w-0 flex-[1_1_12rem] items-center gap-2 rounded-full bg-white/60 px-3 ring-1 ring-inset ring-ink/8 focus-within:ring-ink/30">
+              <Search size={15} strokeWidth={1.5} aria-hidden className="shrink-0 text-body" />
+              <span className="sr-only">{t("search")}</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSavedOnly(false);
+                  setLimit(PAGE);
+                }}
+                placeholder={t("searchHint")}
+                className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted"
+              />
+            </label>
+            <button type="button" onClick={restart} className={`${BTN} min-h-10 bg-ink px-4 text-white hover:bg-ink/85`}>
+              <SlidersHorizontal size={15} strokeWidth={1.5} aria-hidden />
+              {t("change")}
             </button>
           </div>
-          {ask.isPending ? (
-            <p role="status" className="text-[13px] leading-5 text-body">
-              {t("thinking")}
-            </p>
-          ) : null}
-          {ask.error ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              aria-pressed={vietnamese && !savedOnly}
+              onClick={() => {
+                setVietnamese((v) => !v);
+                setSavedOnly(false);
+                setLimit(PAGE);
+              }}
+              className={CHIP}
+            >
+              {t("vietnamese")}
+            </button>
+            <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly((v) => !v)} className={`${CHIP} gap-1.5`}>
+              <Heart size={14} strokeWidth={1.5} aria-hidden className={savedOnly ? "fill-current" : ""} />
+              {t("saved", { count: shown.length })}
+            </button>
+          </div>
+          {!q && !savedOnly && !pick.isPending ? <PickNote picks={picks.data} failed={pick.isError} onAgain={() => ask(picks.data?.ask ?? asked)} /> : null}
+          {openRecipe.isError ? (
             <p role="alert" className="rounded-2xl bg-tile p-3 text-[13px] leading-5 text-rotten-ink">
-              {"detail" in ask.error ? errorText(ask.error) : t("failed")}
+              {"detail" in openRecipe.error ? errorText(openRecipe.error) : t("failed")}
             </p>
           ) : null}
-          {ideas.isPending || ask.isPending ? (
+          {savedOnly ? (
+            shown.length ? (
+              <ul className="grid grid-cols-2 gap-2 @lg:grid-cols-3">
+                {shown.map((d) => (
+                  <DishCard key={d.id} dish={d} onOpen={() => setOpenId(d.id)} />
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-2xl bg-tile p-3 text-[13px] leading-5 text-body">{t("noneSaved")}</p>
+            )
+          ) : pick.isPending || library.isPending ? (
             <ul aria-hidden className="grid grid-cols-2 gap-2 @lg:grid-cols-3">
               {Array.from({ length: 6 }, (_, i) => (
                 <li key={i} className="flex flex-col gap-2 rounded-2xl bg-tile p-2">
@@ -325,15 +394,26 @@ export function CookIdeas() {
                 </li>
               ))}
             </ul>
-          ) : shown.length ? (
-            <ul className="grid grid-cols-2 gap-2 @lg:grid-cols-3">
-              {shown.map((d) => (
-                <DishCard key={d.id} dish={d} onOpen={() => setOpenId(d.id)} />
-              ))}
-            </ul>
-          ) : ideas.data ? (
-            <p className="rounded-2xl bg-tile p-3 text-[13px] leading-5 text-body">{savedOnly ? t("noneSaved") : t("empty")}</p>
-          ) : null}
+          ) : library.isError ? (
+            <p role="alert" className="rounded-2xl bg-tile p-3 text-[13px] leading-5 text-rotten-ink">
+              {t("failed")}
+            </p>
+          ) : cards.length ? (
+            <>
+              <ul className="grid grid-cols-2 gap-2 @lg:grid-cols-3">
+                {cards.map((c) => (
+                  <LibraryCard key={c.recipe_id} card={c} busy={openRecipe.isPending} onOpen={() => openRecipe.mutate({ path: { recipe_id: c.recipe_id } })} />
+                ))}
+              </ul>
+              {cards.length < pickCards.length + rest.length || library.data.total > library.data.items.length ? (
+                <button type="button" disabled={library.isFetching} onClick={() => setLimit((n) => n + PAGE)} className={`${BTN} min-h-10 self-center bg-white ring-1 ring-inset ring-ink/8 hover:bg-pill`}>
+                  {t("showMore")}
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <p className="rounded-2xl bg-tile p-3 text-[13px] leading-5 text-body">{t("noMatch")}</p>
+          )}
         </>
       ) : null}
       <p className="px-1 text-[12px] leading-4">{t("note")}</p>
@@ -364,15 +444,70 @@ function SaveButton({ dish, className = "" }: { dish: CookDishRead; className?: 
   );
 }
 
-function DishArt({ dish, className = "" }: { dish: CookDishRead; className?: string }) {
+function DishArt({ dish, className = "" }: { dish: Pick<CookDishRead, "style" | "photo_url" | "image_url">; className?: string }) {
   const [Icon, tone] = STYLE[dish.style];
-  return dish.photo_url ? (
-    // eslint-disable-next-line @next/next/no-img-element -- the user's own photo (Cloudinary or the dev media folder)
-    <img src={dish.photo_url} alt="" className={`object-cover ${className}`} />
+  const src = dish.photo_url ?? dish.image_url;
+  const [broken, setBroken] = useState<string | null>(null); // a source site's photo that failed: the dish's icon instead
+  return src && src !== broken ? (
+    // eslint-disable-next-line @next/next/no-img-element -- the user's own photo, or the library recipe's from its source site
+    <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(src)} className={`object-cover ${className}`} />
   ) : (
     <span aria-hidden className={`flex items-center justify-center ${tone} ${className}`}>
       <Icon size={36} strokeWidth={1.5} />
     </span>
+  );
+}
+
+/** A library recipe (user decision 2026-12-19): photo, time, fresh food at home, one serving's kcal from USDA */
+function LibraryCard({ card, busy, onOpen }: { card: LibraryCardRead | PickCardRead; busy: boolean; onOpen: () => void }) {
+  const t = useTranslations("cook");
+  return (
+    <li className="dish-card">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onOpen}
+        className="flex w-full cursor-pointer flex-col gap-2 rounded-2xl bg-tile p-2 text-left transition-[transform,background-color] hover:bg-pill active:scale-[0.98] disabled:cursor-wait"
+      >
+        <DishArt dish={{ style: card.style, photo_url: null, image_url: card.image_url }} className="aspect-16/10 w-full rounded-xl" />
+        <span className="line-clamp-2 min-h-10 px-1 text-[14px] font-medium leading-5">{card.name}</span>
+        {"reason" in card && card.reason ? (
+          <span className="flex gap-1.5 px-1 text-[12px] leading-4 text-ink">
+            <Sparkles size={13} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0 text-sage" />
+            <span className="line-clamp-2">{card.reason}</span>
+          </span>
+        ) : null}
+        <span className="flex flex-wrap items-center gap-x-1.5 px-1 text-[12px] leading-4 text-body">
+          <Timer size={13} strokeWidth={1.5} aria-hidden />
+          {t("minutes", { minutes: card.minutes })} · {t("atHome", { have: card.have, total: card.need })}
+          {card.kcal !== null ? <span className="tabular-nums">· {t("kcal", { kcal: Math.round(card.kcal) })}</span> : null}
+        </span>
+        {card.use_soon ? (
+          <span className="mx-1 mb-0.5 flex w-fit items-center gap-1.5 rounded-full bg-semi/12 px-2 py-0.5 text-[12px] font-medium leading-4 text-semi-ink">
+            <span aria-hidden className="size-1.5 rounded-full bg-semi" />
+            {t("usesSoon", { count: card.use_soon })}
+          </span>
+        ) : null}
+      </button>
+    </li>
+  );
+}
+
+/** Why the list is in the code's order (no AI, today's picks used up, a failure), or that the kitchen changed since */
+function PickNote({ picks, failed, onAgain }: { picks: PicksRead | undefined; failed: boolean; onAgain: () => void }) {
+  const t = useTranslations("cook");
+  const note = failed ? "failed" : picks?.note;
+  const text = note ? t(`pickNote.${note}`) : picks?.stale ? t("pickStale") : null;
+  if (!text) return null;
+  return (
+    <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-tile py-2 pl-3 pr-2 text-[13px] leading-5 text-body">
+      {text}
+      {note === "unavailable" ? null : (
+        <button type="button" onClick={onAgain} className={`${BTN} min-h-9 bg-white px-4 text-[13px] ring-1 ring-inset ring-ink/8 hover:bg-pill`}>
+          {t(note ? "pickRetry" : "pickAgain")}
+        </button>
+      )}
+    </p>
   );
 }
 
@@ -493,6 +628,7 @@ function DishDetail({ dish, servings, onBack }: { dish: CookDishRead; servings: 
             </section>
           </div>
 
+          {dish.recipe_id ? <Nutrition dish={dish} /> : null}
           <section className="detail-in flex flex-col gap-2">
             <h4 className="px-1 text-[12px] font-medium leading-4 text-body">{t("steps")}</h4>
             <ol className="flex flex-col gap-2">
@@ -526,6 +662,41 @@ function DishDetail({ dish, servings, onBack }: { dish: CookDishRead; servings: 
         </>
       )}
     </div>
+  );
+}
+
+const SHOWN_NUTRIENTS = ["energy_kcal", "protein", "fat", "carbohydrate"] as const;
+
+/** One serving of a library recipe (user decision 2026-12-19): kcal, protein, fat and carbohydrate summed by the
+ * backend from USDA rows, marked as an estimate; none when the rows do not cover the dish. And where it comes from. */
+function Nutrition({ dish }: { dish: CookDishRead }) {
+  const t = useTranslations("cook");
+  const n = dish.nutrition;
+  return (
+    <section className="detail-in flex flex-col gap-2 rounded-2xl bg-tile p-3">
+      <h4 className="text-[12px] font-medium leading-4 text-body">{t("perServing")}</h4>
+      {n ? (
+        <dl className="grid grid-cols-4 gap-2">
+          {SHOWN_NUTRIENTS.map((k) => (
+            <div key={k} className="flex flex-col gap-0.5">
+              <dt className="text-[12px] leading-4 text-body">{t(`nutrient.${k}`)}</dt>
+              <dd className="text-[15px] font-light tabular-nums leading-5">{n[k] ? `${Math.round(Number(n[k][0]))} ${n[k][1]}` : "–"}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="text-[13px] leading-5 text-body">{t("noFigures")}</p>
+      )}
+      <p className="flex flex-wrap items-center gap-x-1.5 border-t border-ink/6 pt-2 text-[12px] leading-4 text-muted">
+        {n ? t("usdaEstimate") : null}
+        {dish.source_url ? (
+          <a href={dish.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-body underline-offset-2 hover:underline">
+            {t("source")}
+            <ExternalLink size={12} strokeWidth={1.5} aria-hidden />
+          </a>
+        ) : null}
+      </p>
+    </section>
   );
 }
 

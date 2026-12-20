@@ -610,7 +610,7 @@
           "users"
         ],
         "summary": "Update Me",
-        "description": "Change the display name, the UC14 consent to keep corrected crops for retraining, or the reminder settings.",
+        "description": "Change the display name, the UC14 consent to keep corrected crops for retraining, the reminder settings, or mark\nthe first-run profile questions done.",
         "operationId": "users_update_me",
         "requestBody": {
           "content": {
@@ -786,6 +786,61 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BodyProfileRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/me/body/kcal": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Preview Kcal",
+        "description": "The kcal/day these figures would suggest, stored nowhere (the first-run questions show it while typing). null\nwhile a figure is missing or for anyone under 18.",
+        "operationId": "users_preview_kcal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/KcalSuggestionRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Users Preview Kcal"
                 }
               }
             }
@@ -2732,14 +2787,140 @@
         }
       }
     },
+    "/api/v1/vision/by-hand": {
+      "post": {
+        "tags": [
+          "vision"
+        ],
+        "summary": "Store By Hand",
+        "description": "The shopping tab without a photo: the items the user typed one by one (no detection, no state), stored like a\nreviewed scan: dates from FoodKeeper where the user gave none, Bought items leave the list, reminders.",
+        "operationId": "vision_store_by_hand",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/vision/foods": {
+      "get": {
+        "tags": [
+          "vision"
+        ],
+        "summary": "Find Food Names",
+        "description": "Names to offer while the user types a food by hand: catalogue foods, Vietnamese names and USDA FoodKeeper\ntitles containing the text, each with FoodKeeper's date per zone for food bought today.",
+        "operationId": "vision_find_food_names",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "What the user typed so far; under 2 letters gives nothing",
+              "title": "Q"
+            },
+            "description": "What the user typed so far; under 2 letters gives nothing"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FoodSuggestionRead"
+                  },
+                  "title": "Response Vision Find Food Names"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/vision/freshness/foods": {
       "get": {
         "tags": [
           "vision"
         ],
         "summary": "List Freshness Foods",
-        "description": "Foods the freshness model on this server names, and the states it tells apart; none without a model.",
+        "description": "Foods the group's freshness model on this server names, and the states it tells apart; none without a model.",
         "operationId": "vision_list_freshness_foods",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "produce",
+                "meat"
+              ],
+              "type": "string",
+              "description": "Food group of the tab: produce, or meat",
+              "default": "produce",
+              "title": "Group"
+            },
+            "description": "Food group of the tab: produce, or meat"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2761,12 +2942,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/vision/freshness": {
@@ -3960,6 +4136,315 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CookIdeasRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/library": {
+      "get": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "List Library",
+        "description": "The recipe library (user decision 2026-12-19, in place of the AI's six dishes): recipes that fit this meal's\ntools, kinds and time, those using food to use soon first, then the share of their fresh food at home (seasonings\nleft out), spoiled food never at home. Recipes naming one of the user's allergies are left out.",
+        "operationId": "cook_list_library",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Part of the name, either language, diacritics optional",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Part of the name, either language, diacritics optional"
+          },
+          {
+            "name": "equipment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "pan",
+                      "airfryer",
+                      "microwave",
+                      "steamer",
+                      "ricecooker",
+                      "hob",
+                      "oven"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tools for this meal; none given: those in the kitchen profile",
+              "title": "Equipment"
+            },
+            "description": "Tools for this meal; none given: those in the kitchen profile"
+          },
+          {
+            "name": "styles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "quick",
+                  "light",
+                  "soup",
+                  "stirfry",
+                  "snack"
+                ],
+                "type": "string"
+              },
+              "maxItems": 2,
+              "description": "Kinds of dish wanted; empty: any",
+              "default": [],
+              "title": "Styles"
+            },
+            "description": "Kinds of dish wanted; empty: any"
+          },
+          {
+            "name": "max_minutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 240,
+                  "minimum": 10
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Longest total time; null: any",
+              "title": "Max Minutes"
+            },
+            "description": "Longest total time; null: any"
+          },
+          {
+            "name": "vietnamese",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only Vietnamese dishes",
+              "default": false,
+              "title": "Vietnamese"
+            },
+            "description": "Only Vietnamese dishes"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "default": 24,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/picks": {
+      "get": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "List Cook Picks",
+        "description": "The dishes picked for the user's last ask, checked against the kitchen now.",
+        "operationId": "cook_list_cook_picks",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PicksRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Pick Cook Dishes",
+        "description": "The AI picks 15 of the library's best fits by code (tools, kinds, time, allergies; use-soon food first) for this\nuser: what they wish for, their kitchen, diet and tastes, the dishes they hearted, ate lately or planned, and the\nenergy left today. It only chooses and gives a reason; names and figures stay the library's. Without the AI, over\n10 asks a day or on a failure the code's order stands, with a note saying why (user decisions 2026-12-20).",
+        "operationId": "cook_pick_cook_dishes",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "accept-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickAsk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PicksRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cook/library/{recipe_id}": {
+      "post": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Open Library Recipe",
+        "description": "The user's copy of a library recipe, checked against the kitchen like an AI dish, so the heart, the week menu\nand \"cooked\" work the same. Opening another recipe replaces a copy that was not saved, as a new batch did.",
+        "operationId": "cook_open_library_recipe",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CookDishRead"
                 }
               }
             }
@@ -5395,7 +5880,17 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "Photo of one piece of produce, JPEG, PNG or WebP, at most 10 MB"
+            "description": "Photo of one piece of produce or meat, JPEG, PNG or WebP, at most 10 MB"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "produce",
+              "meat"
+            ],
+            "title": "Group",
+            "description": "Food group of the tab: produce, or meat (a fish is Other there)",
+            "default": "produce"
           },
           "x": {
             "type": "number",
@@ -6204,6 +6699,68 @@
             ],
             "title": "Photo Url",
             "description": "The user's photo once cooked"
+          },
+          "recipe_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipe Id",
+            "description": "The library recipe it was copied from; null: written by the AI"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url",
+            "description": "The library recipe's photo, from its source"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url",
+            "description": "Where the library recipe comes from"
+          },
+          "nutrition": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nutrition",
+            "description": "One serving of the library recipe, summed from USDA FoodData Central rows: {nutrient: [amount, unit]}; null: not enough data"
           }
         },
         "type": "object",
@@ -7194,6 +7751,90 @@
         ],
         "title": "FoodRead"
       },
+      "FoodSuggestionRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Name to offer: a catalogue food, a Vietnamese name or a USDA FoodKeeper title"
+          },
+          "food_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Item Id",
+            "description": "Catalogue food of that name, if any"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Catalogue category, if any"
+          },
+          "default_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pcs",
+                  "g",
+                  "kg",
+                  "ml",
+                  "l",
+                  "pack",
+                  "bunch",
+                  "bulb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Unit",
+            "description": "Catalogue unit, if any"
+          },
+          "suggested_zone": {
+            "type": "string",
+            "enum": [
+              "Fridge",
+              "Freezer",
+              "Pantry"
+            ],
+            "title": "Suggested Zone",
+            "description": "Where to keep it, from FoodKeeper: the zone with the latest date"
+          },
+          "storage": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneAdviceRead"
+            },
+            "type": "array",
+            "title": "Storage",
+            "description": "USDA FoodKeeper per zone for food bought today"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "food_item_id",
+          "category",
+          "default_unit",
+          "suggested_zone",
+          "storage"
+        ],
+        "title": "FoodSuggestionRead"
+      },
       "FoodUse": {
         "properties": {
           "entry_id": {
@@ -7656,10 +8297,17 @@
       "IngredientRead": {
         "properties": {
           "food_item_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Food Item Id",
-            "description": "Catalogue food"
+            "description": "Catalogue food; null when the recipe names a food outside the catalogue"
           },
           "name": {
             "type": "string",
@@ -8010,6 +8658,124 @@
         "type": "object",
         "title": "KitchenProfileUpdate",
         "description": "Partial update: only the fields sent are changed."
+      },
+      "LibraryCardRead": {
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recipe Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "soup",
+              "stirfry",
+              "braise",
+              "steam",
+              "grill",
+              "salad",
+              "rice_noodle",
+              "other"
+            ],
+            "title": "Style",
+            "description": "Picks the card's icon and colour when there is no photo"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes",
+            "description": "Total time, preparation included"
+          },
+          "servings": {
+            "type": "integer",
+            "title": "Servings",
+            "description": "People the recipe is written for"
+          },
+          "vietnamese": {
+            "type": "boolean",
+            "title": "Vietnamese",
+            "description": "A Vietnamese dish (Bách hoá Xanh or written for the app), not a translated one"
+          },
+          "have": {
+            "type": "integer",
+            "title": "Have",
+            "description": "Fresh ingredients at home now (seasonings left out)"
+          },
+          "need": {
+            "type": "integer",
+            "title": "Need",
+            "description": "Fresh ingredients the recipe takes"
+          },
+          "use_soon": {
+            "type": "integer",
+            "title": "Use Soon",
+            "description": "Of those at home, how many should be used soon"
+          },
+          "kcal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kcal",
+            "description": "One serving's energy from USDA rows; null: not enough data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipe_id",
+          "name",
+          "style",
+          "image_url",
+          "minutes",
+          "servings",
+          "vietnamese",
+          "have",
+          "need",
+          "use_soon",
+          "kcal"
+        ],
+        "title": "LibraryCardRead"
+      },
+      "LibraryRead": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryCardRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Recipes that fit, for paging"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "LibraryRead"
       },
       "LoginRequest": {
         "properties": {
@@ -8815,6 +9581,228 @@
           "quantity_used"
         ],
         "title": "OutcomeRequest"
+      },
+      "PickAsk": {
+        "properties": {
+          "equipment": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "pan",
+                    "airfryer",
+                    "microwave",
+                    "steamer",
+                    "ricecooker",
+                    "hob",
+                    "oven"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipment",
+            "description": "Tools for this meal; null: those in the kitchen profile"
+          },
+          "styles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "quick",
+                "light",
+                "soup",
+                "stirfry",
+                "snack"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Styles",
+            "description": "Kinds of dish wanted this time; empty: any"
+          },
+          "max_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 240.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Minutes",
+            "description": "Longest total time; null: any"
+          },
+          "wish": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Wish",
+            "description": "What the user feels like eating, in their own words",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "PickAsk"
+      },
+      "PickCardRead": {
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recipe Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "soup",
+              "stirfry",
+              "braise",
+              "steam",
+              "grill",
+              "salad",
+              "rice_noodle",
+              "other"
+            ],
+            "title": "Style",
+            "description": "Picks the card's icon and colour when there is no photo"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes",
+            "description": "Total time, preparation included"
+          },
+          "servings": {
+            "type": "integer",
+            "title": "Servings",
+            "description": "People the recipe is written for"
+          },
+          "vietnamese": {
+            "type": "boolean",
+            "title": "Vietnamese",
+            "description": "A Vietnamese dish (Bách hoá Xanh or written for the app), not a translated one"
+          },
+          "have": {
+            "type": "integer",
+            "title": "Have",
+            "description": "Fresh ingredients at home now (seasonings left out)"
+          },
+          "need": {
+            "type": "integer",
+            "title": "Need",
+            "description": "Fresh ingredients the recipe takes"
+          },
+          "use_soon": {
+            "type": "integer",
+            "title": "Use Soon",
+            "description": "Of those at home, how many should be used soon"
+          },
+          "kcal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kcal",
+            "description": "One serving's energy from USDA rows; null: not enough data"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "The AI's one line on why it suits the user now; empty: none"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipe_id",
+          "name",
+          "style",
+          "image_url",
+          "minutes",
+          "servings",
+          "vietnamese",
+          "have",
+          "need",
+          "use_soon",
+          "kcal",
+          "reason"
+        ],
+        "title": "PickCardRead"
+      },
+      "PicksRead": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PickCardRead"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Best first; empty: nothing asked yet or nothing fits"
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PickAsk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The choices they were picked for (to ask again); null: never asked"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unavailable",
+                  "limit",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Why the code's order stands in for the AI: not set up, today's picks used up, the AI failed; null: picked by the AI"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "description": "The kitchen changed (food added, used up or changed state) since they were picked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "ask",
+          "note",
+          "stale"
+        ],
+        "title": "PicksRead"
       },
       "PlanMove": {
         "properties": {
@@ -10745,6 +11733,11 @@
             "type": "integer",
             "title": "Reminder Hour",
             "description": "Reminders are raised from this hour of the day, local time (0-23)"
+          },
+          "onboarded": {
+            "type": "boolean",
+            "title": "Onboarded",
+            "description": "The first-run profile questions were finished or put off; false: show them"
           }
         },
         "type": "object",
@@ -10761,7 +11754,8 @@
           "methods",
           "created_at",
           "reminder_days_before",
-          "reminder_hour"
+          "reminder_hour",
+          "onboarded"
         ],
         "title": "UserRead"
       },
@@ -10820,6 +11814,18 @@
             ],
             "title": "Reminder Hour",
             "description": "Raise reminders from this hour of the day, local time"
+          },
+          "onboarded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboarded",
+            "description": "true once the first-run profile questions were finished or put off"
           }
         },
         "additionalProperties": false,

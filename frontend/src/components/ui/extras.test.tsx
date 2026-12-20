@@ -55,7 +55,11 @@ describe("Toaster", () => {
     await waitFor(() => expect(dialog.contains(region())).toBe(true));
     dialog.removeAttribute("open");
     await waitFor(() => expect(region().parentElement).toBe(document.body));
+    // A dialog taken off the page while still open (the sign-in sheet unmounts on sign-in): the notes come back too
+    dialog.setAttribute("open", "");
+    await waitFor(() => expect(dialog.contains(region())).toBe(true));
     dialog.remove();
+    await waitFor(() => expect(region().parentElement).toBe(document.body));
     spy.mockRestore();
   });
 });

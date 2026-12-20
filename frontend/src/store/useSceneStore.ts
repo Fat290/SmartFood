@@ -83,6 +83,9 @@ type SceneStore = {
   /** First-run tour (v6, 2026-12-05): the coachmark step shown (0..2), or null. Replayed from Settings. */
   tour: number | null;
   setTour: (step: number | null) => void;
+  /** The first-run profile questions opened again from Settings (new accounts see them by themselves). */
+  onboarding: boolean;
+  setOnboarding: (onboarding: boolean) => void;
   /** Compartment picked in the fridge studio (Fridge tab); null: the whole fridge. */
   compartment: Compartment | null;
   /** Inventory entry open in the Preservation Inspector sheet (from the list, the fridge map or a 3D label). */
@@ -140,6 +143,8 @@ export const useSceneStore = create<SceneStore>((set) => ({
   recenter: () => set((s) => ({ recentered: s.recentered + 1 })),
   tour: null,
   setTour: (tour) => set({ tour }),
+  onboarding: false,
+  setOnboarding: (onboarding) => set({ onboarding }),
   compartment: null,
   inspected: null,
   inspect: (inspected) => set({ inspected }),

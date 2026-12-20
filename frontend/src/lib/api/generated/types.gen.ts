@@ -385,9 +385,15 @@ export type BodyVisionCheckFreshness = {
     /**
      * File
      *
-     * Photo of one piece of produce, JPEG, PNG or WebP, at most 10 MB
+     * Photo of one piece of produce or meat, JPEG, PNG or WebP, at most 10 MB
      */
     file: Blob | File;
+    /**
+     * Group
+     *
+     * Food group of the tab: produce, or meat (a fish is Other there)
+     */
+    group?: 'produce' | 'meat';
     /**
      * X
      *
@@ -915,6 +921,32 @@ export type CookDishRead = {
      * The user's photo once cooked
      */
     photo_url: string | null;
+    /**
+     * Recipe Id
+     *
+     * The library recipe it was copied from; null: written by the AI
+     */
+    recipe_id?: string | null;
+    /**
+     * Image Url
+     *
+     * The library recipe's photo, from its source
+     */
+    image_url?: string | null;
+    /**
+     * Source Url
+     *
+     * Where the library recipe comes from
+     */
+    source_url?: string | null;
+    /**
+     * Nutrition
+     *
+     * One serving of the library recipe, summed from USDA FoodData Central rows: {nutrient: [amount, unit]}; null: not enough data
+     */
+    nutrition?: {
+        [key: string]: Array<number | string>;
+    } | null;
 };
 
 /**
@@ -1480,6 +1512,48 @@ export type FoodRead = {
 };
 
 /**
+ * FoodSuggestionRead
+ */
+export type FoodSuggestionRead = {
+    /**
+     * Name
+     *
+     * Name to offer: a catalogue food, a Vietnamese name or a USDA FoodKeeper title
+     */
+    name: string;
+    /**
+     * Food Item Id
+     *
+     * Catalogue food of that name, if any
+     */
+    food_item_id: string | null;
+    /**
+     * Category
+     *
+     * Catalogue category, if any
+     */
+    category: string | null;
+    /**
+     * Default Unit
+     *
+     * Catalogue unit, if any
+     */
+    default_unit: 'pcs' | 'g' | 'kg' | 'ml' | 'l' | 'pack' | 'bunch' | 'bulb' | null;
+    /**
+     * Suggested Zone
+     *
+     * Where to keep it, from FoodKeeper: the zone with the latest date
+     */
+    suggested_zone: 'Fridge' | 'Freezer' | 'Pantry';
+    /**
+     * Storage
+     *
+     * USDA FoodKeeper per zone for food bought today
+     */
+    storage: Array<ZoneAdviceRead>;
+};
+
+/**
  * FoodUse
  */
 export type FoodUse = {
@@ -1782,9 +1856,9 @@ export type IngredientRead = {
     /**
      * Food Item Id
      *
-     * Catalogue food
+     * Catalogue food; null when the recipe names a food outside the catalogue
      */
-    food_item_id: string;
+    food_item_id: string | null;
     /**
      * Name
      *
@@ -1969,6 +2043,88 @@ export type KitchenProfileUpdate = {
      * kcal/day target; null clears it
      */
     daily_kcal_target?: number | null;
+};
+
+/**
+ * LibraryCardRead
+ */
+export type LibraryCardRead = {
+    /**
+     * Recipe Id
+     */
+    recipe_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Style
+     *
+     * Picks the card's icon and colour when there is no photo
+     */
+    style: 'soup' | 'stirfry' | 'braise' | 'steam' | 'grill' | 'salad' | 'rice_noodle' | 'other';
+    /**
+     * Image Url
+     */
+    image_url: string | null;
+    /**
+     * Minutes
+     *
+     * Total time, preparation included
+     */
+    minutes: number;
+    /**
+     * Servings
+     *
+     * People the recipe is written for
+     */
+    servings: number;
+    /**
+     * Vietnamese
+     *
+     * A Vietnamese dish (Bách hoá Xanh or written for the app), not a translated one
+     */
+    vietnamese: boolean;
+    /**
+     * Have
+     *
+     * Fresh ingredients at home now (seasonings left out)
+     */
+    have: number;
+    /**
+     * Need
+     *
+     * Fresh ingredients the recipe takes
+     */
+    need: number;
+    /**
+     * Use Soon
+     *
+     * Of those at home, how many should be used soon
+     */
+    use_soon: number;
+    /**
+     * Kcal
+     *
+     * One serving's energy from USDA rows; null: not enough data
+     */
+    kcal: number | null;
+};
+
+/**
+ * LibraryRead
+ */
+export type LibraryRead = {
+    /**
+     * Items
+     */
+    items: Array<LibraryCardRead>;
+    /**
+     * Total
+     *
+     * Recipes that fit, for paging
+     */
+    total: number;
 };
 
 /**
@@ -2525,6 +2681,136 @@ export type OutcomeRequest = {
      * Optional note, e.g. spoiled, leftovers
      */
     reason?: string | null;
+};
+
+/**
+ * PickAsk
+ */
+export type PickAsk = {
+    /**
+     * Equipment
+     *
+     * Tools for this meal; null: those in the kitchen profile
+     */
+    equipment?: Array<'pan' | 'airfryer' | 'microwave' | 'steamer' | 'ricecooker' | 'hob' | 'oven'> | null;
+    /**
+     * Styles
+     *
+     * Kinds of dish wanted this time; empty: any
+     */
+    styles?: Array<'quick' | 'light' | 'soup' | 'stirfry' | 'snack'>;
+    /**
+     * Max Minutes
+     *
+     * Longest total time; null: any
+     */
+    max_minutes?: number | null;
+    /**
+     * Wish
+     *
+     * What the user feels like eating, in their own words
+     */
+    wish?: string;
+};
+
+/**
+ * PickCardRead
+ */
+export type PickCardRead = {
+    /**
+     * Recipe Id
+     */
+    recipe_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Style
+     *
+     * Picks the card's icon and colour when there is no photo
+     */
+    style: 'soup' | 'stirfry' | 'braise' | 'steam' | 'grill' | 'salad' | 'rice_noodle' | 'other';
+    /**
+     * Image Url
+     */
+    image_url: string | null;
+    /**
+     * Minutes
+     *
+     * Total time, preparation included
+     */
+    minutes: number;
+    /**
+     * Servings
+     *
+     * People the recipe is written for
+     */
+    servings: number;
+    /**
+     * Vietnamese
+     *
+     * A Vietnamese dish (Bách hoá Xanh or written for the app), not a translated one
+     */
+    vietnamese: boolean;
+    /**
+     * Have
+     *
+     * Fresh ingredients at home now (seasonings left out)
+     */
+    have: number;
+    /**
+     * Need
+     *
+     * Fresh ingredients the recipe takes
+     */
+    need: number;
+    /**
+     * Use Soon
+     *
+     * Of those at home, how many should be used soon
+     */
+    use_soon: number;
+    /**
+     * Kcal
+     *
+     * One serving's energy from USDA rows; null: not enough data
+     */
+    kcal: number | null;
+    /**
+     * Reason
+     *
+     * The AI's one line on why it suits the user now; empty: none
+     */
+    reason: string;
+};
+
+/**
+ * PicksRead
+ */
+export type PicksRead = {
+    /**
+     * Items
+     *
+     * Best first; empty: nothing asked yet or nothing fits
+     */
+    items: Array<PickCardRead>;
+    /**
+     * The choices they were picked for (to ask again); null: never asked
+     */
+    ask: PickAsk | null;
+    /**
+     * Note
+     *
+     * Why the code's order stands in for the AI: not set up, today's picks used up, the AI failed; null: picked by the AI
+     */
+    note: 'unavailable' | 'limit' | 'failed' | null;
+    /**
+     * Stale
+     *
+     * The kitchen changed (food added, used up or changed state) since they were picked
+     */
+    stale: boolean;
 };
 
 /**
@@ -3780,6 +4066,12 @@ export type UserRead = {
      * Reminders are raised from this hour of the day, local time (0-23)
      */
     reminder_hour: number;
+    /**
+     * Onboarded
+     *
+     * The first-run profile questions were finished or put off; false: show them
+     */
+    onboarded: boolean;
 };
 
 /**
@@ -3812,6 +4104,12 @@ export type UserUpdate = {
      * Raise reminders from this hour of the day, local time
      */
     reminder_hour?: number | null;
+    /**
+     * Onboarded
+     *
+     * true once the first-run profile questions were finished or put off
+     */
+    onboarded?: boolean | null;
 };
 
 /**
@@ -4512,6 +4810,33 @@ export type UsersSaveBodyResponses = {
 };
 
 export type UsersSaveBodyResponse = UsersSaveBodyResponses[keyof UsersSaveBodyResponses];
+
+export type UsersPreviewKcalData = {
+    body: BodyProfileIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/body/kcal';
+};
+
+export type UsersPreviewKcalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UsersPreviewKcalError = UsersPreviewKcalErrors[keyof UsersPreviewKcalErrors];
+
+export type UsersPreviewKcalResponses = {
+    /**
+     * Response Users Preview Kcal
+     *
+     * Successful Response
+     */
+    200: KcalSuggestionRead | null;
+};
+
+export type UsersPreviewKcalResponse = UsersPreviewKcalResponses[keyof UsersPreviewKcalResponses];
 
 export type UsersReadStatsData = {
     body?: never;
@@ -5648,10 +5973,76 @@ export type VisionConfirmScanResponses = {
 
 export type VisionConfirmScanResponse = VisionConfirmScanResponses[keyof VisionConfirmScanResponses];
 
+export type VisionStoreByHandData = {
+    body: ConfirmRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/vision/by-hand';
+};
+
+export type VisionStoreByHandErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type VisionStoreByHandError = VisionStoreByHandErrors[keyof VisionStoreByHandErrors];
+
+export type VisionStoreByHandResponses = {
+    /**
+     * Successful Response
+     */
+    201: ConfirmResponse;
+};
+
+export type VisionStoreByHandResponse = VisionStoreByHandResponses[keyof VisionStoreByHandResponses];
+
+export type VisionFindFoodNamesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         *
+         * What the user typed so far; under 2 letters gives nothing
+         */
+        q: string;
+    };
+    url: '/api/v1/vision/foods';
+};
+
+export type VisionFindFoodNamesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type VisionFindFoodNamesError = VisionFindFoodNamesErrors[keyof VisionFindFoodNamesErrors];
+
+export type VisionFindFoodNamesResponses = {
+    /**
+     * Response Vision Find Food Names
+     *
+     * Successful Response
+     */
+    200: Array<FoodSuggestionRead>;
+};
+
+export type VisionFindFoodNamesResponse = VisionFindFoodNamesResponses[keyof VisionFindFoodNamesResponses];
+
 export type VisionListFreshnessFoodsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Group
+         *
+         * Food group of the tab: produce, or meat
+         */
+        group?: 'produce' | 'meat';
+    };
     url: '/api/v1/vision/freshness/foods';
 };
 
@@ -6364,6 +6755,156 @@ export type CookAskCookIdeasResponses = {
 };
 
 export type CookAskCookIdeasResponse = CookAskCookIdeasResponses[keyof CookAskCookIdeasResponses];
+
+export type CookListLibraryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Q
+         *
+         * Part of the name, either language, diacritics optional
+         */
+        q?: string;
+        /**
+         * Equipment
+         *
+         * Tools for this meal; none given: those in the kitchen profile
+         */
+        equipment?: Array<'pan' | 'airfryer' | 'microwave' | 'steamer' | 'ricecooker' | 'hob' | 'oven'> | null;
+        /**
+         * Styles
+         *
+         * Kinds of dish wanted; empty: any
+         */
+        styles?: Array<'quick' | 'light' | 'soup' | 'stirfry' | 'snack'>;
+        /**
+         * Max Minutes
+         *
+         * Longest total time; null: any
+         */
+        max_minutes?: number | null;
+        /**
+         * Vietnamese
+         *
+         * Only Vietnamese dishes
+         */
+        vietnamese?: boolean;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/api/v1/cook/library';
+};
+
+export type CookListLibraryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookListLibraryError = CookListLibraryErrors[keyof CookListLibraryErrors];
+
+export type CookListLibraryResponses = {
+    /**
+     * Successful Response
+     */
+    200: LibraryRead;
+};
+
+export type CookListLibraryResponse = CookListLibraryResponses[keyof CookListLibraryResponses];
+
+export type CookListCookPicksData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/cook/picks';
+};
+
+export type CookListCookPicksErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookListCookPicksError = CookListCookPicksErrors[keyof CookListCookPicksErrors];
+
+export type CookListCookPicksResponses = {
+    /**
+     * Successful Response
+     */
+    200: PicksRead;
+};
+
+export type CookListCookPicksResponse = CookListCookPicksResponses[keyof CookListCookPicksResponses];
+
+export type CookPickCookDishesData = {
+    body: PickAsk;
+    headers?: {
+        /**
+         * Accept-Language
+         */
+        'accept-language'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/cook/picks';
+};
+
+export type CookPickCookDishesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookPickCookDishesError = CookPickCookDishesErrors[keyof CookPickCookDishesErrors];
+
+export type CookPickCookDishesResponses = {
+    /**
+     * Successful Response
+     */
+    200: PicksRead;
+};
+
+export type CookPickCookDishesResponse = CookPickCookDishesResponses[keyof CookPickCookDishesResponses];
+
+export type CookOpenLibraryRecipeData = {
+    body?: never;
+    path: {
+        /**
+         * Recipe Id
+         */
+        recipe_id: string;
+    };
+    query?: never;
+    url: '/api/v1/cook/library/{recipe_id}';
+};
+
+export type CookOpenLibraryRecipeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookOpenLibraryRecipeError = CookOpenLibraryRecipeErrors[keyof CookOpenLibraryRecipeErrors];
+
+export type CookOpenLibraryRecipeResponses = {
+    /**
+     * Successful Response
+     */
+    200: CookDishRead;
+};
+
+export type CookOpenLibraryRecipeResponse = CookOpenLibraryRecipeResponses[keyof CookOpenLibraryRecipeResponses];
 
 export type CookSaveCookIdeaData = {
     body: CookSave;

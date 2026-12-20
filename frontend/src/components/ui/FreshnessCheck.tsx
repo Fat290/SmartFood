@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Apple, Camera, Fish, Upload } from "lucide-react";
+import { Apple, Beef, Camera, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Bone } from "@/components/ui/Skeleton";
 import { PRIMARY } from "@/components/ui/HomePanel";
 import { PillMark } from "@/components/ui/PillMark";
 import { visionCheckFreshnessMutation, visionListFreshnessFoodsOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
-import type { FreshnessCheckRead } from "@/lib/api/generated/types.gen";
+import type { FreshnessCheckRead, VisionListFreshnessFoodsData } from "@/lib/api/generated/types.gen";
 import { errorText } from "@/lib/auth";
 import { useLabels } from "@/lib/i18n";
 import { preparePhoto } from "@/lib/image";
@@ -41,7 +41,7 @@ const WORDS: Record<string, string[]> = {
 };
 
 /** The model's key for a kitchen item, or null when it names none of the foods. The longest match wins, so "táo tàu"
- * is a jujube, not an apple. Meat and fish have no model yet. */
+ * is a jujube, not an apple. Meat is not matched: its re-check waits (user decision 2026-12-18). */
 export function foodKeyOf(item: Pick<FoodItem, "name" | "category">): string | null {
   if (item.category === "Meat" || item.category === "Seafood") return null;
   const name = ` ${item.name.trim().toLowerCase()} `;
@@ -85,6 +85,7 @@ export function FreshnessResult({ result }: { result: FreshnessCheckRead }) {
         {name(result.food)}
         <span className="text-[12px] font-normal tabular-nums text-body">{t("sure", { value: Math.round(result.food_confidence * 100) })}</span>
       </p>
+      {result.food === "meat" ? <p className="-mt-1 text-[12px] leading-4 text-body">{t("meatSource")}</p> : null}
       <p className={`flex items-center gap-2 text-[20px] leading-7 ${s ? INK[s] : "text-body"}`}>
         <span aria-hidden className={`size-2.5 rounded-full ${s ? DOT[s] : "bg-ink/40"}`} />
         {s === null ? t("unclear") : s === "Fresh" ? L.state(s) : L.advice(s)}
@@ -112,7 +113,8 @@ export function FreshnessResult({ result }: { result: FreshnessCheckRead }) {
  * and judges it Fresh or Rotten in a square of `guide` of the photo's shorter side, in the middle until the user taps
  * the photo to move it or drags a handle to resize it (user decision 2026-12-16: corners change both sides, the middle of
  * an edge one, each side at least `smallest` of the shorter side, judged again on letting go); a food it does not know is
- * Other and gets no state. Meat and fish: no model yet. Nothing is stored.
+ * Other and gets no state. Meat (user decision 2026-12-18): the same, with the meat model; a fish is Other there.
+ * Nothing is stored.
  */
 // Where each handle sits and which side it changes (x the width, y the height). The dots sit 8 px inside the frame's
 // edge, so they stay whole when the frame fills the photo
@@ -127,13 +129,15 @@ const HANDLES = [
   { at: "-right-3.5 top-1/2 -translate-y-1/2 cursor-ew-resize", x: true, y: false },
 ];
 type Frame = { w: number; h: number }; // shares of the photo's width and height
+type Group = NonNullable<NonNullable<VisionListFreshnessFoodsData["query"]>["group"]>;
 
 export function FreshnessCheck() {
   const t = useTranslations("freshness");
   const u = useTranslations("scanner");
   const name = useFoodName();
-  const foods = useQuery(visionListFreshnessFoodsOptions());
-  const [group, setGroup] = useState<"produce" | "meatFish">("produce");
+  const [group, setGroup] = useState<Group>("produce");
+  const foods = useQuery(visionListFreshnessFoodsOptions({ query: { group } }));
+  const Icon = group === "produce" ? Apple : Beef;
   const [photo, setPhoto] = useState<{ url: string; file: File; w: number; h: number } | null>(null);
   const [at, setAt] = useState({ x: 0.5, y: 0.5 }); // centre of the judged frame, as shares of the photo
   const [sized, setSized] = useState<Frame | null>(null); // its size once the user changed it; null: the guide square
@@ -164,7 +168,15 @@ export function FreshnessCheck() {
     setPhoto({ url: URL.createObjectURL(prepared), file: prepared, w: 1, h: 1 });
     setAt({ x: 0.5, y: 0.5 });
     setSized(null);
-    check.mutate({ body: { file: prepared } });
+    check.mutate({ body: { file: prepared, group } });
+  }
+
+  /** Another group: its own model, so the photo and the verdict of the other one go. */
+  function pick(g: Group) {
+    setGroup(g);
+    setPhoto(null);
+    setPickError(null);
+    check.reset();
   }
 
   /** Move the frame to `to` with size `f` (kept inside the photo); `judge` asks the classifier again for it. */
@@ -172,7 +184,7 @@ export function FreshnessCheck() {
     const next = { x: clamp(to.x, f.w / 2), y: clamp(to.y, f.h / 2) };
     setAt(next);
     setSized(f);
-    if (judge && photo) check.mutate({ body: { file: photo.file, ...next, width: f.w, height: f.h } });
+    if (judge && photo) check.mutate({ body: { file: photo.file, group, ...next, width: f.w, height: f.h } });
   }
 
   // A handle: the frame grows or shrinks about its centre as far as the pointer is from it, in the sides the handle
@@ -225,20 +237,18 @@ export function FreshnessCheck() {
     <div className="flex flex-col gap-3">
       <div role="group" aria-label={t("group")} className={TRACK}>
         <PillMark active={group} />
-        {(["produce", "meatFish"] as const).map((g) => (
-          <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(g)} className={SEGMENT}>
-            {g === "produce" ? <Apple size={16} strokeWidth={1.5} aria-hidden /> : <Fish size={16} strokeWidth={1.5} aria-hidden />}
-            {t(g === "produce" ? "groupProduce" : "groupMeatFish")}
+        {(["produce", "meat"] as const).map((g) => (
+          <button key={g} type="button" aria-pressed={group === g} onClick={() => pick(g)} className={SEGMENT}>
+            {g === "produce" ? <Apple size={16} strokeWidth={1.5} aria-hidden /> : <Beef size={16} strokeWidth={1.5} aria-hidden />}
+            {t(g === "produce" ? "groupProduce" : "groupMeat")}
           </button>
         ))}
       </div>
 
-      {group === "meatFish" ? (
-        <p className="rounded-2xl bg-tile p-3 text-[13px] leading-5 text-body">{t("meatFishSoon")}</p>
-      ) : foods.isPending ? (
+      {foods.isPending ? (
         <Bone className="aspect-square w-full max-w-80 self-center rounded-2xl" />
       ) : !ready ? (
-        <p className="rounded-2xl bg-tile p-3 text-[13px] leading-5 text-body">{t("noModels")}</p>
+        <p className="rounded-2xl bg-tile p-3 text-[13px] leading-5 text-body">{t(group === "produce" ? "noModels" : "noMeatModel")}</p>
       ) : (
         <>
           {/* The whole photo at its own shape (a square before one is taken), so the dashed square sits exactly on
@@ -286,7 +296,7 @@ export function FreshnessCheck() {
               className={`pointer-events-none absolute flex items-center justify-center rounded-xl border-2 border-dashed ${dragging ? "" : "transition-[left,top] duration-200"} ${photo ? "border-white shadow-[0_0_0_2px_rgb(28_28_30/0.45)]" : "border-ink/50"}`}
               style={{ left: `${(clamp(at.x, sw / 2) - sw / 2) * 100}%`, top: `${(clamp(at.y, sh / 2) - sh / 2) * 100}%`, width: `${sw * 100}%`, height: `${sh * 100}%` }}
             >
-              {photo ? null : <Apple size={32} strokeWidth={1.5} className="text-body" />}
+              {photo ? null : <Icon size={32} strokeWidth={1.5} className="text-body" />}
               {/* 44 px to grab, a 16 px dot to see; the keyboard has + and - on the photo instead. touch-action inline:
                   the sheet's pan-x on every child would beat a class */}
               {photo
@@ -300,7 +310,7 @@ export function FreshnessCheck() {
                   })
                 : null}
             </span>
-            {photo ? null : <p className="absolute inset-x-0 bottom-[7%] text-center text-[12px] leading-4 text-body">{t("placeOne")}</p>}
+            {photo ? null : <p className="absolute inset-x-0 bottom-[7%] text-center text-[12px] leading-4 text-body">{t(group === "produce" ? "placeOne" : "placeMeat")}</p>}
           </div>
           {photo ? <p className="-mt-1 text-center text-[12px] leading-4 text-body">{t("tapToMove")}</p> : null}
 
@@ -323,7 +333,9 @@ export function FreshnessCheck() {
           ) : null}
 
           {shoot(check.data ? t("another") : u("takeOrUpload"))}
-          <p className="text-[12px] leading-4 text-body">{t("knows", { count: list.length, list: list.map(name).join(", ") })}</p>
+          <p className="text-[12px] leading-4 text-body">
+            {group === "produce" ? t("knows", { count: list.length, list: list.map(name).join(", ") }) : t("knowsMeat")}
+          </p>
         </>
       )}
     </div>

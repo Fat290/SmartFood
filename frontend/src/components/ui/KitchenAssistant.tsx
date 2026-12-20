@@ -65,7 +65,49 @@ function writeActive(id: string | null) {
 
 /** The reply without its [n] source markers: the sources stay on the server (the guardrail still drops every figure
  * without one) but are not shown (user decision 2026-12-01). */
-const withoutCitations = (text: string) => text.replace(/\s*\[\d+\]/g, "");
+const withoutCitations = (text: string) => text.replace(/\s*(?:Source|Nguồn)?\s*\[\d+\]/gi, "");
+
+const LIST_ITEM = /^(?:[-•*]|(\d+)[.)])\s+/;
+type Block = { kind: "p" | "h" | "ul" | "ol"; lines: string[]; start?: number };
+
+/** The model writes plain text (user decision 2026-12-20: the app lays it out, no Markdown): "- " lines become a
+ * bulleted list, "1. " lines numbered steps, a line ending in ":" a small heading, any other line a paragraph. */
+function blocksOf(text: string): Block[] {
+  const out: Block[] = [];
+  for (const raw of withoutCitations(text).split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const item = LIST_ITEM.exec(line);
+    const kind = item ? (item[1] ? "ol" : "ul") : line.endsWith(":") ? "h" : "p";
+    const last = out.at(-1);
+    const body = item ? line.slice(item[0].length).replace(/[,;]$/, "") : line; // "- Cà chua," seen live
+    if (item && last?.kind === kind) last.lines.push(body);
+    else out.push({ kind, lines: [body], start: item?.[1] ? Number(item[1]) : undefined });
+  }
+  return out;
+}
+
+export function ReplyText({ text }: { text: string }) {
+  return (
+    <div className={`${BUBBLE} flex flex-col gap-1.5 self-start bg-white shadow-pin`}>
+      {blocksOf(text).map((b, i) =>
+        b.kind === "ul" || b.kind === "ol" ? (
+          <b.kind key={i} start={b.start} className={`flex flex-col gap-1 pl-5 marker:text-body ${b.kind === "ol" ? "list-decimal" : "list-disc"}`}>
+            {b.lines.map((line, j) => (
+              <li key={j} className="pl-0.5">
+                {line}
+              </li>
+            ))}
+          </b.kind>
+        ) : (
+          <p key={i} className={b.kind === "h" ? "pt-1 font-medium" : undefined}>
+            {b.lines[0]}
+          </p>
+        ),
+      )}
+    </div>
+  );
+}
 
 /** A proposed change: nothing is written until the user taps it (2026-11-21). */
 function Action({ action }: { action: ActionRead }) {
@@ -120,10 +162,7 @@ function Reply({ message }: { message: MessageRead }) {
   const L = useLabels();
   return (
     <div className="flex flex-col gap-2">
-      {/* pre-line: lists come back one line per item */}
-      <p className={`${BUBBLE} self-start whitespace-pre-line bg-white shadow-pin`}>
-        {withoutCitations(message.content)}
-      </p>
+      <ReplyText text={message.content} />
       {/* Rule 1: the app's own words for spoiled food, never the model's */}
       {message.notices.map((n) => (
         <p key={n.food} role="alert" className="flex items-center gap-2 self-start rounded-2xl bg-rotten/10 px-3 py-2 text-[13px] font-medium leading-4 text-rotten-ink">
@@ -348,7 +387,7 @@ export function KitchenAssistant({ open, onOpenChange: setOpen }: { open: boolea
                 {pending ? (
                   <div className="flex flex-col gap-2">
                     <p className={`${BUBBLE} self-end whitespace-pre-line bg-ink text-white`}>{pending.question}</p>
-                    {pending.text ? <p className={`${BUBBLE} self-start whitespace-pre-line bg-white shadow-pin`}>{withoutCitations(pending.text)}</p> : null}
+                    {pending.text ? <ReplyText text={pending.text} /> : null}
                     {pending.error ? (
                       <div role="alert" className={`${BUBBLE} flex flex-col items-start gap-2 self-start bg-white text-rotten-ink shadow-pin`}>
                         {pending.error}

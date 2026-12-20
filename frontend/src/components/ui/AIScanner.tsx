@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Camera, Check, ChevronDown, Image as ImageIcon, Minus, Pencil, Plus, Trash2, Undo2, Upload } from "lucide-react";
+import { CalendarDays, Camera, Check, ChevronDown, Image as ImageIcon, Keyboard, Minus, Pencil, Plus, Trash2, Undo2, Upload } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useLabels } from "@/lib/i18n";
 import { foodIcon } from "@/components/ui/FridgeInventory";
@@ -11,9 +11,11 @@ import {
   storageListLocationsOptions,
   visionConfirmScanMutation,
   visionCreateScanMutation,
+  visionFindFoodNamesOptions,
   visionGetScanOptions,
+  visionStoreByHandMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
-import type { BoxRead, ConfirmItem, ScanItemRead, ZoneAdviceRead } from "@/lib/api/generated/types.gen";
+import type { BoxRead, ConfirmItem, ConfirmResponse, FoodSuggestionRead, ScanItemRead, ZoneAdviceRead } from "@/lib/api/generated/types.gen";
 import { gsap, motionDuration, POP, popIn, useGSAP } from "@/lib/motion";
 import { CATEGORIES, LOCATIONS, type FoodLocation } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -66,6 +68,10 @@ const fromItem = (i: ScanItemRead): Row => ({
   boxes: [i.box],
 });
 
+// A row the user types in: added under a scan's result, or in typing mode without a photo
+let typedRows = 0; // ids of typed rows: two added in the same millisecond must not share one
+const blankRow = (): Row => ({ id: `typed-${++typedRows}`, name: "", category: "Other", bestBefore: "", confirmed: true, zone: "Fridge", storage: [], mergedIds: [], quantity: 1, unit: "pcs", boxes: [] });
+
 const UNITS = ["pcs", "g", "kg", "ml", "l", "pack", "bunch", "bulb"] as const satisfies readonly Row["unit"][];
 const LOW_CONFIDENCE = 0.6; // under this the card shows its one warning pill
 
@@ -92,6 +98,35 @@ function groupItems(items: ScanItemRead[]): Row[] {
   return [...rows.values()];
 }
 
+/** Names offered while a typed row's name changes: catalogue foods, Vietnamese names and USDA FoodKeeper titles, from
+ * the backend once the user stops typing for a moment. Chips under the row, so nothing floats over the list. */
+function FoodSuggestions({ q, onPick }: { q: string; onPick: (food: FoodSuggestionRead) => void }) {
+  const t = useTranslations("scanner");
+  const [term, setTerm] = useState(q.trim());
+  useEffect(() => {
+    const id = setTimeout(() => setTerm(q.trim()), 250);
+    return () => clearTimeout(id);
+  }, [q]);
+  const found = useQuery({ ...visionFindFoodNamesOptions({ query: { q: term } }), enabled: term.length >= 2 });
+  if (term.length < 2 || !found.data?.length) return null;
+  return (
+    <ul aria-label={t("suggestions")} className="flex flex-wrap gap-1.5 border-t border-ink/6 pt-2">
+      {found.data.map((f) => (
+        <li key={f.name} className="min-w-0 max-w-full">
+          <button
+            type="button"
+            onClick={() => onPick(f)}
+            title={f.name}
+            className="flex h-8 max-w-full cursor-pointer items-center rounded-full bg-white/80 px-3 text-[13px] ring-1 ring-ink/8 transition-colors hover:bg-pill"
+          >
+            <span className="truncate">{f.name}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // Stable references: `boxes` is a useGSAP dependency of ScanParticles, and a fresh [] on every render (upload done,
 // each status poll) would tear the particle cloud down and rebuild it from scratch
 const NO_BOXES: ParticleBox[] = [];
@@ -112,6 +147,8 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
   const [edits, setEdits] = useState<Record<string, Partial<Row>>>({});
   const [removed, setRemoved] = useState<string[]>([]);
   const [manual, setManual] = useState<Row[]>([]);
+  const [typing, setTyping] = useState(false); // typing items in without a photo (user decision 2026-12-19)
+  const [naming, setNaming] = useState<string | null>(null); // the typed row whose name suggestions show
   const [saved, setSaved] = useState<number | null>(null);
   const [undo, setUndo] = useState<string[] | null>(null); // the rows the last Confirm all ticked
 
@@ -127,14 +164,14 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
   useEffect(() => {
     if (scanId && found !== null) toast({ tone: "info", key: "toast.scanReady", values: { count: found } });
   }, [scanId, found]);
-  const confirm = useMutation({
-    ...visionConfirmScanMutation(),
-    onSuccess: (res) => {
-      queryClient.invalidateQueries();
-      setSaved(res.entries.length);
-      reset(null);
-    },
-  });
+  const stored = (res: ConfirmResponse) => {
+    queryClient.invalidateQueries();
+    setSaved(res.entries.length);
+    reset(null);
+  };
+  const confirm = useMutation({ ...visionConfirmScanMutation(), onSuccess: stored });
+  const byHand = useMutation({ ...visionStoreByHandMutation(), onSuccess: stored });
+  const saving = confirm.isPending || byHand.isPending;
 
   const status = upload.isPending ? "uploading" : (scan.data?.status ?? (scanId ? "pending" : null));
   const analysing = status === "uploading" || (status !== null && WAITING.includes(status));
@@ -195,6 +232,8 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
     setUndo(null);
     setRemoved([]);
     setManual([]);
+    setTyping(false);
+    setNaming(null);
     upload.reset();
     setPhoto(next ? { ...next, scan: Date.now() } : null);
   }
@@ -208,7 +247,9 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
       setPickError(t(ready === "type" ? "photoType" : "photoSize"));
       return;
     }
+    const typed = typing ? manual.filter((r) => r.name.trim()) : []; // rows typed before the photo stay, stored with the scan
     reset({ url: sample ? SAMPLE_PHOTO : URL.createObjectURL(ready), sample });
+    setManual(typed);
     upload.mutate({ body: { file: ready } });
   }
 
@@ -216,6 +257,31 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
     const blob = await (await fetch(SAMPLE_PHOTO)).blob();
     start(new File([blob], "sample.jpg", { type: blob.type || "image/jpeg" }), true);
   }
+
+  function startTyping() {
+    setSaved(null);
+    setPickError(null);
+    const typed = manual.filter((r) => r.name.trim()); // what was typed stays (a failed scan, a second tap)
+    reset(null);
+    setTyping(true);
+    setManual([...typed, blankRow()]);
+  }
+
+  // A picked name brings its catalogue food, unit and category when it has them, and FoodKeeper's zone and date
+  const pick = (r: Row, f: FoodSuggestionRead) => {
+    setNaming(null);
+    update(r.id, {
+      name: f.name,
+      foodItemId: f.food_item_id,
+      category: f.category ?? r.category,
+      unit: f.default_unit ?? r.unit,
+      storage: f.storage,
+      zone: f.suggested_zone,
+      suggestedZone: f.suggested_zone,
+      bestBefore: zoneDate(f.storage, f.suggested_zone),
+      dateTouched: false,
+    });
+  };
 
   const update = (id: string, patch: Partial<Row>) => {
     if ("confirmed" in patch) setUndo(null);
@@ -232,14 +298,12 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
   const sections = storage.data?.flatMap((l) => l.sections) ?? [];
   const sectionOf = (z: FoodLocation) => sections.find((s) => s.zone === z);
   const noPlace = rows.some((r) => !sectionOf(r.zone));
-  const blocked = unnamed || unconfirmed || noPlace || confirm.isPending;
+  const blocked = unnamed || unconfirmed || noPlace || analysing || saving;
 
   function save() {
-    if (!scanId || noPlace) return;
-    confirm.mutate({
-      path: { scan_id: scanId },
-      body: {
-        items: rows.map((r) => ({
+    if (noPlace) return;
+    const items = rows.map(
+      (r): ConfirmItem => ({
           assessment_id: r.assessmentId ?? null,
           merged_assessment_ids: r.mergedIds,
           name: r.name.trim(),
@@ -250,9 +314,10 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
           expiry_date: r.bestBefore || null,
           freshness: null,
           category: r.category,
-        })),
-      },
-    });
+        }),
+    );
+    if (scanId) confirm.mutate({ path: { scan_id: scanId }, body: { items } });
+    else if (typing) byHand.mutate({ body: { items } });
   }
 
   const statusText = failed
@@ -343,6 +408,16 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
           >
             <ImageIcon size={16} strokeWidth={1.5} aria-hidden />
             {t("trySample")}
+          </button>
+          <button
+            type="button"
+            disabled={analysing}
+            aria-pressed={typing}
+            onClick={startTyping}
+            className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink/8 bg-tile px-4 text-[14px] font-medium transition-[transform,background-color] hover:bg-pill active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Keyboard size={16} strokeWidth={1.5} aria-hidden />
+            {t("typeIn")}
           </button>
         </div>
         {aside ? <div className="mt-4 @max-2xl:hidden">{aside}</div> : null}
@@ -435,7 +510,10 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
                       <label className="focus-ring flex min-w-0 max-w-full items-center gap-1.5 rounded-lg px-1 focus-within:bg-white/70">
                         <input
                           value={r.name}
-                          onChange={(e) => update(r.id, { name: e.target.value, foodItemId: null })}
+                          onChange={(e) => {
+                            update(r.id, { name: e.target.value, foodItemId: null });
+                            if (r.assessmentId === undefined) setNaming(r.id);
+                          }}
                           aria-label={t("foodName")}
                           placeholder={t("name")}
                           maxLength={100}
@@ -546,15 +624,16 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
                         />
                       </label>
                   </div>
+                  {naming === r.id ? <FoodSuggestions q={r.name} onPick={(f) => pick(r, f)} /> : null}
                 </li>
               );
             })}
           </ul>
         ) : null}
-        {photo && !analysing && scan.data?.status === "done" ? (
+        {(photo && !analysing && scan.data?.status === "done") || typing ? (
           <button
             type="button"
-            onClick={() => setManual((rs) => [...rs, { id: Date.now().toString(36), name: "", category: "Other", bestBefore: "", confirmed: true, zone: "Fridge", storage: [], mergedIds: [], quantity: 1, unit: "pcs", boxes: [] }])}
+            onClick={() => setManual((rs) => [...rs, blankRow()])}
             className="drawer-row flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/15 text-[13px] text-body transition-colors hover:bg-tile"
           >
             <Plus size={16} strokeWidth={1.5} aria-hidden />
@@ -569,7 +648,7 @@ export function AIScanner({ aside }: { aside?: ReactNode }) {
             className="drawer-row flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-[14px] font-medium text-white transition-[transform,background-color,opacity] hover:bg-ink/85 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Check size={16} strokeWidth={1.5} aria-hidden />
-            {confirm.isPending
+            {saving
               ? t("saving")
               : unconfirmed
                 ? t("confirmFirst")

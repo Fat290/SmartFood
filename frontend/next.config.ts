@@ -13,8 +13,9 @@ const CSP = [
   // dev hid it behind unsafe-eval). It allows wasm only, not JS eval
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${DEV ? " 'unsafe-eval'" : ""} https://accounts.google.com`, // dev: React refresh evals
   "style-src 'self' 'unsafe-inline' https://accounts.google.com",
-  // Photos: blob previews, local media from the backend, Cloudinary, Open Food Facts product shots, Google avatars
-  `img-src 'self' data: blob: ${API}${LAN_API} https://res.cloudinary.com https://images.openfoodfacts.org https://*.googleusercontent.com`,
+  // Photos: blob previews, local media from the backend, Cloudinary, Open Food Facts product shots, Google avatars,
+  // recipe library photos (TheMealDB, Bách hoá Xanh)
+  `img-src 'self' data: blob: ${API}${LAN_API} https://res.cloudinary.com https://images.openfoodfacts.org https://*.googleusercontent.com https://www.themealdb.com https://cdn.tgdd.vn https://cdnv2.tgdd.vn`,
   // blob: the 3D kitchen's GLB textures and the scan photo preview are read back from blob URLs; dev: hot reload socket
   `connect-src 'self' blob: ${API}${LAN_API} https://accounts.google.com${DEV ? " ws: wss:" : ""}`,
   "frame-src https://accounts.google.com", // the Google sign-in button and popup

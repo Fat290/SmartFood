@@ -46,6 +46,23 @@ const cookDish = {
   photo_url: null,
 };
 const cookIdeas = { ...capturedCookIdeas, dishes: [cookDish] };
+/** The recipe library (2026-12-19): one Vietnamese recipe using food at home, more than one page in all */
+const libraryCard = {
+  recipe_id: "r0000000-0000-4000-8000-000000000001", name: "Canh cà chua trứng", style: "soup" as const, image_url: "https://cdn.example/canh.jpg",
+  minutes: 20, servings: 2, vietnamese: true, have: 1, need: 2, use_soon: 1, kcal: 182.4,
+};
+const cookLibrary = { items: [libraryCard, { ...libraryCard, recipe_id: "r0000000-0000-4000-8000-000000000002", name: "Moussaka", image_url: null, vietnamese: false, use_soon: 0, kcal: null }], total: 30 };
+/** The AI's picks (2026-12-20): none asked yet by default; `picked` is one ask's answer */
+const noPicks = { items: [], ask: null, note: null, stale: false };
+const picked = {
+  items: [{ ...libraryCard, recipe_id: "r0000000-0000-4000-8000-000000000003", name: "Canh chua cá lóc", reason: "Chua nhẹ, đúng món bạn muốn" }],
+  ask: { equipment: ["pan", "hob"], styles: ["soup"], max_minutes: null, wish: "canh chua" }, note: null, stale: false,
+};
+/** The user's copy of it, opened from the library */
+const libraryDish = {
+  ...cookDish, id: "c0000000-0000-4000-8000-000000000009", name: libraryCard.name, recipe_id: libraryCard.recipe_id, image_url: libraryCard.image_url,
+  source_url: "https://www.bachhoaxanh.com/kinh-nghiem-hay/canh-1", nutrition: { energy_kcal: [182.4, "kcal"], protein: [9.1, "g"], fat: [7, "g"] },
+};
 
 // The week menu around FIXTURE_DAY (Wednesday): cooked, let go, tonight's soup from the kitchen, a note, one to shop for
 const food = (name: string) => entries.find((e) => e.name === name)!;
@@ -96,7 +113,7 @@ const freshnessCheck = {
 };
 
 export const fx = {
-  activity, calendar, catalog, categories, conversation, conversations, cookIdeas, cookPlan, eaten, entries, freshnessCheck, freshnessFoods, history, household,
+  activity, calendar, catalog, categories, conversation, conversations, cookIdeas, cookLibrary, cookPlan, noPicks, picked, libraryDish, eaten, entries, freshnessCheck, freshnessFoods, history, household,
   kitchenProfile, locations, me, mealFoods, mealSummary, meals, notifications, push, report, scan, scans, shoppingIdeas,
   shoppingItems, shoppingSuggestions, storageAdvice, summary,
 };
@@ -133,6 +150,8 @@ export const readRoutes = () => ({
   "GET /meals/summary": mealSummary,
   "GET /meals/foods": mealFoods,
   "GET /cook/ideas": cookIdeas,
+  "GET /cook/library": cookLibrary,
+  "GET /cook/picks": noPicks,
   "GET /cook/plan": cookPlan,
   "GET /cook/eaten": eaten,
   "GET /notifications/push": push,
@@ -158,6 +177,7 @@ export const writeRoutes = () => ({
   "POST /users/me/avatar": me,
   "DELETE /users/me/avatar": undefined,
   "PATCH /users/me/kitchen-profile": kitchenProfile,
+  "POST /users/me/body/kcal": null,
   "PATCH /households/me": household,
   "POST /households/me/invite-code": household,
   "POST /households/join": household,
@@ -176,6 +196,8 @@ export const writeRoutes = () => ({
   "DELETE /shopping/items/:id": undefined,
   "POST /vision/scans": { ...scan, status: "pending" },
   "POST /vision/scans/:id/confirm": { entries: [entries[0]] },
+  "POST /vision/by-hand": { entries: [entries[0]] },
+  "GET /vision/foods": [] as unknown[],
   "POST /vision/freshness": freshnessCheck,
   "PATCH /advisory/notifications/:id/read": notifications[0],
   "POST /advisory/notifications/read-all": undefined,
@@ -186,6 +208,8 @@ export const writeRoutes = () => ({
   "POST /meals/:id/photo": meals.meals[0],
   "DELETE /meals/:id": undefined,
   "POST /cook/ideas": cookIdeas,
+  "POST /cook/library/:id": libraryDish,
+  "POST /cook/picks": picked,
   "PATCH /cook/ideas/:id": { ...cookDish, saved: true },
   "POST /cook/ideas/:id/photo": cookDish,
   "PUT /cook/plan/:day/:slot": cookPlan,

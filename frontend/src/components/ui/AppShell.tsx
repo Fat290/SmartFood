@@ -1,7 +1,7 @@
 "use client";
 
 import { API_URL } from "@/lib/api/client-config";
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { Activity, Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   advisoryListNotificationsOptions,
@@ -37,6 +37,7 @@ import { KitchenSync } from "@/components/ui/KitchenSync";
 import { ExpiryCalendar } from "@/components/ui/ExpiryCalendar";
 import { CardHead, ConsumptionChart, LiquidBackdrop } from "@/components/ui/OverviewBento";
 import { HomePanel } from "@/components/ui/HomePanel";
+import { Onboarding } from "@/components/ui/Onboarding";
 import { Tour } from "@/components/ui/Tour";
 import { WeekMenu } from "@/components/ui/WeekMenu";
 import { CookIdeas } from "@/components/ui/CookIdeas";
@@ -440,10 +441,22 @@ function ScannerPanel({ column }: { column: boolean }) {
   );
 }
 
-/** `mobile`: in the sheet; `short`: in the low side panel of a phone held sideways, where a tab scrolls as one column. */
+/** Every tab opened so far stays mounted, hidden when another is open (user report 2026-12-20: a half-done scan, the
+ * Cook steps or a search were lost on the way back). `Activity` keeps the state and stops the effects while hidden. */
 function TabContent({ mobile, short }: { mobile: boolean; short: boolean }) {
-  const t = useTranslations("shell");
   const tab = useSceneStore((s) => s.tab);
+  const [seen, setSeen] = useState<Tab[]>([tab]);
+  if (!seen.includes(tab)) setSeen([...seen, tab]); // first visit: mounted from now on
+  return seen.map((id) => (
+    <Activity key={id} mode={id === tab ? "visible" : "hidden"}>
+      <TabPane tab={id} mobile={mobile} short={short} />
+    </Activity>
+  ));
+}
+
+/** `mobile`: in the sheet; `short`: in the low side panel of a phone held sideways, where a tab scrolls as one column. */
+function TabPane({ tab, mobile, short }: { tab: Tab; mobile: boolean; short: boolean }) {
+  const t = useTranslations("shell");
   switch (tab) {
     case "overview":
       return (
@@ -793,6 +806,7 @@ export function AppShell() {
       <NotificationsSheet open={notes} onClose={() => setNotes(false)} />
       <ShoppingSheet open={cart} onClose={() => setCart(false)} />
       <KitchenSync />
+      <Onboarding />
       <Tour />
     </div>
   );
