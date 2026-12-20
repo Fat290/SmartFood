@@ -7,7 +7,7 @@ Depends on: app.core.db; app.core.config; app.core.exceptions; app.modules.ident
 
 ## Interface
 - Household, table households: id (UUID), name (80), invite_code (12, unique), created_at. [models.py:Household]
-- User, table users: id, full_name (120), email (320, unique), household_id, household_role, kitchen_profile (JSONB), consent_store_crops, avatar_url (nullable), reminder_days_before, reminder_hour, created_at. Other contexts import it directly. [models.py:User]
+- User, table users: id, full_name (120), email (320, unique), household_id, household_role, kitchen_profile (JSONB), consent_store_crops, avatar_url (nullable), reminder_days_before, reminder_hour, onboarded (false only for an account that has not seen the first-run questions; set true for every account that existed on 2026-12-20), created_at. Other contexts import it directly. [models.py:User]
 - AuthIdentity, table auth_identities: user_id (cascade), provider, subject, email, email_verified, password_hash; unique (provider, subject) and (user_id, provider). PendingSignupRow, table pending_signups: email, full_name, password_hash, code_hash, expires_at, tries. auth_sessions has auth_method and idp, password_resets a purpose. [models.py:AuthIdentity] [models.py:PendingSignupRow]
 - HOUSEHOLD_ROLES: the values allowed by the role check constraint. [models.py:HOUSEHOLD_ROLES]
 - BodyRow, table body_profiles: one optional row per user with height, weight, birth year, sex and activity. auth_sessions.user_agent names the device. [models.py:BodyRow]

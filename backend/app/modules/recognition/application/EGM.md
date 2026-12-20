@@ -12,6 +12,7 @@ Depends on: app.core.config (settings); app.core.exceptions (Conflict, InvalidIn
 - get_scan(scans, user_id, scan_id): the user's scan, or NotFound (404). [use_cases.py:get_scan]
 - list_scans(scans, user_id, limit=20, offset=0): scan summaries of one user. [use_cases.py:list_scans]
 - confirm_scan(...): stores the reviewed items as inventory entries; returns the new entries and the (detection id, box) of every corrected detection. [use_cases.py:confirm_scan]
+- store_by_hand(...): stores items typed in the shopping tab without a photo, in one transaction; InvalidInput (422) for an empty list, an item with an assessment or merged id, or one with a state. [use_cases.py:store_by_hand]
 - store_crops(scans, storage, crops): saves JPEG crops and links each one to its detection. The caller must check consent first. [use_cases.py:store_crops]
 
 ## Invariants

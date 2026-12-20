@@ -7,7 +7,7 @@ Depends on: app.core.config (settings); app.core.gemini (client, ask_json); app.
 
 ## Interface
 - get_inference() -> VisionInference: Gemini when gemini_api_key is set, else the mock. Cached for the process. [__init__.py:get_inference]
-- get_classifier() -> FreshnessClassifier | None: the OnnxClassifier of the first `classifier_*.json` in onnx_models_dir (older models sit in backup_r*/, which is not searched). None without one. Cached for the process. [__init__.py:get_classifier]
+- get_classifier(group) -> FreshnessClassifier | None: the OnnxClassifier of the first `classifier_meatfish_*.json` (meat) or of the first other `classifier_*.json` (produce) in onnx_models_dir (older models sit in backup_r*/, which is not searched). None without one. Cached for the process. [__init__.py:get_classifier]
 - GeminiVisionInference(model): analyse(image) does the shopping scan in one Gemini call. task_type is vision_llm. [gemini.py:GeminiVisionInference]
 - to_detections(scan): turns the Gemini reply into DetectedFood items with no freshness. [gemini.py:to_detections]
 - MockVisionInference: the four items of the app's sample photo, after 1.5 s, with no freshness. model is mock. [mock.py:MockVisionInference]
@@ -21,7 +21,7 @@ Depends on: app.core.config (settings); app.core.gemini (client, ask_json); app.
 - The prompt forbids advice, storage tips, recipes and day counts (rule 4.1). [prompts.py:PROMPT]
 - choose returns Fresh only when p(Fresh) is at least the manifest's fresh_threshold; otherwise the next most likely state. [onnx.py:choose]
 - The classifier resizes the crop to the manifest's input size and normalises it with the manifest's mean and std, like the notebook. [onnx.py:OnnxClassifier.classify]
-- Without a classifier file the freshness tab offers nothing; the model knows produce only, so meat and fish wait for their own model. [__init__.py:get_classifier]
+- Without a classifier file the freshness tab offers nothing; produce and meat each have their own model, and one never stands in for the other. [__init__.py:get_classifier]
 - classify is CPU-bound: callers run it in a thread. [onnx.py:OnnxClassifier.classify]
 
 ## Side Effects
