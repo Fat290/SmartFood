@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.advisory.domain.cook import CookIngredient, Dish
+from app.modules.advisory.domain.recipes import tidy_steps
 from app.modules.advisory.infrastructure.models import CookIdea, Recipe
 
 
@@ -23,7 +24,7 @@ def ingredients_of(rows: list[dict[str, Any]]) -> list[CookIngredient]:
 
 def _dish(r: CookIdea, recipe: Recipe | None = None) -> Dish:
     return Dish(
-        r.name, r.style, r.minutes, r.servings, r.summary, ingredients_of(r.ingredients), list(r.steps), r.id, r.saved, r.photo_url,
+        r.name, r.style, r.minutes, r.servings, r.summary, ingredients_of(r.ingredients), tidy_steps(r.steps), r.id, r.saved, r.photo_url,
         recipe_id=r.recipe_id, image_url=recipe.image_url if recipe else None, source_url=recipe.source_url if recipe else None,
         nutrition=recipe.nutrition if recipe else None,
     )  # fmt: skip

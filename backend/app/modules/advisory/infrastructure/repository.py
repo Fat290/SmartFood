@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.advisory.domain.rag import Source
-from app.modules.advisory.domain.recipes import Ingredient, Recipe
+from app.modules.advisory.domain.recipes import Ingredient, Recipe, tidy_steps
 from app.modules.advisory.domain.shelf_life import Prediction
 from app.modules.advisory.infrastructure.models import (
     FoodKnowledgeChunk,
@@ -141,7 +141,7 @@ class SqlAdvisoryRepository:
                 styles=list(r.styles),
                 base_servings=r.base_servings,
                 ingredients=by_recipe.get(r.id, []),
-                instructions=list(r.instructions),
+                instructions=tidy_steps(r.instructions),
                 source=r.source,
                 name_en=r.name_en,
                 image_url=r.image_url,

@@ -11,6 +11,7 @@ from app.modules.advisory.domain.recipes import (
     Stock,
     plan_week,
     suggest,
+    tidy_steps,
 )
 from app.modules.advisory.domain.shelf_life import (
     FoodKeeperRecord,
@@ -259,3 +260,15 @@ def test_semantic_fallback_needs_a_close_foodkeeper_chunk() -> None:
     assert asyncio.run(find("mướp đắng", (melon,), Advisory(0.8), Embedder())) is melon  # type: ignore[arg-type]
     assert asyncio.run(find("nhãn", (melon,), Advisory(0.5), Embedder())) is None  # type: ignore[arg-type]
     assert asyncio.run(find("chôm chôm", (melon,), Advisory(0.9), Embedder(fail=True))) is None  # type: ignore[arg-type]
+
+
+def test_tidy_steps_drops_the_finished_dish_and_the_shop() -> None:
+    steps = [
+        "Sơ chế nguyên liệu: Rửa sạch rau. Luộc trứng.",
+        "Thành phẩm: Món ăn thơm ngon, hấp dẫn.",
+        "Nấu canh: Đun sôi nước. Chúc bạn thành công với món ngon từ Bách hoá Xanh! Nêm vừa ăn.",
+        "  Bày ra dĩa. Bách hóa XANH",
+    ]
+    assert tidy_steps(steps) == ["Sơ chế nguyên liệu: Rửa sạch rau. Luộc trứng.", "Nấu canh: Đun sôi nước. Nêm vừa ăn.", "Bày ra dĩa."]
+    assert tidy_steps(["Boil the pasta.", "Serve."]) == ["Boil the pasta.", "Serve."]
+    assert tidy_steps(["Thành phẩm: chỉ có mỗi bước này"]) == ["Thành phẩm: chỉ có mỗi bước này"]  # never left with no steps

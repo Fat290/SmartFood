@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.advisory.domain.cook import Dish, Kitchen
 from app.modules.advisory.domain.plan import Meal, Slot, meal_by_food, menu_lines
-from app.modules.advisory.domain.recipes import Stock
+from app.modules.advisory.domain.recipes import Stock, tidy_steps
 from app.modules.advisory.infrastructure.cook_repository import (
     ingredient_json,
     ingredients_of,
@@ -22,7 +22,7 @@ _ASIDE = date(1, 1, 1)  # where a meal waits while two swap places: a kitchen ho
 
 
 def meal_of(r: PlannedMeal) -> Meal:
-    dish = Dish(r.name, r.style, r.minutes, r.servings, r.summary, ingredients_of(r.ingredients), list(r.steps), r.id)
+    dish = Dish(r.name, r.style, r.minutes, r.servings, r.summary, ingredients_of(r.ingredients), tidy_steps(r.steps), r.id)
     return Meal(r.id, r.day, r.slot, dish, r.cooked_at is not None, r.cooked_by)
 
 

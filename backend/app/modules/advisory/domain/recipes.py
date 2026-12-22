@@ -1,5 +1,7 @@
 """Use-first recipe ranking (UC7), plain Python. Spoiled food never counts as an ingredient at home."""
 
+import re
+import unicodedata
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -41,6 +43,24 @@ class Recipe:
     image_url: str | None = None
     source_url: str | None = None
     nutrition: dict[str, Any] | None = None  # one serving, from USDA rows; None when they do not cover the dish
+
+
+_SHOP = re.compile(r"bách\s*h(?:óa|oá)\s*xanh|bachhoaxanh", re.IGNORECASE)
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+
+
+def tidy_steps(steps: list[str]) -> list[str]:
+    """Steps as Bách hoá Xanh wrote them, made fit to cook from (user decision 2026-12-22): a "Thành phẩm" step only
+    describes the finished dish and goes, and so does any sentence naming the shop. Other steps come back unchanged."""
+    out = []
+    for step in (unicodedata.normalize("NFC", s).strip() for s in steps):
+        if step.lower().startswith("thành phẩm"):
+            continue
+        if _SHOP.search(step):
+            step = " ".join(s for s in _SENTENCE.split(step) if not _SHOP.search(s))
+        if step:
+            out.append(step)
+    return out or steps
 
 
 @dataclass(frozen=True)
