@@ -58,6 +58,7 @@ import { planAhead, canCook, type Slot } from "@/lib/plan";
 import { isoDay } from "@/components/ui/MealLog";
 import { Bone } from "@/components/ui/Skeleton";
 import { PlaceDish, useWhen } from "@/components/ui/WeekPanes";
+import { StepText } from "@/components/ui/StepText";
 import { useFoodStore } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 
@@ -641,7 +642,7 @@ function DishDetail({ dish, servings, onBack }: { dish: CookDishRead; servings: 
               {dish.steps.map((s, n) => (
                 <li key={n} className="flex gap-3 rounded-2xl bg-tile p-3 text-[14px] leading-5">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-[12px] font-medium text-white tabular-nums">{n + 1}</span>
-                  {s}
+                  <StepText text={s} />
                 </li>
               ))}
             </ol>

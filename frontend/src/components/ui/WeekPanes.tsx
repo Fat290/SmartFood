@@ -23,6 +23,7 @@ import { useIsSmall } from "@/lib/useIsMobile";
 import { isoDay, shiftDay } from "@/components/ui/MealLog";
 import { PillMark } from "@/components/ui/PillMark";
 import { RowsSkeleton } from "@/components/ui/Skeleton";
+import { StepText } from "@/components/ui/StepText";
 import { useFoodStore } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 
@@ -382,7 +383,9 @@ function MealDetail({ meal, onDone }: { meal: PlannedMealRead; onDone: () => voi
       {meal.steps.length ? (
         <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-[13px] leading-5 marker:text-body">
           {meal.steps.map((s, n) => (
-            <li key={n}>{s}</li>
+            <li key={n}>
+              <StepText text={s} />
+            </li>
           ))}
         </ol>
       ) : null}
