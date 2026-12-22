@@ -5,7 +5,7 @@ who cooked each meal and each person's portion of it, meals eaten out, snacks, r
 profile and body data, and the menu of the coming week.
 
 Run from backend/ once the recipe library is imported:  uv run python -m scripts.seed_family
-On the server:  docker compose -f docker-compose.prod.yml exec backend python -m scripts.seed_family
+On the server, in ~/sfg:  docker compose exec backend python -m scripts.seed_family
 Each run wipes and rebuilds this kitchen and its ten accounts' data (stock, records, shopping list, menu, meals,
 reminders, cook ideas, body data), dated back from today; their scans and chats stay. It stops before any change when
 someone else lives in the kitchen. Every account signs in with the demo password. No AI is called.
