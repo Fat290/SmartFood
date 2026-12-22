@@ -165,8 +165,9 @@ class SqlHouseholdRepository:
         if row is None:
             return None
         users = (
+            # The owner first: two accounts made in the same clock tick (Windows, ~15 ms) have the same created_at
             await self.session.scalars(
-                select(User).where(User.household_id == household_id).order_by(User.created_at).execution_options(populate_existing=True)
+                select(User).where(User.household_id == household_id).order_by(User.household_role != "owner", User.created_at).execution_options(populate_existing=True)
             )
         ).all()
         members = [Member(u.id, u.full_name, u.email, u.household_role, u.created_at, u.avatar_url) for u in users]  # type: ignore[arg-type]
