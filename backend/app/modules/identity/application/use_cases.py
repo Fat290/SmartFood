@@ -12,12 +12,15 @@ from app.core.exceptions import (
 )
 from app.core.security import hash_password, verify_password
 from app.modules.identity.application.sessions import (
+    account_of,
     password_of,
     set_password,
     six_digits,
+    use_code,
 )
 from app.modules.identity.domain.body import BodyProfile
 from app.modules.identity.domain.entities import (
+    KITCHEN_KEYS,
     GoogleIdentity,
     Household,
     Identity,
@@ -84,7 +87,7 @@ async def verify_email(
     made before codes were sent: that password is now verified. One message for every failure."""
     email, now = email.lower(), datetime.now(UTC)
     pending = await identities.get_pending(email)
-    if pending and pending.code.is_open(now) and verify_password(code, pending.code.code_hash):
+    if pending and pending.user_id is None and pending.code.is_open(now) and verify_password(code, pending.code.code_hash):
         user = await users.get_by_email(email)
         if user is None:
             user = await _new_account(users, households, init_storage, pending.full_name, email)
@@ -135,7 +138,7 @@ async def google_login(
     if known:
         return await get_me(users, known.user_id), False
     removed = False
-    user = await users.get_by_email(google.email)
+    user = await account_of(users, identities, google.email)
     if user is None:
         user = await _new_account(users, households, init_storage, google.name, google.email)
     else:
@@ -153,8 +156,11 @@ async def google_login(
     return user, removed
 
 
-async def link_google(identities: IdentityRepository, user: UserAccount, google: GoogleIdentity, demo_email: str) -> None:
-    """Add Google as a way into this account, from Settings; its email may differ from the account's."""
+async def link_google(
+    identities: IdentityRepository, sessions: SessionRepository, user: UserAccount, google: GoogleIdentity, demo_email: str, code: str
+) -> None:
+    """Add Google as a way into this account, from Settings, with the code mailed to the main email; its email may
+    differ from the account's. A Google account that already signs in to the app is refused."""
     if user.email == demo_email:
         raise Forbidden("The demo account is shared by everyone who tries the app")
     known = await identities.find("google", google.sub)
@@ -164,7 +170,47 @@ async def link_google(identities: IdentityRepository, user: UserAccount, google:
         raise Conflict("This Google account already signs in to another account")
     if any(i.provider == "google" for i in await identities.of_user(user.id)):
         raise Conflict("Remove the Google account linked now first")
+    await use_code(sessions, user, code)
     await identities.add(user.id, "google", google.sub, google.email, True)
+    await identities.commit()
+
+
+async def start_password(
+    users: UserRepository, identities: IdentityRepository, user: UserAccount, email: str, password: str, demo_email: str
+) -> str:
+    """Settings: a password for an account without one, with any email (user decision 2026-12-21). Kept until the code
+    mailed to that email comes back (confirm_password); returns that code. One email signs in to one account."""
+    if user.email == demo_email:
+        raise Forbidden("The demo account is shared by everyone who tries the app")
+    email = email.lower()
+    if await password_of(identities, user.id):
+        raise Conflict("This account already has a password")
+    other = await account_of(users, identities, email)
+    if other and other.id != user.id:
+        raise Conflict("This email already signs in to another account")
+    code = six_digits()
+    await identities.set_pending(email, user.full_name, hash_password(password), hash_password(code), datetime.now(UTC) + RESET_CODE_TTL, user.id)
+    await identities.commit()
+    return code
+
+
+async def confirm_password(users: UserRepository, identities: IdentityRepository, user: UserAccount, email: str, code: str) -> None:
+    """The code proves the email: the password kept by start_password becomes a way into this account."""
+    email = email.lower()
+    pending = await identities.get_pending(email)
+    if not (pending and pending.user_id == user.id and pending.code.is_open(datetime.now(UTC))):
+        raise InvalidInput("Wrong or expired code")
+    if not verify_password(code, pending.code.code_hash):
+        await identities.count_pending_try(email)
+        await identities.commit()
+        raise InvalidInput("Wrong or expired code")
+    other = await account_of(users, identities, email)  # taken in the meantime
+    if (other and other.id != user.id) or await password_of(identities, user.id):
+        await identities.delete_pending(email)
+        await identities.commit()
+        raise Conflict("This email already signs in to another account")
+    await identities.add(user.id, "password", email, email, True, pending.password_hash)
+    await identities.delete_pending(email)
     await identities.commit()
 
 
@@ -175,16 +221,21 @@ async def remove_method(
     provider: Provider,
     current: uuid.UUID | None,
     demo_email: str,
+    code: str,
 ) -> None:
-    """Stop one way of signing in; at least one stays. Devices signed in that way are signed out, but this one."""
+    """Unlink Google with the code mailed to the main email (user decisions 2026-12-21: an open device alone is not
+    enough; a password is never removed, only changed). Devices signed in with Google are signed out, but this one."""
     if user.email == demo_email:
         raise Forbidden("The demo account is shared by everyone who tries the app")
     mine = await identities.of_user(user.id)
+    if provider == "password":
+        raise InvalidInput("A password is not removed; change it instead")
     target = next((i for i in mine if i.provider == provider), None)
     if target is None:
         raise NotFound("This way of signing in is not linked")
     if len(mine) == 1:
         raise InvalidInput("Keep at least one way to sign in")
+    await use_code(sessions, user, code)
     await identities.delete(target.id)
     await sessions.delete_all(user.id, keep=current, method=method_of(provider))
     await identities.commit()
@@ -205,13 +256,24 @@ async def update_me(users: UserRepository, user_id: uuid.UUID, changes: dict[str
     return await get_me(users, user_id)
 
 
-async def update_kitchen_profile(users: UserRepository, user_id: uuid.UUID, changes: dict[str, Any]) -> dict[str, Any]:
-    """Merge the given keys into the stored profile; keys not sent stay as they are."""
+async def kitchen_profile(users: UserRepository, households: HouseholdRepository, user_id: uuid.UUID) -> dict[str, Any]:
+    """This person's diet, tastes, allergies, goals and kcal target, with the tools and household size of their kitchen."""
     user = await get_me(users, user_id)
-    profile = {**user.kitchen_profile, **changes}
-    await users.update(user_id, {"kitchen_profile": profile})
+    return {**user.kitchen_profile, **await households.kitchen(user.household_id)}
+
+
+async def update_kitchen_profile(users: UserRepository, households: HouseholdRepository, user_id: uuid.UUID, changes: dict[str, Any]) -> dict[str, Any]:
+    """Only the keys sent change: tools and household size for the whole kitchen (any member may), the rest for this
+    person (user decision 2026-12-22)."""
+    user = await get_me(users, user_id)
+    own = {k: v for k, v in changes.items() if k not in KITCHEN_KEYS}
+    shared = {k: v for k, v in changes.items() if k in KITCHEN_KEYS}
+    if own:
+        await users.update(user_id, {"kitchen_profile": {**user.kitchen_profile, **own}})
+    if shared:
+        await households.update_kitchen(user.household_id, shared)
     await users.commit()
-    return profile
+    return {**user.kitchen_profile, **own, **await households.kitchen(user.household_id)}
 
 
 async def set_avatar(users: UserRepository, user_id: uuid.UUID, url: str | None) -> str | None:
@@ -276,17 +338,22 @@ async def _detach(
 
 
 async def delete_account(
-    users: UserRepository, households: HouseholdRepository, data: AccountData, user_id: uuid.UUID, email: str, demo_email: str
+    users: UserRepository,
+    households: HouseholdRepository,
+    data: AccountData,
+    sessions: SessionRepository,
+    user_id: uuid.UUID,
+    code: str,
+    demo_email: str,
 ) -> tuple[Household, list[str]]:
-    """Delete the account for good, confirmed by its own email typed again (a Google-only account has no password).
+    """Delete the account for good, confirmed by the code mailed to the main email (user decision 2026-12-21).
     Alone in the kitchen: the kitchen goes too. With others: its food stays and the longest-standing member takes over
     from an owner (user decisions 2026-12-11). Returns the kitchen they left and their photos, to delete once this is
     committed."""
     me = await get_me(users, user_id)
-    if email.strip().lower() != me.email:
-        raise InvalidInput("This is not the email of your account")
     if me.email == demo_email:
         raise Forbidden("The demo account is shared by everyone who tries the app and cannot be deleted")
+    await use_code(sessions, me, code)
     await data.lock(me.household_id)
     household = await get_household(users, households, user_id)
     others = [m for m in household.members if m.id != user_id]

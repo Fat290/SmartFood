@@ -23,7 +23,7 @@ _ASIDE = date(1, 1, 1)  # where a meal waits while two swap places: a kitchen ho
 
 def meal_of(r: PlannedMeal) -> Meal:
     dish = Dish(r.name, r.style, r.minutes, r.servings, r.summary, ingredients_of(r.ingredients), list(r.steps), r.id)
-    return Meal(r.id, r.day, r.slot, dish, r.cooked_at is not None)
+    return Meal(r.id, r.day, r.slot, dish, r.cooked_at is not None, r.cooked_by)
 
 
 class SqlPlanRepository:

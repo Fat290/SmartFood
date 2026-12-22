@@ -68,6 +68,7 @@ def test_clean_ideas_drops_allergens_duplicates_and_figures() -> None:
     yogurt = out[1]
     assert (yogurt.unit, yogurt.zone, yogurt.category, yogurt.reason) == ("pcs", "Fridge", "Other", "")  # a figure never shows
     assert out[2].quantity == 1
+    assert [i.name for i in clean(raw[:3], allergies=["Cua, tôm"], on_list=set())] == ["Trứng gà"]  # one field, two allergies
 
 
 def test_gtin_check_digit() -> None:

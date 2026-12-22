@@ -9,7 +9,8 @@ from app.modules.identity.domain.entities import AuthMethod
 RACE = timedelta(seconds=30)
 RESET_CODE_TTL = timedelta(minutes=15)
 RESET_CODE_TRIES = 5
-CodePurpose = Literal["reset", "verify"]  # a new password, or proving the email of a password signing in
+# a new password, proving the email of a password signing in, or a change in Settings sent to the main email
+CodePurpose = Literal["reset", "verify", "confirm"]
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,7 @@ class PendingSignup:
     full_name: str
     password_hash: str
     code: ResetCode
+    user_id: uuid.UUID | None = None  # a password added to this account in Settings, not a sign-up
 
 
 class SessionRepository(Protocol):

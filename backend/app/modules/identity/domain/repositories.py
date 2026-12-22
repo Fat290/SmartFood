@@ -46,8 +46,10 @@ class IdentityRepository(Protocol):
 
     async def delete(self, identity_id: uuid.UUID) -> None: ...
 
-    async def set_pending(self, email: str, full_name: str, password_hash: str, code_hash: str, expires_at: datetime) -> None:
-        """Replaces an earlier sign-up with this email."""
+    async def set_pending(
+        self, email: str, full_name: str, password_hash: str, code_hash: str, expires_at: datetime, user_id: uuid.UUID | None = None
+    ) -> None:
+        """Replaces an earlier sign-up with this email; user_id: a password added to that account instead."""
         ...
 
     async def get_pending(self, email: str) -> PendingSignup | None:
@@ -77,6 +79,12 @@ class HouseholdRepository(Protocol):
         ...
 
     async def set_member(self, user_id: uuid.UUID, household_id: uuid.UUID, role: HouseholdRole) -> None: ...
+
+    async def kitchen(self, household_id: uuid.UUID) -> dict[str, Any]:
+        """Its tools and household size (KITCHEN_KEYS); household_size is the number of members until someone sets it."""
+        ...
+
+    async def update_kitchen(self, household_id: uuid.UUID, changes: dict[str, Any]) -> None: ...
 
     async def delete(self, household_id: uuid.UUID) -> None: ...
 

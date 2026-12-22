@@ -38,7 +38,7 @@ from app.modules.advisory.interfaces.assistant_schemas import (
     MessageCreate,
     MessageRead,
 )
-from app.modules.identity.infrastructure.models import User
+from app.modules.identity.infrastructure.repository import profile_of
 from app.modules.identity.interfaces.schemas import KitchenProfile
 from app.modules.inventory.application import shopping as shopping_cases
 from app.modules.inventory.infrastructure.repository import (
@@ -142,8 +142,7 @@ async def send_message(
     # A session of its own: the stream outlives the request's dependencies
     async with SessionLocal() as session:
         chats, entries = SqlAssistantRepository(session), SqlEntryRepository(session)
-        user = await session.get(User, user_id)
-        profile = KitchenProfile.model_validate(user.kitchen_profile if user else {}).model_dump()
+        profile = KitchenProfile.model_validate(await profile_of(session, user_id)).model_dump()
         conversation = await chats.conversation(user_id, conversation_id)
 
         async def shopping_names() -> list[str]:

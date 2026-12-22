@@ -33,6 +33,10 @@ def default_household_name(full_name: str) -> str:
     return f"{full_name[:70]}'s kitchen"
 
 
+# The kitchen's, not one member's (user decision 2026-12-22): kept on the household, shown in every member's profile
+KITCHEN_KEYS = ("equipment", "household_size")
+
+
 @dataclass(frozen=True)
 class UserAccount:
     id: uuid.UUID

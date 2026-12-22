@@ -17,7 +17,7 @@ from app.modules.advisory.infrastructure.ideas_ai import get_idea_writer
 from app.modules.advisory.infrastructure.ideas_repository import SqlIdeaRepository
 from app.modules.advisory.infrastructure.meal_repository import SqlMealRepository
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
-from app.modules.identity.infrastructure.models import User
+from app.modules.identity.infrastructure.repository import profile_of
 from app.modules.identity.interfaces.schemas import KitchenProfile
 from app.modules.inventory.application import shopping as shopping_cases
 from app.modules.inventory.domain.entities import Unit, Zone
@@ -70,8 +70,7 @@ async def ask_ideas(
     what is in stock, what recipes miss and what they ate this week. Allergens, foods already on the list and any
     figure in a reason are filtered out by code."""
     today = date.today()
-    user = await session.get(User, user_id)
-    profile = KitchenProfile.model_validate(user.kitchen_profile if user else {}).model_dump()
+    profile = KitchenProfile.model_validate(await profile_of(session, user_id)).model_dump()
     entries, shopping = SqlEntryRepository(session), SqlShoppingRepository(session)
     stock = [f"{e.name} ({e.freshness_state or 'not checked'})" for e in await entries.list(household_id, None, "active", None)]
     finished = [f.name for f in await shopping_cases.suggestions(SqlRecordRepository(session), entries, shopping, household_id, today)]

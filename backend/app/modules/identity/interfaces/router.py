@@ -30,7 +30,7 @@ from app.core.deps import (
     CurrentUserId,
     SessionDep,
 )
-from app.core.exceptions import PayloadTooLarge, Unavailable
+from app.core.exceptions import Forbidden, PayloadTooLarge, Unavailable
 from app.core.rate_limit import Limit
 from app.modules.identity.application import sessions, use_cases
 from app.modules.identity.domain.body import BodyProfile, suggest_kcal
@@ -50,6 +50,7 @@ from app.modules.identity.infrastructure.repository import (
 from app.modules.identity.infrastructure.sessions import SqlSessionRepository
 from app.modules.identity.interfaces.schemas import (
     AccountDeletion,
+    AddPasswordRequest,
     AuthOptions,
     AuthResponse,
     BodyProfileIn,
@@ -64,8 +65,10 @@ from app.modules.identity.interfaces.schemas import (
     KcalSuggestionRead,
     KitchenProfile,
     KitchenProfileUpdate,
+    LinkGoogleRequest,
     LoginRequest,
     RegisterRequest,
+    RemoveMethodRequest,
     ResetPasswordRequest,
     SignInMethodRead,
     UsageStats,
@@ -110,6 +113,7 @@ async def _user(session: AsyncSession, user: UserAccount) -> UserRead:
         has_password=any(m.provider == "password" for m in methods),
         google_linked=any(m.provider == "google" for m in methods),
         methods=[SignInMethodRead.model_validate(m) for m in methods],
+        demo=user.email == settings.demo_user_email,
     )
 
 
@@ -246,22 +250,67 @@ async def google_login(
     return await _sign_in(session, response, user, agent, "sso", "google")
 
 
+@auth_router.post("/confirm-code", status_code=status.HTTP_202_ACCEPTED)
+async def confirm_code(session: SessionDep, user_id: CurrentUserId, accept_language: Language = "") -> None:
+    """Mail a 6-digit code to the main email (the password's, else the account's own) for one change in Settings:
+    a new password, linking or unlinking Google, deleting the account (user decision 2026-12-21). At most 5 an hour."""
+    if not mail.available():
+        raise Unavailable("This server cannot send mail")
+    user = await use_cases.get_me(SqlUserRepository(session), user_id)
+    if user.email == settings.demo_user_email:
+        raise Forbidden("The demo account is shared by everyone who tries the app")
+    email = await sessions.main_email(SqlIdentityRepository(session), user)
+    CODE_MAILS.hit(email)
+    code = await sessions.new_code(SqlSessionRepository(session), user.id, "confirm")
+    await _mail(email, "confirm", _language(accept_language), code)
+
+
 @auth_router.post("/google/link", response_model=UserRead)
-async def link_google(body: GoogleLoginRequest, session: SessionDep, user_id: CurrentUserId) -> UserRead:
-    """Add a Google account as a way into the signed-in account; its email may be another one."""
+async def link_google(body: LinkGoogleRequest, session: SessionDep, user_id: CurrentUserId) -> UserRead:
+    """Add a Google account as a way into the signed-in account, with the code from /auth/confirm-code; its email may
+    be another one. 409: that Google account already signs in to the app."""
     identity = await asyncio.to_thread(google.verify_token, body.id_token)
     user = await use_cases.get_me(SqlUserRepository(session), user_id)
-    await use_cases.link_google(SqlIdentityRepository(session), user, identity, settings.demo_user_email)
+    await use_cases.link_google(
+        SqlIdentityRepository(session), SqlSessionRepository(session), user, identity, settings.demo_user_email, body.code
+    )
     return await _user(session, user)
 
 
-@auth_router.delete("/methods/{provider}", response_model=UserRead)
-async def remove_method(provider: Provider, session: SessionDep, user_id: CurrentUserId, token: RefreshToken = None) -> UserRead:
-    """Stop signing in this way; one must stay. Other devices signed in this way are signed out."""
+@auth_router.post("/password", status_code=status.HTTP_202_ACCEPTED)
+async def add_password(body: AddPasswordRequest, session: SessionDep, user_id: CurrentUserId, accept_language: Language = "") -> None:
+    """Settings: email and password as a way into an account without a password; the email may be another one. A
+    6-digit code goes to that email (/auth/password/confirm). 409: the email signs in to another account."""
+    if not mail.available():
+        raise Unavailable("This server cannot send mail")
+    email = body.email.lower()
+    CODE_MAILS.hit(email)
+    user = await use_cases.get_me(SqlUserRepository(session), user_id)
+    code = await use_cases.start_password(
+        SqlUserRepository(session), SqlIdentityRepository(session), user, email, body.password, settings.demo_user_email
+    )
+    await _mail(email, "verify", _language(accept_language), code)
+
+
+@auth_router.post("/password/confirm", response_model=UserRead)
+async def confirm_password(body: VerifyEmailRequest, session: SessionDep, user_id: CurrentUserId) -> UserRead:
+    """The code from /auth/password: from now on this email and password sign in. 5 wrong codes cancel it."""
+    LOGINS.hit(body.email.lower())
+    user = await use_cases.get_me(SqlUserRepository(session), user_id)
+    await use_cases.confirm_password(SqlUserRepository(session), SqlIdentityRepository(session), user, body.email, body.code)
+    return await _user(session, user)
+
+
+@auth_router.post("/methods/{provider}/remove", response_model=UserRead)
+async def remove_method(
+    provider: Provider, body: RemoveMethodRequest, session: SessionDep, user_id: CurrentUserId, token: RefreshToken = None
+) -> UserRead:
+    """Unlink Google with the code from /auth/confirm-code; a password is never removed, only changed. 422 when the
+    code is wrong. Other devices signed in with Google are signed out."""
     user = await use_cases.get_me(SqlUserRepository(session), user_id)
     await use_cases.remove_method(
         SqlIdentityRepository(session), SqlSessionRepository(session), user, provider, sessions.current_id(token),
-        settings.demo_user_email,
+        settings.demo_user_email, body.code,
     )  # fmt: skip
     return await _user(session, user)
 
@@ -281,7 +330,9 @@ async def options() -> AuthOptions:
 async def _mail_reset_code(email: str, language: str) -> None:
     try:
         async with SessionLocal() as session:
-            code = await sessions.new_reset_code(SqlUserRepository(session), SqlSessionRepository(session), email)
+            code = await sessions.new_reset_code(
+                SqlUserRepository(session), SqlIdentityRepository(session), SqlSessionRepository(session), email
+            )
     except Exception:
         log.exception("Could not make a password reset code")
         return
@@ -322,14 +373,12 @@ async def logout(response: Response, session: SessionDep, token: RefreshToken = 
 async def change_password(
     body: ChangePasswordRequest, session: SessionDep, user_id: CurrentUserId, token: RefreshToken = None
 ) -> None:
-    """Set a new password, proved by the current one; every other device is signed out. An account without a password
-    sets its first one with a mailed code (/auth/forgot-password). Tries count as sign-in attempts."""
-    users = SqlUserRepository(session)
-    user = await use_cases.get_me(users, user_id)
-    LOGINS.hit(user.email)
+    """Set a new password with the code from /auth/confirm-code; every other device is signed out. An account without
+    a password adds one, with its email, by /auth/password."""
+    user = await use_cases.get_me(SqlUserRepository(session), user_id)
     await sessions.change_password(
         SqlIdentityRepository(session), SqlSessionRepository(session), user, sessions.current_id(token),
-        body.current_password, body.new_password,
+        body.code, body.new_password,
     )  # fmt: skip
 
 
@@ -443,10 +492,11 @@ async def read_stats(session: SessionDep, user_id: CurrentUserId) -> UsageStats:
 async def delete_me(
     body: AccountDeletion, response: Response, background: BackgroundTasks, session: SessionDep, user_id: CurrentUserId
 ) -> None:
-    """Delete the account, its data and its photos for good. Food in a shared kitchen stays with the people left."""
+    """Delete the account, its data and its photos for good, with the code from /auth/confirm-code. Food in a shared
+    kitchen stays with the people left."""
     users, households, _ = _repos(session)
     left, photos = await use_cases.delete_account(
-        users, households, SqlAccountData(session), user_id, body.email, settings.demo_user_email
+        users, households, SqlAccountData(session), SqlSessionRepository(session), user_id, body.code, settings.demo_user_email
     )
     background.add_task(_drop_photos, photos)
     events.publish(left.id, user_id, "household", "left")
@@ -455,15 +505,14 @@ async def delete_me(
 
 @users_router.get("/me/kitchen-profile", response_model=KitchenProfile)
 async def read_kitchen_profile(session: SessionDep, user_id: CurrentUserId) -> KitchenProfile:
-    """Kitchen tools, diet and tastes used by the recipe advisor."""
-    user = await use_cases.get_me(SqlUserRepository(session), user_id)
-    return KitchenProfile.model_validate(user.kitchen_profile)
+    """The kitchen's tools and household size, with this person's diet, tastes, allergies, goals and kcal target."""
+    return KitchenProfile.model_validate(await use_cases.kitchen_profile(SqlUserRepository(session), SqlHouseholdRepository(session), user_id))
 
 
 @users_router.patch("/me/kitchen-profile", response_model=KitchenProfile)
 async def update_kitchen_profile(body: KitchenProfileUpdate, session: SessionDep, user_id: CurrentUserId) -> KitchenProfile:
-    """Change only the fields sent."""
-    profile = await use_cases.update_kitchen_profile(SqlUserRepository(session), user_id, body.model_dump(exclude_unset=True))
+    """Change only the fields sent: tools and household size for the whole kitchen, the rest for this person."""
+    profile = await use_cases.update_kitchen_profile(SqlUserRepository(session), SqlHouseholdRepository(session), user_id, body.model_dump(exclude_unset=True))
     return KitchenProfile.model_validate(profile)
 
 

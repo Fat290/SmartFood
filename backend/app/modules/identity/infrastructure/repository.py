@@ -3,7 +3,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -122,8 +122,13 @@ class SqlIdentityRepository:
     async def delete(self, identity_id: uuid.UUID) -> None:
         await self.session.execute(delete(AuthIdentity).where(AuthIdentity.id == identity_id))
 
-    async def set_pending(self, email: str, full_name: str, password_hash: str, code_hash: str, expires_at: datetime) -> None:
-        values = {"full_name": full_name, "password_hash": password_hash, "code_hash": code_hash, "expires_at": expires_at, "tries": 0}
+    async def set_pending(
+        self, email: str, full_name: str, password_hash: str, code_hash: str, expires_at: datetime, user_id: uuid.UUID | None = None
+    ) -> None:
+        values = {
+            "full_name": full_name, "password_hash": password_hash, "code_hash": code_hash, "expires_at": expires_at, "tries": 0,
+            "user_id": user_id,
+        }  # fmt: skip
         stmt = insert(PendingSignupRow).values(email=email, **values)
         await self.session.execute(stmt.on_conflict_do_update(index_elements=["email"], set_=values))
 
@@ -131,7 +136,7 @@ class SqlIdentityRepository:
         row = await self.session.scalar(select(PendingSignupRow).where(PendingSignupRow.email == email).with_for_update())
         if row is None:
             return None
-        return PendingSignup(row.email, row.full_name, row.password_hash, ResetCode(row.code_hash, row.expires_at, row.tries, "verify"))
+        return PendingSignup(row.email, row.full_name, row.password_hash, ResetCode(row.code_hash, row.expires_at, row.tries, "verify"), row.user_id)
 
     async def count_pending_try(self, email: str) -> None:
         await self.session.execute(
@@ -170,6 +175,16 @@ class SqlHouseholdRepository:
     async def find_by_code(self, code: str) -> uuid.UUID | None:
         return await self.session.scalar(select(HouseholdRow.id).where(HouseholdRow.invite_code == code))
 
+    async def kitchen(self, household_id: uuid.UUID) -> dict[str, Any]:
+        row = await self.session.get(HouseholdRow, household_id, populate_existing=True)
+        members = await self.session.scalar(select(func.count()).select_from(User).where(User.household_id == household_id)) or 1
+        return {"household_size": min(members, 20), **(row.kitchen if row else {})}
+
+    async def update_kitchen(self, household_id: uuid.UUID, changes: dict[str, Any]) -> None:
+        row = await self.session.get(HouseholdRow, household_id)
+        if row is not None:
+            row.kitchen = {**row.kitchen, **changes}
+
     async def rename(self, household_id: uuid.UUID, name: str) -> None:
         await self.session.execute(update(HouseholdRow).where(HouseholdRow.id == household_id).values(name=name))
 
@@ -190,3 +205,12 @@ class SqlHouseholdRepository:
 
     async def delete(self, household_id: uuid.UUID) -> None:
         await self.session.execute(delete(HouseholdRow).where(HouseholdRow.id == household_id))
+
+
+async def profile_of(session: AsyncSession, user_id: uuid.UUID) -> dict[str, Any]:
+    """A person's kitchen profile as the advisors read it: their own diet, tastes, allergies, goals and target, with
+    the tools and household size of the kitchen they are in (as use_cases.kitchen_profile)."""
+    user = await session.get(User, user_id)
+    if user is None:
+        return {}
+    return {**user.kitchen_profile, **await SqlHouseholdRepository(session).kitchen(user.household_id)}

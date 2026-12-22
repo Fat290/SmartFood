@@ -37,7 +37,7 @@ from app.modules.advisory.interfaces.meal_schemas import (
 )
 from app.modules.advisory.interfaces.meals_router import MIN_MATCH, _food
 from app.modules.identity.domain.entities import Equipment
-from app.modules.identity.infrastructure.models import User
+from app.modules.identity.infrastructure.repository import profile_of
 from app.modules.identity.interfaces.schemas import KitchenProfile
 from app.modules.inventory.domain import rules as inventory_rules
 from app.modules.inventory.domain.entities import Unit
@@ -238,8 +238,7 @@ async def ask_cook_ideas(
     tastes and allergies (allergens are also filtered out by code). Each ingredient is matched to a USDA food so a
     cooked dish can be logged with figures from USDA, never from the model."""
     kitchen = await _kitchen(session, household_id)
-    user = await session.get(User, user_id)
-    profile = KitchenProfile.model_validate(user.kitchen_profile if user else {})
+    profile = KitchenProfile.model_validate(await profile_of(session, user_id))
     repo = SqlCookRepository(session)
     current = await repo.all(user_id)
     raw, shown = await ask_ai(
@@ -283,8 +282,7 @@ async def list_library(
 async def _browse(
     session: SessionDep, user_id: uuid.UUID, household_id: uuid.UUID, ask: PickAsk, q: str = "", vietnamese: bool = False
 ) -> tuple[list[Suggestion], cook.Kitchen, KitchenProfile]:
-    user = await session.get(User, user_id)
-    profile = KitchenProfile.model_validate(user.kitchen_profile if user else {})
+    profile = KitchenProfile.model_validate(await profile_of(session, user_id))
     kitchen = await _kitchen(session, household_id)
     found = browse(
         await SqlAdvisoryRepository(session).recipes(), kitchen.stock, query=q, equipment=set(ask.equipment if ask.equipment is not None else profile.equipment),

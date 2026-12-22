@@ -77,7 +77,7 @@ async def test_register_stock_consume_discard_summary(client: httpx.AsyncClient)
         assert [(m["added"], m["used"], m["discarded"]) for m in feed["members"]] == [(1, 1, 1)]
 
         r = await client.patch("/users/me/kitchen-profile", headers=auth, json={"equipment": ["pan", "hob"]})
-        assert r.json()["equipment"] == ["pan", "hob"] and r.json()["household_size"] == 2
+        assert r.json()["equipment"] == ["pan", "hob"] and r.json()["household_size"] == 1  # the members, until set
         assert (await client.patch("/users/me/kitchen-profile", headers=auth, json={"equipment": ["laser"]})).status_code == 422
 
         # Another user's section is invisible (no cookie: the request without a token is the dev-fallback demo user)

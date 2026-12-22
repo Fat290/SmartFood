@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from app.modules.advisory.domain.cook import Checked, Dish, Kitchen, check
+from app.modules.advisory.domain.cook import Checked, Dish, Kitchen, check, harmful
 from app.modules.advisory.domain.recipes import Stock
 
 SLOTS = ("breakfast", "lunch", "dinner")
@@ -27,6 +27,13 @@ class Meal:
     slot: str
     dish: Dish  # without ingredients: only a name the user typed ("Eating out")
     cooked: bool = False
+    cooked_by: uuid.UUID | None = None  # who said so; None also when that person left the app
+
+
+def allergic(dish: Dish, people: list[tuple[uuid.UUID, str, list[str]]]) -> list[tuple[uuid.UUID, str, str]]:
+    """Who of the kitchen (id, name, allergies) is allergic to something in the dish, and to what. A warning, not a
+    refusal: the dish may go on the menu anyway (user decision 2026-12-22)."""
+    return [(i, name, a) for i, name, allergies in people for a in allergies if harmful(dish, [a])]
 
 
 def order(slot: Slot) -> tuple[date, int]:

@@ -132,7 +132,7 @@ async def seed() -> None:
 
         if await db.scalar(select(identity.User).where(identity.User.email == DEMO_EMAIL)):
             return  # the demo user and its kitchen are already there
-        household = identity.Household(name="Demo kitchen", invite_code="DEMO42")
+        household = identity.Household(name="Demo kitchen", invite_code="DEMO42", kitchen={"equipment": ["pan", "hob", "microwave", "ricecooker"], "household_size": 2})
         db.add(household)
         await db.flush()
         user = identity.User(
@@ -141,7 +141,7 @@ async def seed() -> None:
             full_name="Demo User",
             email=DEMO_EMAIL,
             onboarded=True,  # shared demo: straight to the kitchen
-            kitchen_profile={"equipment": ["pan", "hob", "microwave", "ricecooker"], "household_size": 2, "diet": []},
+            kitchen_profile={"diet": []},
         )
         db.add(user)
         await db.flush()

@@ -44,12 +44,12 @@ def due(
     remind_days: int = REMIND_DAYS,
 ) -> Due | None:
     if freshness == "Rotten":
-        return Due("spoilage_alert", f"{name} is spoiled: discard, do not eat", f"{name} đã hỏng: nên bỏ, không ăn", name, "spoiled")
+        return Due("spoilage_alert", f"{name} is spoiled: don't eat it, throw it away", f"{name} đã hỏng: đừng ăn, bỏ đi", name, "spoiled")
     if freshness == "Semi-Fresh" and checked_days_ago is not None and checked_days_ago >= RECHECK_DAYS:
         return Due(
             "recheck_reminder",
-            f"{name} was marked use soon {checked_days_ago} days ago: check it again or use it today",
-            f"{name} được đánh dấu dùng sớm {checked_days_ago} ngày trước: kiểm tra lại hoặc dùng hôm nay",
+            f"{name} was marked use soon {checked_days_ago} days ago: check it or use it today",
+            f"{name} đánh dấu dùng sớm từ {checked_days_ago} ngày trước: kiểm tra lại hoặc dùng hôm nay",
             name,
             "use_soon",
         )
@@ -58,15 +58,15 @@ def due(
     if days_left is not None and days_left < 0:
         return Due(
             "expiry_reminder",
-            f"{name} is past its best-before date: check it before eating",
-            f"{name} đã quá hạn dùng: kiểm tra trước khi ăn",
+            f"{name} is past its date: check it before eating",
+            f"{name} đã quá hạn: kiểm tra trước khi ăn",
             name,
             "past",
         )
     if days_left is not None and days_left <= remind_days:
         when = "today" if days_left == 0 else "tomorrow" if days_left == 1 else f"in {days_left} days"
-        khi = "hôm nay" if days_left == 0 else "ngày mai" if days_left == 1 else f"sau {days_left} ngày nữa"
-        return Due("expiry_reminder", f"{name} reaches its best-before date {when}", f"{name} hết hạn {khi}", name, "expiring")
+        khi = "hôm nay" if days_left == 0 else "ngày mai" if days_left == 1 else f"sau {days_left} ngày"
+        return Due("expiry_reminder", f"{name} expires {when}", f"{name} hết hạn {khi}", name, "expiring")
     return None
 
 
@@ -77,8 +77,8 @@ def just_reached(freshness: str | None, days_left: int | None, remind_days: int 
 
 
 _DIGEST: dict[str, dict[Kind, str]] = {
-    "en": {"spoiled": "Spoiled, throw away", "use_soon": "Use soon", "past": "Past best-before, check first", "expiring": "Best-before date is near"},
-    "vi": {"spoiled": "Đã hỏng, nên bỏ", "use_soon": "Nên dùng sớm", "past": "Đã quá hạn, hãy kiểm tra", "expiring": "Sắp hết hạn"},
+    "en": {"spoiled": "Spoiled, throw out", "use_soon": "Use soon", "past": "Past its date, check first", "expiring": "Expiring soon"},
+    "vi": {"spoiled": "Đã hỏng, bỏ đi", "use_soon": "Nên dùng sớm", "past": "Đã quá hạn, kiểm tra trước", "expiring": "Sắp hết hạn"},
 }
 _PLANNED = {"en": " (has a meal)", "vi": " (đã có bữa)"}
 _NAMES = 3  # foods named per group; a phone shows about two lines

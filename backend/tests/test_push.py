@@ -54,7 +54,7 @@ async def test_push_subscriptions_and_reminders(client: httpx.AsyncClient, pushe
         body = {"storage_section_id": shelf, "quantity": 1, "custom_name": "Soup", "unit": "pcs", "freshness_state": "Rotten"}
         await client.post("/inventory/entries", headers=auth, json=body)
         # Told at once, in the hard-coded rule-1 text, never generated; the daily run then has nothing left to say
-        assert pushed == [(user_id, {"en": "Soup is spoiled: discard, do not eat", "vi": "Soup đã hỏng: nên bỏ, không ăn"})]
+        assert pushed == [(user_id, {"en": "Soup is spoiled: don't eat it, throw it away", "vi": "Soup đã hỏng: đừng ăn, bỏ đi"})]
         async with SessionLocal() as s:
             assert await use_cases.generate_notifications(SqlAdvisoryRepository(s), SqlEntryRepository(s), user_id, household_id, date.today()) == []
 
@@ -104,7 +104,7 @@ async def test_food_just_added_or_changed_is_told_at_once(
         assert "reminded" not in published  # nor a second reload of every open app
         await add("Milk", 1)
         assert [(u, m["vi"]) for u, m in pushed] == [(ids[0], "Milk hết hạn ngày mai")] and published.count("reminded") == 1
-        assert await bell(0) == await bell(1) == ["Milk reaches its best-before date tomorrow"]
+        assert await bell(0) == await bell(1) == ["Milk expires tomorrow"]
 
         await client.patch(f"/inventory/entries/{rice}", headers=auths[0], json={"quantity": 2})
         assert len(pushed) == 1  # neither its state nor its date changed
@@ -119,8 +119,8 @@ async def test_food_just_added_or_changed_is_told_at_once(
 def test_one_push_for_everything_found_at_once() -> None:
     dues = [d for name, state, left in (("Pho", None, 1), ("Ca", "Rotten", None), ("Dua", "Semi-Fresh", None), ("Cam", "Semi-Fresh", None), ("Oi", "Semi-Fresh", None), ("Mit", "Semi-Fresh", None)) if (d := notifications.due(name, state, left))]
     text = notifications.digest(dues)
-    assert text["vi"] == "Đã hỏng, nên bỏ: Ca · Nên dùng sớm: Dua, Cam, Oi +1 · Sắp hết hạn: Pho"  # no day count for use-soon food
-    assert text["en"].startswith("Spoiled, throw away: Ca · Use soon: Dua, Cam, Oi +1")
+    assert text["vi"] == "Đã hỏng, bỏ đi: Ca · Nên dùng sớm: Dua, Cam, Oi +1 · Sắp hết hạn: Pho"  # no day count for use-soon food
+    assert text["en"].startswith("Spoiled, throw out: Ca · Use soon: Dua, Cam, Oi +1")
 
 
 def test_midnight_tells_only_what_reached_its_day() -> None:

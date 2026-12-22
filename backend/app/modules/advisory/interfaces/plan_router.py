@@ -24,7 +24,7 @@ from app.modules.advisory.domain import cook, meals, plan
 from app.modules.advisory.infrastructure.cook_ai import ONE, WEEK
 from app.modules.advisory.infrastructure.cook_repository import SqlCookRepository, _dish
 from app.modules.advisory.infrastructure.meal_repository import SqlMealRepository
-from app.modules.advisory.infrastructure.models import MealLog
+from app.modules.advisory.infrastructure.models import MealLog, PlannedMeal
 from app.modules.advisory.infrastructure.plan_repository import (
     SqlPlanRepository,
     kitchen_of,
@@ -41,6 +41,7 @@ from app.modules.advisory.interfaces.cook_router import (
 from app.modules.advisory.interfaces.meal_schemas import MealIngredientIn
 from app.modules.advisory.interfaces.meals_router import add_meal
 from app.modules.identity.infrastructure.models import User
+from app.modules.identity.infrastructure.repository import SqlHouseholdRepository
 from app.modules.identity.interfaces.schemas import KitchenProfile
 from app.modules.inventory.application import use_cases as inventory
 from app.modules.inventory.infrastructure.repository import SqlEntryRepository
@@ -52,6 +53,18 @@ MAX_MEALS = 14  # dishes asked of the AI at once
 AI_MINUTES = 60
 PlanSlot = Literal["breakfast", "lunch", "dinner"]
 Servings = Annotated[int, Field(ge=1, le=12, description="People to cook for")]
+
+
+class Allergic(Conflict):
+    """A member is allergic to something in the dish: the app asks before placing it anyway."""
+
+    code = "allergic"
+
+
+class AllergyRead(BaseModel):
+    user_id: uuid.UUID
+    name: str = Field(..., description="The member's name")
+    allergy: str = Field(..., description="As the member typed it in their profile")
 
 
 class PlannedMealRead(BaseModel):
@@ -66,6 +79,9 @@ class PlannedMealRead(BaseModel):
     ingredients: list[CookIngredientRead] = Field(..., description="Empty: only a name typed in. For a coming meal, checked against what the meals before it leave")
     steps: list[str]
     cooked: bool
+    cooked_by: str | None = Field(None, description="Who said it was cooked; null: not cooked, or that person left")
+    eaten: bool = Field(False, description="This person logged their portion in Meals")
+    allergies: list[AllergyRead] = Field(default_factory=list, description="Members allergic to something in it: placed anyway, after a warning")
 
 
 class UnplannedFoodRead(BaseModel):
@@ -93,6 +109,7 @@ class PlanPut(BaseModel):
     meal_id: uuid.UUID | None = Field(None, description="A dish from the user's meal log (GET /cook/eaten)")
     name: str | None = Field(None, max_length=120, description="Only a name, e.g. 'Eating out'")
     servings: Servings = 2
+    allow_allergens: bool = Field(False, description="Place it although a member is allergic to something in it (409 `allergic` otherwise)")
 
     @model_validator(mode="after")
     def one_source(self) -> Self:
@@ -129,6 +146,10 @@ class CookedRequest(BaseModel):
     portions: float | None = Field(None, gt=0, le=10, description="Portions this person ate, logged in their Meals; null: not logged")
 
 
+class AteRequest(BaseModel):
+    portions: float = Field(1, gt=0, le=10, description="Portions this person ate")
+
+
 class EatenDishRead(BaseModel):
     meal_id: uuid.UUID
     name: str
@@ -137,10 +158,22 @@ class EatenDishRead(BaseModel):
     ingredients: list[str]
 
 
-async def _plan(session: SessionDep, household_id: uuid.UUID, start: date, end: date) -> PlanRead:
-    """The days asked for. The meals before them are laid too: the food they take is gone by then."""
+async def _people(session: SessionDep, household_id: uuid.UUID) -> list[User]:
+    return list(await session.scalars(select(User).where(User.household_id == household_id).order_by(User.created_at)))
+
+
+def _allergies(people: list[User]) -> list[tuple[uuid.UUID, str, list[str]]]:
+    return [(u.id, u.full_name, KitchenProfile.model_validate(u.kitchen_profile or {}).allergies) for u in people]
+
+
+async def _plan(session: SessionDep, household_id: uuid.UUID, user_id: uuid.UUID, start: date, end: date) -> PlanRead:
+    """The days asked for. The meals before them are laid too: the food they take is gone by then. Each meal says who
+    cooked it, whether this person logged their portion, and which members are allergic to something in it."""
     today = date.today()
     found = await SqlPlanRepository(session, household_id).between(min(start, today), max(end, today))
+    people = await _people(session, household_id)
+    names, allergies = {u.id: u.full_name for u in people}, _allergies(people)
+    eaten = set(await session.scalars(select(MealLog.planned_meal_id).where(MealLog.user_id == user_id, MealLog.planned_meal_id.in_([m.id for m in found]))))
     kitchen = await kitchen_of(session, household_id)
     laid, _ = plan.lay(found, kitchen, today)
     shown = plan.late(found, kitchen, today) | laid
@@ -149,7 +182,8 @@ async def _plan(session: SessionDep, household_id: uuid.UUID, start: date, end: 
         meals=[
             PlannedMealRead(
                 id=m.id, day=m.day, slot=m.slot, name=m.dish.name, style=m.dish.style, minutes=m.dish.minutes, servings=m.dish.servings,  # type: ignore[arg-type]
-                summary=m.dish.summary, steps=m.dish.steps, cooked=m.cooked,
+                summary=m.dish.summary, steps=m.dish.steps, cooked=m.cooked, cooked_by=names.get(m.cooked_by) if m.cooked_by else None, eaten=m.id in eaten,
+                allergies=[AllergyRead(user_id=i, name=n, allergy=a) for i, n, a in plan.allergic(m.dish, allergies)],
                 ingredients=[ingredient_read(c) for c in shown.get(m.id) or [cook.Checked(i, None, False) for i in m.dish.ingredients]],
             )
             for m in sorted(found, key=lambda m: plan.order((m.day, m.slot)))
@@ -186,13 +220,14 @@ def _eaten(m: MealLog, servings: int) -> cook.Dish:
 
 async def _everyone(session: SessionDep, household_id: uuid.UUID, user_id: uuid.UUID) -> tuple[dict[str, list[str]], list[str]]:
     """What a dish for the whole kitchen must respect, as the prompt names it, and every member's allergies."""
-    profiles = {u.id: KitchenProfile.model_validate(u.kitchen_profile or {}) for u in await session.scalars(select(User).where(User.household_id == household_id))}
+    profiles = {u.id: KitchenProfile.model_validate(u.kitchen_profile or {}) for u in await _people(session, household_id)}
     mine = profiles.get(user_id) or KitchenProfile.model_validate({})
+    kitchen = KitchenProfile.model_validate(await SqlHouseholdRepository(session).kitchen(household_id))
 
     def union(lists: list[list[str]]) -> list[str]:
         return list(dict.fromkeys(x for items in lists for x in items))
 
-    tools: list[str] = list(mine.equipment)
+    tools: list[str] = list(kitchen.equipment)
     return (
         {"Tools for this meal (use no other)": tools, "Kind of dish wanted this time": [], "Diet rules": union([p.diet for p in profiles.values()]), "Usual tastes": mine.tastes},
         union([p.allergies for p in profiles.values()]),
@@ -203,6 +238,7 @@ async def _everyone(session: SessionDep, household_id: uuid.UUID, user_id: uuid.
 async def get_plan(
     session: SessionDep,
     household_id: CurrentHouseholdId,
+    user_id: CurrentUserId,
     start: Annotated[date, Query(description="First day, YYYY-MM-DD")],
     end: Annotated[date, Query(description="Last day, at most 42 days")],
 ) -> PlanRead:
@@ -210,7 +246,7 @@ async def get_plan(
     food to use soon that no meal uses yet."""
     if end < start or (end - start).days >= MAX_DAYS:
         raise InvalidInput(f"Pick a range of 1 to {MAX_DAYS} days")
-    return await _plan(session, household_id, start, end)
+    return await _plan(session, household_id, user_id, start, end)
 
 
 @router.get("/eaten", response_model=list[EatenDishRead])
@@ -238,6 +274,9 @@ async def put_meal(day: date, slot: PlanSlot, body: PlanPut, session: SessionDep
         dish = _eaten(meal, body.servings)
     else:
         dish = cook.Dish(body.name or "", "other", 0, body.servings, "", [], [])
+    hits = plan.allergic(dish, _allergies(await _people(session, household_id)))
+    if hits and not body.allow_allergens:
+        raise Allergic(", ".join(f"{name} ({allergy})" for _, name, allergy in hits))
     return await _put(session, household_id, user_id, (day, slot), dish)
 
 
@@ -247,7 +286,7 @@ async def _put(session: SessionDep, household_id: uuid.UUID, user_id: uuid.UUID,
         raise Conflict("This meal is already cooked")
     await repo.commit()
     events.publish(household_id, user_id, "plan", "planned", dish.name)
-    return await _plan(session, household_id, *_week(slot[0]))
+    return await _plan(session, household_id, user_id, *_week(slot[0]))
 
 
 @router.post("/plan/{day}/{slot}/ai", response_model=PlanRead)
@@ -326,7 +365,7 @@ async def arrange(
     await repo.commit()
     if added:
         events.publish(household_id, user_id, "plan", "arranged", count=added)
-    week = await _plan(session, household_id, body.start, body.end)
+    week = await _plan(session, household_id, user_id, body.start, body.end)
     return ArrangedRead(meals=week.meals, unplanned=week.unplanned, filled=added, empty=len(free) - added, ai=ai)
 
 
@@ -346,7 +385,7 @@ async def move_meal(meal_id: uuid.UUID, body: PlanMove, session: SessionDep, hou
     name = row.name
     await repo.commit()
     events.publish(household_id, user_id, "plan", "moved", name)
-    return await _plan(session, household_id, *_week(body.day))
+    return await _plan(session, household_id, user_id, *_week(body.day))
 
 
 @router.delete("/plan/{meal_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -389,15 +428,42 @@ async def meal_cooked(meal_id: uuid.UUID, body: CookedRequest, session: SessionD
         if taken.freshness_state == "Rotten":  # rule 1; nothing is committed
             raise InvalidInput(f"{taken.name} is spoiled: throw it away")
     if body.portions:
-        eaten = [
-            MealIngredientIn(label=i.label, grams=min(meals.MAX_GRAMS, max(1.0, round(i.grams * body.portions))), fdc_id=i.fdc_id)
-            for i in meal_of(row).dish.ingredients
-            if i.grams > 0
-        ]
-        if eaten:
-            await add_meal(SqlMealRepository(session), user_id, row.day, row.name, row.slot, eaten)
-    row.cooked_at = datetime.now().astimezone()
+        await _log_portion(session, user_id, row, body.portions)
+    row.cooked_at, row.cooked_by = datetime.now().astimezone(), user_id
     name, day = row.name, row.day
     await repo.commit()
     events.publish(household_id, user_id, "plan", "cooked", name)
-    return await _plan(session, household_id, *_week(day))
+    return await _plan(session, household_id, user_id, *_week(day))
+
+
+async def _log_portion(session: SessionDep, user_id: uuid.UUID, row: PlannedMeal, portions: float) -> bool:
+    """This person's portions of a menu meal into their Meals, with figures from USDA. Not committed."""
+    eaten = [
+        MealIngredientIn(label=i.label, grams=min(meals.MAX_GRAMS, max(1.0, round(i.grams * portions))), fdc_id=i.fdc_id)
+        for i in meal_of(row).dish.ingredients
+        if i.grams > 0
+    ]
+    if eaten:
+        await add_meal(SqlMealRepository(session), user_id, row.day, row.name, row.slot, eaten, row.id)
+    return bool(eaten)
+
+
+@router.post("/plan/{meal_id}/ate", response_model=PlanRead)
+async def meal_eaten(meal_id: uuid.UUID, body: AteRequest, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId) -> PlanRead:
+    """Another member logs their portion of a menu meal someone cooked, today's or yesterday's, once (user decision
+    2026-12-22: nobody logs a meal for someone else). Returns that week."""
+    repo = SqlPlanRepository(session, household_id)
+    row = await repo.get(meal_id)
+    if row is None:
+        raise NotFound("Meal not found")
+    if row.cooked_at is None:
+        raise InvalidInput("This meal is not cooked yet")
+    if not date.today() - timedelta(days=1) <= row.day <= date.today():
+        raise InvalidInput("Only a meal of today or yesterday can be logged here")
+    if await session.scalar(select(MealLog.id).where(MealLog.user_id == user_id, MealLog.planned_meal_id == row.id)):
+        raise Conflict("You logged this meal already")
+    if not await _log_portion(session, user_id, row, body.portions):
+        raise InvalidInput("This meal has nothing to log")
+    day = row.day
+    await repo.commit()
+    return await _plan(session, household_id, user_id, *_week(day))

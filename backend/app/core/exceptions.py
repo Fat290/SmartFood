@@ -4,6 +4,8 @@ from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.core.messages_vi import translate
+
 
 class DomainError(Exception):
     """A rule of the domain was broken. The handler below turns it into an HTTP error with a stable `code`."""
@@ -53,9 +55,10 @@ class Unavailable(DomainError):
     code = "unavailable"
 
 
-async def domain_error_handler(_: Request, exc: Exception) -> JSONResponse:
+async def domain_error_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DomainError)
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.message, "code": exc.code})
+    detail = translate(exc.message, request.headers.get("accept-language", ""))
+    return JSONResponse(status_code=exc.status_code, content={"detail": detail, "code": exc.code})
 
 
 class PayloadTooLarge(HTTPException):
@@ -66,9 +69,10 @@ class PayloadTooLarge(HTTPException):
         super().__init__(status_code=413, detail=message)
 
 
-async def payload_too_large_handler(_: Request, exc: Exception) -> JSONResponse:
+async def payload_too_large_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, PayloadTooLarge)
-    return JSONResponse(status_code=413, content={"detail": exc.detail, "code": "payload_too_large"})
+    detail = translate(str(exc.detail), request.headers.get("accept-language", ""))
+    return JSONResponse(status_code=413, content={"detail": detail, "code": "payload_too_large"})
 
 
 # 422 messages the frontend shows as they are: Vietnamese when the request asks for it (Accept-Language), else English

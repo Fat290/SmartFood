@@ -44,6 +44,17 @@ class GoogleLoginRequest(BaseModel):
     id_token: str = Field(..., min_length=20, description="The `credential` from Sign in with Google (an ID token)")
 
 
+Code = Annotated[str, Field(pattern=r"^[0-9]{6}$", description="The 6 digits mailed to the main email (/auth/confirm-code)")]
+
+
+class RemoveMethodRequest(BaseModel):
+    code: Code
+
+
+class LinkGoogleRequest(GoogleLoginRequest):
+    code: Code
+
+
 class LoginRequest(BaseModel):
     email: Email = Field(..., description="Login email")
     # Only a cap, not the sign-up rules: an account made before them must still sign in
@@ -53,6 +64,11 @@ class LoginRequest(BaseModel):
 class VerifyEmailRequest(BaseModel):
     email: Email = Field(..., description="The email the code was mailed to")
     code: str = Field(..., pattern=r"^[0-9]{6}$", description="The 6 digits from the mail")
+
+
+class AddPasswordRequest(BaseModel):
+    email: Email = Field(..., description="The email to sign in with; may differ from the account's own")
+    password: NewPassword = Field(..., description="8-64 characters, no space at the start or end")
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -66,7 +82,7 @@ class ResetPasswordRequest(BaseModel):
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str = Field(..., min_length=1, max_length=128, description="The password in use now")
+    code: Code
     new_password: NewPassword = Field(..., description="8-64 characters, no space at the start or end")
 
 
@@ -109,6 +125,7 @@ class UserRead(BaseModel):
     has_password: bool = Field(..., description="False for an account that only signs in with Google")
     google_linked: bool = Field(..., description="Signs in with Google")
     methods: list[SignInMethodRead] = Field(..., description="Every way to sign in, the oldest first")
+    demo: bool = Field(..., description="The shared demo account: its ways in, password and data cannot be changed")
     created_at: datetime = Field(..., description="Account creation time")
     reminder_days_before: int = Field(..., description="Remind this many days before a best-before date (1-3)")
     reminder_hour: int = Field(..., description="Reminders are raised from this hour of the day, local time (0-23)")
@@ -161,7 +178,7 @@ class UsageStats(BaseModel):
 
 
 class AccountDeletion(BaseModel):
-    email: str = Field(..., min_length=3, max_length=320, description="The account's own email, typed again to confirm")
+    code: Code
 
 
 class MemberRead(BaseModel):
@@ -199,10 +216,10 @@ class KitchenProfile(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    equipment: list[Equipment] = Field(default_factory=list, description="Kitchen tools at home")
+    equipment: list[Equipment] = Field(default_factory=list, description="The kitchen's tools, shared by its members")
     diet: list[str] = Field(default_factory=list, description="Diet rules, e.g. vegetarian, no pork")
     tastes: list[str] = Field(default_factory=list, description="Preferred meal styles, e.g. quick, soup")
-    household_size: int = Field(2, ge=1, le=20, description="People usually cooked for")
+    household_size: int = Field(2, ge=1, le=20, description="People the kitchen usually cooks for, shared by its members; the number of members until set")
     # Nutrition profile for the kitchen assistant (2026-11-21: no health conditions, those are medical data)
     allergies: list[str] = Field(default_factory=list, description="Food allergies or intolerances, e.g. shrimp, lactose")
     goals: list[str] = Field(default_factory=list, description="Eating goals, e.g. lose weight, more protein")

@@ -24,7 +24,7 @@ from app.modules.identity.domain.body import ACTIVITY_FACTORS, SEXES
 HOUSEHOLD_ROLES = ("owner", "member")
 PROVIDERS = ("password", "google")
 AUTH_METHODS = ("password", "sso")
-CODE_PURPOSES = ("reset", "verify")
+CODE_PURPOSES = ("reset", "verify", "confirm")
 
 
 class Household(UUIDPk, Base):
@@ -34,6 +34,9 @@ class Household(UUIDPk, Base):
 
     name: Mapped[str] = mapped_column(String(80))
     invite_code: Mapped[str] = mapped_column(String(12), unique=True)
+    # The kitchen's tools and the people it usually cooks for (user decision 2026-12-22: the kitchen's, not one
+    # member's; KITCHEN_KEYS). Missing household_size: the number of members
+    kitchen: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = created_at()
 
 
@@ -51,7 +54,7 @@ class User(UUIDPk, Base):
     # Exactly one household per user (decided 2026-11-20); RESTRICT: a household is deleted only once it is empty
     household_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("households.id", ondelete="RESTRICT"), index=True)
     household_role: Mapped[str] = mapped_column(String(10), server_default=text("'owner'"))
-    # Equipment, household size, diet: read by the recipe advisor
+    # Diet, tastes, allergies, goals, kcal target: read by the advisors (tools and household size: Household.kitchen)
     kitchen_profile: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     # UC14: a user-corrected crop is kept for retraining only when this is true
     consent_store_crops: Mapped[bool] = mapped_column(server_default=false())
@@ -94,6 +97,8 @@ class PendingSignupRow(Base):
     code_hash: Mapped[str] = mapped_column(String(255))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     tries: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    # Set: not a sign-up but a password added in Settings to this account, its email may differ (user decision 2026-12-21)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
 
 
 class AuthSession(UUIDPk, Base):

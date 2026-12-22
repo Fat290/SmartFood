@@ -167,7 +167,10 @@ async def test_shared_menu(client: httpx.AsyncClient, monkeypatch: pytest.Monkey
         a, b = await account("An", an), await account("Binh", binh)
         code = (await client.get("/households/me", headers=a)).json()["invite_code"]
         assert (await client.post("/households/join", headers=b, json={"code": code})).status_code == 200
-        assert (await client.patch("/users/me/kitchen-profile", headers=b, json={"allergies": ["shrimp"]})).status_code == 200
+        assert (await client.patch("/users/me/kitchen-profile", headers=b, json={"allergies": ["shrimp"], "equipment": ["oven"]})).status_code == 200
+        # Tools and the number of people are the kitchen's, allergies each person's own (user decision 2026-12-22)
+        mine = (await client.get("/users/me/kitchen-profile", headers=a)).json()
+        assert mine["equipment"] == ["oven"] and mine["household_size"] == 2 and mine["allergies"] == []
         shelf = next(s["id"] for loc in (await client.get("/storage/locations", headers=a)).json() for s in loc["sections"] if s["name"] == "Upper Shelf")
 
         async def add(name: str, state: str, quantity: float = 3) -> str:
@@ -219,6 +222,29 @@ async def test_shared_menu(client: httpx.AsyncClient, monkeypatch: pytest.Monkey
         meals = (await client.get("/meals", headers=b)).json()["meals"]
         assert meals[0]["dish_name"] == idea["name"] and meals[0]["meal_type"] == "dinner" and meals[0]["ingredients"][0]["grams"] == 180
         assert (await client.get("/meals", headers=a)).json()["meals"] == []  # only the one who tapped
+
+        # The others see who cooked it and log their own portion once, never one that is not cooked
+        seen = next(m for m in (await week(a))["meals"] if m["id"] == dinner["id"])
+        assert seen["cooked_by"] == "Binh" and seen["eaten"] is False
+        assert next(m for m in (await week(b))["meals"] if m["id"] == dinner["id"])["eaten"] is True
+        ate = f"/cook/plan/{dinner['id']}/ate"
+        assert (await client.post(ate, headers=b, json={})).status_code == 409  # logged on cooking
+        assert (await client.post(f"/cook/plan/{note['id']}/ate", headers=a, json={})).status_code == 422
+        assert (await client.post(f"/cook/plan/{uuid.uuid4()}/ate", headers=a, json={})).status_code == 404
+        logged = await client.post(ate, headers=a, json={"portions": 0.5})
+        assert logged.status_code == 200 and next(m for m in logged.json()["meals"] if m["id"] == dinner["id"])["eaten"] is True
+        portion = (await client.get("/meals", headers=a)).json()["meals"]
+        assert [(m["dish_name"], m["meal_type"], m["ingredients"][0]["grams"]) for m in portion] == [(idea["name"], "dinner", 60)]
+        assert (await client.post(ate, headers=a, json={})).status_code == 409
+
+        # A dish with something a member is allergic to: asked first, then placed with a warning
+        fourth = f"/cook/plan/{today + timedelta(days=3)}/lunch"
+        refused = await client.put(fourth, headers=a, json={"name": "Shrimp noodles"})
+        assert refused.status_code == 409 and refused.json() == {"code": "allergic", "detail": "Binh (shrimp)"}
+        placed = (await client.put(fourth, headers=a, json={"name": "Shrimp noodles", "allow_allergens": True})).json()
+        warned = next(m for m in placed["meals"] if m["name"] == "Shrimp noodles")
+        assert [(w["name"], w["allergy"]) for w in warned["allergies"]] == [("Binh", "shrimp")]
+        assert (await client.delete(f"/cook/plan/{warned['id']}", headers=a)).status_code == 204
         assert (await client.post(cooked, headers=a, json={})).status_code == 409
         assert (await client.patch(f"/cook/plan/{dinner['id']}", headers=a, json={"day": str(tomorrow), "slot": "lunch"})).status_code == 409
         assert (await client.patch(f"/cook/plan/{note['id']}", headers=a, json={"day": str(today), "slot": "dinner"})).status_code == 409
@@ -314,7 +340,7 @@ async def test_yesterdays_dinner_confirmed_the_morning_after(client: httpx.Async
         await client.patch(f"/inventory/entries/{tomato}", headers=auth, json={"freshness_state": "Semi-Fresh"})
         bell = [n["message"] for n in (await client.get("/advisory/notifications", headers=auth)).json()]
         assert any("Tomato" in m and m.endswith("Planned for today's dinner: Soup") for m in bell)
-        assert any(m == "Milk reaches its best-before date tomorrow" for m in bell)
+        assert any(m == "Milk expires tomorrow" for m in bell)
         async with SessionLocal() as s:
             assert await menu_of(s, household_id) == ["today, dinner: Soup"]
     finally:

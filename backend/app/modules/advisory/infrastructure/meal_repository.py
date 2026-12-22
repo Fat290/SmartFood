@@ -24,9 +24,12 @@ class SqlMealRepository:
         return list(rows)
 
     async def add(
-        self, user_id: uuid.UUID, eaten_on: date, dish_name: str, ingredients: list[dict[str, Any]], totals: dict[str, Any], meal_type: str | None
+        self, user_id: uuid.UUID, eaten_on: date, dish_name: str, ingredients: list[dict[str, Any]], totals: dict[str, Any], meal_type: str | None,
+        planned_meal_id: uuid.UUID | None = None,
     ) -> MealLog:
-        row = MealLog(user_id=user_id, eaten_on=eaten_on, dish_name=dish_name, ingredients=ingredients, totals=totals, meal_type=meal_type)
+        row = MealLog(
+            user_id=user_id, eaten_on=eaten_on, dish_name=dish_name, ingredients=ingredients, totals=totals, meal_type=meal_type, planned_meal_id=planned_meal_id
+        )
         self.session.add(row)
         await self.session.flush()
         await self.session.refresh(row)

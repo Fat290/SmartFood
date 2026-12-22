@@ -14,7 +14,7 @@ from app.modules.advisory.infrastructure.models import MealLog
 from app.modules.identity.infrastructure.models import Household, User
 from app.modules.identity.interfaces import router
 from app.modules.recognition.infrastructure.models import AIDetection, AIScan
-from tests.accounts import delete_accounts
+from tests.accounts import confirm, delete_accounts
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 from tests.test_households import _account, _add, _names
 
@@ -34,8 +34,9 @@ def dropped(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return urls
 
 
-async def _delete(http: httpx.AsyncClient, auth: dict[str, str], email: str) -> httpx.Response:
-    return await http.post("/users/me/delete", headers=auth, json={"email": email})
+async def _delete(http: httpx.AsyncClient, auth: dict[str, str], email: str, code: str | None = None) -> httpx.Response:
+    """Delete with the code mailed to the account's main email, asked for here unless one is given."""
+    return await http.post("/users/me/delete", headers=auth, json={"code": code or await confirm(http, email, auth)})
 
 
 async def _id(email: str) -> uuid.UUID:
@@ -60,9 +61,9 @@ async def test_alone_everything_goes(client: httpx.AsyncClient, dropped: list[st
             s.add(MealLog(user_id=me, eaten_on=date.today(), dish_name="Pho", ingredients=[], totals={}, photo_url="meal.jpg"))
             await s.commit()
 
-        assert (await _delete(client, auth, "someone@example.com")).status_code == 422
+        assert (await _delete(client, auth, email, "000000")).status_code == 422  # no code mailed yet
         assert dropped == []
-        r = await _delete(client, auth, f"  {email.upper()} ")
+        r = await _delete(client, auth, email)
         assert r.status_code == 204, r.text
         assert "sfg_session=" in r.headers["set-cookie"]  # the browser is signed out
         assert dropped == ["crop.jpg", "meal.jpg", "scan.jpg"]  # one failure does not keep the rest
@@ -109,5 +110,5 @@ async def test_the_shared_demo_account_cannot_be_deleted(client: httpx.AsyncClie
         demo = await s.scalar(select(User.id).where(User.email == settings.demo_user_email))
     if demo is None:
         pytest.skip("no demo account in this database")
-    r = await _delete(client, {"Authorization": f"Bearer {create_access_token(demo)}"}, settings.demo_user_email)
+    r = await _delete(client, {"Authorization": f"Bearer {create_access_token(demo)}"}, settings.demo_user_email, "123456")
     assert r.status_code == 403

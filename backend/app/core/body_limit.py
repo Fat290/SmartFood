@@ -9,6 +9,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import settings
 from app.core.exceptions import PayloadTooLarge
+from app.core.messages_vi import translate
 
 DEFAULT_MAX = 1024 * 1024  # JSON bodies: the largest real one (a scan confirmation) is a few KB
 MULTIPART_SLACK = 64 * 1024  # boundaries and part headers around the photo
@@ -22,8 +23,10 @@ def max_body(method: str, path: str) -> int:
     return DEFAULT_MAX
 
 
-async def _refuse(send: Send, limit: int) -> None:
-    body = json.dumps({"detail": f"The request body is larger than {limit // 1024} KB", "code": "payload_too_large"}).encode()
+async def _refuse(scope: Scope, send: Send, limit: int) -> None:
+    language = dict(scope["headers"]).get(b"accept-language", b"").decode("latin-1")
+    detail = translate(f"The request body is larger than {limit // 1024} KB", language)
+    body = json.dumps({"detail": detail, "code": "payload_too_large"}).encode()
     await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
     await send({"type": "http.response.body", "body": body})
 
@@ -39,7 +42,7 @@ class BodyLimitMiddleware:
         limit = max_body(scope["method"], scope["path"])
         declared = dict(scope["headers"]).get(b"content-length")
         if declared is not None and (not declared.isdigit() or int(declared) > limit):
-            await _refuse(send, limit)
+            await _refuse(scope, send, limit)
             return
         seen = 0
 

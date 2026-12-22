@@ -114,7 +114,7 @@ async def test_shelf_life_calendar_reminders_recipes_assistant(client: httpx.Asy
             assert await use_cases.generate_notifications(repo, entries, user_id, household_id, date.today()) == []
         notes = (await client.get("/advisory/notifications?unread_only=true", headers=auth)).json()
         spoiled = next(n for n in notes if n["type"] == "spoilage_alert")
-        assert spoiled["message"] == "Milk is spoiled: discard, do not eat"
+        assert spoiled["message"] == "Milk is spoiled: don't eat it, throw it away"
         assert (await client.patch(f"/advisory/notifications/{spoiled['id']}/read", headers=auth)).json()["is_read"]
         still = len((await client.get("/advisory/notifications?unread_only=true", headers=auth)).json())
         assert still >= 1 and (await client.post("/advisory/notifications/read-all", headers=auth)).json() == still

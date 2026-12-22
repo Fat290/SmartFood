@@ -226,4 +226,16 @@ async def test_mail_goes_out_over_tls_or_to_the_log_outside_production(
     mail.send("a@example.com", "reset", "vi", "012345")
     (message,) = FakeSmtp.sent
     assert FakeSmtp.steps == [f"{settings.smtp_host}:{settings.smtp_port}", "tls", "login"]
-    assert message["To"] == "a@example.com" and "012345" in message["Subject"] and "15 phút" in message.get_content()
+    assert message["To"] == "a@example.com" and "012345" in message["Subject"]
+    text, page = message.get_body(("plain",)), message.get_body(("html",))
+    assert text and page and "15 phút" in text.get_content() and "012345" in text.get_content()
+    assert "012345" in page.get_content() and 'lang="vi"' in page.get_content()
+    (logo,) = [p for p in message.walk() if p.get_content_type() == "image/png"]
+    assert logo["Content-ID"] == "<sfg-logo@smartfoodguardian>" and "cid:sfg-logo@smartfoodguardian" in page.get_content()  # the icon travels inside
+
+
+def test_a_mail_without_a_code_shows_no_code_box_and_escapes_its_words() -> None:
+    page = mail.message("a@example.com", "exists", "en").get_body(("html",))
+    assert page
+    html = page.get_content()
+    assert "#E4F35C" not in html and "&quot;Forgot password?&quot;" in html

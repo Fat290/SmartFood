@@ -11,6 +11,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.config import settings
 from app.core.exceptions import TooManyRequests
+from app.core.messages_vi import translate
 
 _MAX_KEYS = 10_000
 
@@ -76,7 +77,8 @@ class RateLimitMiddleware:
         try:
             self.limits[name].hit(client[0] if client else "unknown")
         except TooManyRequests as exc:
-            body = json.dumps({"detail": exc.message, "code": exc.code}).encode()
+            language = dict(scope["headers"]).get(b"accept-language", b"").decode("latin-1")
+            body = json.dumps({"detail": translate(exc.message, language), "code": exc.code}).encode()
             headers = [(b"content-type", b"application/json"), (b"retry-after", b"60"), (b"content-length", str(len(body)).encode())]
             await send({"type": "http.response.start", "status": 429, "headers": headers})
             await send({"type": "http.response.body", "body": body})

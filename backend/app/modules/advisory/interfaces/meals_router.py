@@ -118,9 +118,11 @@ async def search_foods(
 
 
 async def add_meal(
-    repo: SqlMealRepository, user_id: uuid.UUID, eaten_on: date, dish_name: str, meal_type: str | None, ingredients: list[MealIngredientIn]
+    repo: SqlMealRepository, user_id: uuid.UUID, eaten_on: date, dish_name: str, meal_type: str | None, ingredients: list[MealIngredientIn],
+    planned_meal_id: uuid.UUID | None = None,
 ) -> MealLog:
-    """A meal with its figures worked out from the USDA foods and grams. Not committed."""
+    """A meal with its figures worked out from the USDA foods and grams; `planned_meal_id`: the kitchen's menu meal it
+    is a portion of. Not committed."""
     foods = await repo.foods([i.fdc_id for i in ingredients if i.fdc_id is not None])
     rows: list[dict[str, Any]] = []
     parts: list[meals.Nutrients] = []
@@ -134,7 +136,7 @@ async def add_meal(
             "label": i.label.strip(), "grams": i.grams, "fdc_id": food.fdc_id if food else None,
             "description": food.description if food else None, "nutrients": part,
         })  # fmt: skip
-    return await repo.add(user_id, eaten_on, dish_name.strip(), rows, meals.total(parts), meal_type)
+    return await repo.add(user_id, eaten_on, dish_name.strip(), rows, meals.total(parts), meal_type, planned_meal_id)
 
 
 @router.post("", response_model=MealRead, status_code=status.HTTP_201_CREATED)

@@ -168,7 +168,10 @@ class MealLog(UUIDPk, Base):
     photo, kept for the month "journey" (uploaded after the meal is saved, deleted with it)."""
 
     __tablename__ = "meal_logs"
-    __table_args__ = (Index("ix_meal_logs_user_day", "user_id", "eaten_on"),)
+    __table_args__ = (
+        Index("ix_meal_logs_user_day", "user_id", "eaten_on"),
+        UniqueConstraint("user_id", "planned_meal_id", name="uq_meal_logs_user_planned_meal"),
+    )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     eaten_on: Mapped[date]
@@ -179,6 +182,8 @@ class MealLog(UUIDPk, Base):
     # breakfast, lunch, dinner or snack (domain/meals.py MEAL_TYPES); null on meals logged before 2026-12-05
     meal_type: Mapped[str | None] = mapped_column(String(10))
     photo_url: Mapped[str | None] = mapped_column(String(500))
+    # The kitchen's menu meal this portion was of (user decision 2026-12-22): each member logs their own, once
+    planned_meal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("planned_meals.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = created_at()
 
 
@@ -273,4 +278,5 @@ class PlannedMeal(UUIDPk, Base):
     ingredients: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))  # as in cook_ideas
     steps: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     cooked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cooked_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = created_at()

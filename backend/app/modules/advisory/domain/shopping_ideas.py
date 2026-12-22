@@ -52,8 +52,9 @@ def context_text(
 
 
 def _allergic(name: str, allergies: list[str]) -> bool:
+    """One allergy field often lists several ("Tôm, cua"): each part counts on its own."""
     n = name.lower()
-    return any(a and (a in n or n in a) for a in (x.strip().lower() for x in allergies))
+    return any(a and (a in n or n in a) for x in allergies for a in (p.strip().lower() for p in re.split(r"[,;/]", x)))
 
 
 def clean(raw: list[Idea], allergies: list[str], on_list: set[str]) -> list[Idea]:

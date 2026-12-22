@@ -15,6 +15,7 @@ from starlette.routing import Route
 from app.core import rate_limit
 from app.core.body_limit import DEFAULT_MAX, MULTIPART_SLACK, max_body
 from app.core.config import settings
+from app.core.messages_vi import translate
 from app.main import app
 from app.modules.inventory.domain.entities import Unit
 from app.modules.inventory.infrastructure.models import UNITS
@@ -65,6 +66,8 @@ async def test_rate_limit_answers_429_per_ip() -> None:
         assert codes == [200, 200, 429]
         r = await http.post("/api/v1/auth/login")
         assert r.headers["retry-after"] == "60" and r.json()["code"] == "rate_limited"
+        r = await http.post("/api/v1/auth/login", headers={"accept-language": "vi-VN,vi;q=0.9"})
+        assert r.json()["detail"] == "Đăng nhập quá nhiều lần, đợi một phút nhé"
     other = httpx.ASGITransport(app=guarded, client=("10.0.0.2", 1))  # another address has its own window
     async with httpx.AsyncClient(transport=other, base_url="http://test") as http:
         assert (await http.post("/api/v1/auth/login")).status_code == 200
@@ -75,6 +78,8 @@ async def test_oversized_bodies_are_refused_with_413(client: httpx.AsyncClient) 
     # Declared size over the limit: refused before the body is read
     r = await client.post("/vision/scans", content=b"x", headers={"content-length": str(limit + 1), "content-type": "multipart/form-data; boundary=b"})
     assert r.status_code == 413 and r.json()["code"] == "payload_too_large"
+    vi = {"content-length": str(limit + 1), "content-type": "multipart/form-data; boundary=b", "accept-language": "vi"}
+    assert (await client.post("/vision/scans", content=b"x", headers=vi)).json()["detail"].startswith("Dữ liệu gửi lên quá")
 
     # No Content-Length (chunked): counted while it streams and cut off at the limit
     async def chunks() -> AsyncIterator[bytes]:
@@ -128,3 +133,12 @@ async def test_units_quantities_and_paging(client: httpx.AsyncClient) -> None:  
         assert (await client.get("/advisory/notifications?offset=-1", headers=auth)).status_code == 422
     finally:
         await delete_accounts(email)
+
+
+async def test_domain_errors_speak_the_language_asked_for(client: httpx.AsyncClient) -> None:  # noqa: F811
+    wrong = {"email": f"nobody-{uuid.uuid4().hex[:8]}@example.com", "password": "wrong-pass-1"}
+    r = await client.post("/auth/login", json=wrong, headers={"accept-language": "vi"})
+    assert r.status_code == 401 and r.json() == {"detail": "Sai email hoặc mật khẩu", "code": "unauthorized"}
+    assert (await client.post("/auth/login", json=wrong)).json()["detail"] == "Wrong email or password"
+    assert translate("Cá hồi is spoiled: throw it away", "vi") == "Cá hồi đã hỏng: bỏ đi nhé"  # a name inside
+    assert translate("Something new", "vi") == "Something new"  # not in the table: stays English

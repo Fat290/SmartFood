@@ -90,10 +90,17 @@ async def end_session(sessions: SessionRepository, token: str | None) -> None:
         await sessions.commit()
 
 
-async def new_reset_code(users: UserRepository, sessions: SessionRepository, email: str) -> str | None:
+async def account_of(users: UserRepository, identities: IdentityRepository, email: str) -> UserAccount | None:
+    """The account an email signs in to: the one whose password has it (an email added in Settings may differ from
+    the account's own, user decision 2026-12-21), else the one with that email."""
+    known = await identities.find("password", email)
+    return await users.get(known.user_id) if known else await users.get_by_email(email)
+
+
+async def new_reset_code(users: UserRepository, identities: IdentityRepository, sessions: SessionRepository, email: str) -> str | None:
     """A 6-digit code to send to this address; None when no mail should go out (no such account, or the demo account
     everyone shares). The caller answers the same either way."""
-    user = await users.get_by_email(email.lower())
+    user = await account_of(users, identities, email.lower())
     if user is None or user.email == settings.demo_user_email:
         return None
     return await new_code(sessions, user.id, "reset")
@@ -115,6 +122,27 @@ async def password_of(identities: IdentityRepository, user_id: uuid.UUID) -> Ide
     return next((i for i in await identities.of_user(user_id) if i.provider == "password"), None)
 
 
+async def main_email(identities: IdentityRepository, user: UserAccount) -> str:
+    """Where the codes for changes in Settings go (user decision 2026-12-21): the email of the main account, email and
+    password, else the account's own (Google's)."""
+    known = await password_of(identities, user.id)
+    return known.email if known else user.email
+
+
+async def use_code(sessions: SessionRepository, user: UserAccount, code: str) -> None:
+    """Use up the code mailed to the main email by /auth/confirm-code. One message for every failure; 5 wrong tries
+    end it. The caller commits with the change it guards."""
+    wrong = InvalidInput("Wrong or expired code")
+    mailed = await sessions.get_code(user.id)
+    if mailed is None or mailed.purpose != "confirm" or not mailed.is_open(datetime.now(UTC)):
+        raise wrong
+    if not verify_password(code, mailed.code_hash):
+        await sessions.count_try(user.id)
+        await sessions.commit()
+        raise wrong
+    await sessions.delete_code(user.id)
+
+
 async def set_password(identities: IdentityRepository, user: UserAccount, password_hash: str) -> None:
     """A password proved by a code mailed to the account's email: it is verified. A first one is added."""
     known = await password_of(identities, user.id)
@@ -131,7 +159,7 @@ async def reset_password(
     out: whoever knew the old password too. One message for every failure, so it does not tell which emails exist or
     whether the code was close."""
     wrong = InvalidInput("Wrong or expired code")
-    user = await users.get_by_email(email.lower())
+    user = await account_of(users, identities, email.lower())
     reset = await sessions.get_code(user.id) if user else None
     if user is None or reset is None or reset.purpose != "reset" or not reset.is_open(datetime.now(UTC)):
         raise wrong
@@ -171,14 +199,16 @@ async def end_device(sessions: SessionRepository, user: UserAccount, session_id:
 
 
 async def change_password(
-    identities: IdentityRepository, sessions: SessionRepository, user: UserAccount, current: uuid.UUID | None, old: str, new: str
+    identities: IdentityRepository, sessions: SessionRepository, user: UserAccount, current: uuid.UUID | None, code: str, new: str
 ) -> None:
-    """Set a new password, proved by the old one; every other device is signed out."""
+    """Set a new password, proved by the code mailed to the main email (user decision 2026-12-21: not the old
+    password, so a forgotten one changes too); every other device is signed out."""
     if user.email == settings.demo_user_email:
         raise Forbidden("The demo account is shared by everyone who tries the app and keeps its password")
     known = await password_of(identities, user.id)
-    if known is None or known.password_hash is None or not verify_password(old, known.password_hash):
-        raise InvalidInput("Wrong current password")
+    if known is None:
+        raise NotFound("This account has no password")
+    await use_code(sessions, user, code)
     await identities.update(known.id, {"password_hash": hash_password(new)})
     await sessions.delete_all(user.id, keep=current)
     await sessions.commit()

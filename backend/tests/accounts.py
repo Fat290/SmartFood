@@ -32,6 +32,13 @@ def code_for(email: str, kind: str = "verify") -> str:
     return next(code for to, k, _, code in reversed(SENT) if to == email.lower() and k == kind)
 
 
+async def confirm(client: httpx.AsyncClient, main_email: str, headers: dict[str, str] | None = None) -> str:
+    """Ask for the code a change in Settings needs (/auth/confirm-code) and read it from the mail to the main email."""
+    r = await client.post("/auth/confirm-code", headers=headers)
+    assert r.status_code == 202, r.text
+    return code_for(main_email, "confirm")
+
+
 async def sign_up(client: httpx.AsyncClient, body: dict[str, str], headers: dict[str, str] | None = None) -> httpx.Response:
     """Register and confirm the mailed code: the answer of /auth/verify-email, signed in."""
     r = await client.post("/auth/register", json=body, headers=headers)

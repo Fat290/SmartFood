@@ -82,10 +82,10 @@ def test_zone_advice_for_the_inspector() -> None:
 
 
 def test_notifications_are_hard_coded_by_state() -> None:
-    assert notifications.due("Milk", "Rotten", 5).message == "Milk is spoiled: discard, do not eat"  # type: ignore[union-attr]
-    assert notifications.due("Milk", "Rotten", 5).vi == "Milk đã hỏng: nên bỏ, không ăn"  # type: ignore[union-attr]
+    assert notifications.due("Milk", "Rotten", 5).message == "Milk is spoiled: don't eat it, throw it away"  # type: ignore[union-attr]
+    assert notifications.due("Milk", "Rotten", 5).vi == "Milk đã hỏng: đừng ăn, bỏ đi"  # type: ignore[union-attr]
     assert notifications.due("Tomato", "Semi-Fresh", 9).message == "Tomato: use soon"  # type: ignore[union-attr]
-    assert notifications.due("Eggs", "Fresh", 1).message == "Eggs reaches its best-before date tomorrow"  # type: ignore[union-attr]
+    assert notifications.due("Eggs", "Fresh", 1).message == "Eggs expires tomorrow"  # type: ignore[union-attr]
     assert notifications.due("Rice", None, 30) is None
 
 

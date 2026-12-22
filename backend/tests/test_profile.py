@@ -23,7 +23,7 @@ from app.modules.recognition.infrastructure.storage import (
     CloudinaryImageStorage,
     LocalImageStorage,
 )
-from tests.accounts import delete_accounts
+from tests.accounts import confirm, delete_accounts
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 from tests.test_delete_account import _id
 from tests.test_households import _account, _add
@@ -176,11 +176,12 @@ async def test_changing_the_password_signs_the_other_devices_out(client: httpx.A
     email, _ = me
     async with browser() as phone:
         await phone.post("/auth/login", json={"email": email, "password": "secret123"})
-        r = await client.post("/auth/change-password", json={"current_password": "secret124", "new_password": "new-secret-1"})
-        assert r.status_code == 422 and r.json()["code"] == "invalid_input"
-        assert (await client.post("/auth/change-password", json={"current_password": "secret123", "new_password": "short"})).status_code == 422
+        r = await client.post("/auth/change-password", json={"code": "000000", "new_password": "new-secret-1"})
+        assert r.status_code == 422 and r.json()["code"] == "invalid_input"  # no code mailed yet
+        code = await confirm(client, email)  # the old password is not needed: the main email is the proof
+        assert (await client.post("/auth/change-password", json={"code": code, "new_password": "short"})).status_code == 422
         assert (await phone.post("/auth/refresh")).status_code == 204  # nothing happened yet
-        r = await client.post("/auth/change-password", json={"current_password": "secret123", "new_password": "new-secret-1"})
+        r = await client.post("/auth/change-password", json={"code": code, "new_password": "new-secret-1"})
         assert r.status_code == 204
         assert (await phone.post("/auth/refresh")).status_code == 401
         assert (await client.post("/auth/refresh")).status_code == 204
@@ -189,7 +190,8 @@ async def test_changing_the_password_signs_the_other_devices_out(client: httpx.A
     # An API client has no session to keep: everyone goes
     auth = {"Authorization": f"Bearer {create_access_token(await _id(email))}"}
     async with browser() as api:
-        r = await api.post("/auth/change-password", headers=auth, json={"current_password": "new-secret-1", "new_password": "new-secret-2"})
+        code = await confirm(api, email, auth)
+        r = await api.post("/auth/change-password", headers=auth, json={"code": code, "new_password": "new-secret-2"})
         assert r.status_code == 204
     assert (await client.post("/auth/refresh")).status_code == 401
 
@@ -199,8 +201,9 @@ async def test_the_shared_demo_account_keeps_its_password_and_devices(client: ht
     client.cookies.delete(REFRESH_COOKIE)
     assert (await client.get("/auth/sessions", headers=auth)).json() == []  # not the other visitors
     assert (await client.delete(f"/auth/sessions/{uuid.uuid4()}", headers=auth)).status_code == 403
-    r = await client.post("/auth/change-password", headers=auth, json={"current_password": "demo1234", "new_password": "new-secret-1"})
+    r = await client.post("/auth/change-password", headers=auth, json={"code": "123456", "new_password": "new-secret-1"})
     assert r.status_code == 403
+    assert (await client.post("/auth/confirm-code", headers=auth)).status_code == 403
 
 
 async def test_used_up_rate_counts_how_each_food_ended(client: httpx.AsyncClient, me: tuple[str, dict[str, str]]) -> None:  # noqa: F811
