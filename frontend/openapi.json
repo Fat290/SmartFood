@@ -198,19 +198,54 @@
         }
       }
     },
+    "/api/v1/auth/confirm-code": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Confirm Code",
+        "description": "Mail a 6-digit code to the main email (the password's, else the account's own) for one change in Settings:\na new password, linking or unlinking Google, deleting the account (user decision 2026-12-21). At most 5 an hour.",
+        "operationId": "auth_confirm_code",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/google/link": {
       "post": {
         "tags": [
           "auth"
         ],
         "summary": "Link Google",
-        "description": "Add a Google account as a way into the signed-in account; its email may be another one.",
+        "description": "Add a Google account as a way into the signed-in account, with the code from /auth/confirm-code; its email may\nbe another one. 409: that Google account already signs in to the app.",
         "operationId": "auth_link_google",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoogleLoginRequest"
+                "$ref": "#/components/schemas/LinkGoogleRequest"
               }
             }
           },
@@ -245,13 +280,105 @@
         ]
       }
     },
-    "/api/v1/auth/methods/{provider}": {
-      "delete": {
+    "/api/v1/auth/password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Add Password",
+        "description": "Settings: email and password as a way into an account without a password; the email may be another one. A\n6-digit code goes to that email (/auth/password/confirm). 409: the email signs in to another account.",
+        "operationId": "auth_add_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/password/confirm": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Confirm Password",
+        "description": "The code from /auth/password: from now on this email and password sign in. 5 wrong codes cancel it.",
+        "operationId": "auth_confirm_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/methods/{provider}/remove": {
+      "post": {
         "tags": [
           "auth"
         ],
         "summary": "Remove Method",
-        "description": "Stop signing in this way; one must stay. Other devices signed in this way are signed out.",
+        "description": "Unlink Google with the code from /auth/confirm-code; a password is never removed, only changed. 422 when the\ncode is wrong. Other devices signed in with Google are signed out.",
         "operationId": "auth_remove_method",
         "security": [
           {
@@ -273,6 +400,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveMethodRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -452,7 +589,7 @@
           "auth"
         ],
         "summary": "Change Password",
-        "description": "Set a new password, proved by the current one; every other device is signed out. An account without a password\nsets its first one with a mailed code (/auth/forgot-password). Tries count as sign-in attempts.",
+        "description": "Set a new password with the code from /auth/confirm-code; every other device is signed out. An account without\na password adds one, with its email, by /auth/password.",
         "operationId": "auth_change_password",
         "requestBody": {
           "content": {
@@ -906,7 +1043,7 @@
           "users"
         ],
         "summary": "Delete Me",
-        "description": "Delete the account, its data and its photos for good. Food in a shared kitchen stays with the people left.",
+        "description": "Delete the account, its data and its photos for good, with the code from /auth/confirm-code. Food in a shared\nkitchen stays with the people left.",
         "operationId": "users_delete_me",
         "requestBody": {
           "content": {
@@ -946,7 +1083,7 @@
           "users"
         ],
         "summary": "Read Kitchen Profile",
-        "description": "Kitchen tools, diet and tastes used by the recipe advisor.",
+        "description": "The kitchen's tools and household size, with this person's diet, tastes, allergies, goals and kcal target.",
         "operationId": "users_read_kitchen_profile",
         "responses": {
           "200": {
@@ -981,7 +1118,7 @@
           "users"
         ],
         "summary": "Update Kitchen Profile",
-        "description": "Change only the fields sent.",
+        "description": "Change only the fields sent: tools and household size for the whole kitchen, the rest for this person.",
         "operationId": "users_update_kitchen_profile",
         "requestBody": {
           "content": {
@@ -5118,6 +5255,65 @@
         }
       }
     },
+    "/api/v1/cook/plan/{meal_id}/ate": {
+      "post": {
+        "tags": [
+          "cook"
+        ],
+        "summary": "Meal Eaten",
+        "description": "Another member logs their portion of a menu meal someone cooked, today's or yesterday's, once (user decision\n2026-12-22: nobody logs a meal for someone else). Returns that week.",
+        "operationId": "cook_meal_eaten",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "meal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Meal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/push": {
       "get": {
         "tags": [
@@ -5239,17 +5435,16 @@
     "schemas": {
       "AccountDeletion": {
         "properties": {
-          "email": {
+          "code": {
             "type": "string",
-            "maxLength": 320,
-            "minLength": 3,
-            "title": "Email",
-            "description": "The account's own email, typed again to confirm"
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "description": "The 6 digits mailed to the main email (/auth/confirm-code)"
           }
         },
         "type": "object",
         "required": [
-          "email"
+          "code"
         ],
         "title": "AccountDeletion"
       },
@@ -5387,6 +5582,30 @@
         ],
         "title": "ActivityRead"
       },
+      "AddPasswordRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 120,
+            "format": "email",
+            "title": "Email",
+            "description": "The email to sign in with; may differ from the account's own"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Password",
+            "description": "8-64 characters, no space at the start or end"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "AddPasswordRequest"
+      },
       "AiDishRequest": {
         "properties": {
           "servings": {
@@ -5413,6 +5632,32 @@
         },
         "type": "object",
         "title": "AiDishRequest"
+      },
+      "AllergyRead": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The member's name"
+          },
+          "allergy": {
+            "type": "string",
+            "title": "Allergy",
+            "description": "As the member typed it in their profile"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "allergy"
+        ],
+        "title": "AllergyRead"
       },
       "ArrangeRequest": {
         "properties": {
@@ -5508,6 +5753,20 @@
           "ai"
         ],
         "title": "ArrangedRead"
+      },
+      "AteRequest": {
+        "properties": {
+          "portions": {
+            "type": "number",
+            "maximum": 10.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Portions",
+            "description": "Portions this person ate",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "title": "AteRequest"
       },
       "AuthOptions": {
         "properties": {
@@ -6213,12 +6472,11 @@
       },
       "ChangePasswordRequest": {
         "properties": {
-          "current_password": {
+          "code": {
             "type": "string",
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Current Password",
-            "description": "The password in use now"
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "description": "The 6 digits mailed to the main email (/auth/confirm-code)"
           },
           "new_password": {
             "type": "string",
@@ -6230,7 +6488,7 @@
         },
         "type": "object",
         "required": [
-          "current_password",
+          "code",
           "new_password"
         ],
         "title": "ChangePasswordRequest"
@@ -8470,7 +8728,7 @@
             },
             "type": "array",
             "title": "Equipment",
-            "description": "Kitchen tools at home"
+            "description": "The kitchen's tools, shared by its members"
           },
           "diet": {
             "items": {
@@ -8493,7 +8751,7 @@
             "maximum": 20.0,
             "minimum": 1.0,
             "title": "Household Size",
-            "description": "People usually cooked for",
+            "description": "People the kitchen usually cooks for, shared by its members; the number of members until set",
             "default": 2
           },
           "allergies": {
@@ -8776,6 +9034,28 @@
           "total"
         ],
         "title": "LibraryRead"
+      },
+      "LinkGoogleRequest": {
+        "properties": {
+          "id_token": {
+            "type": "string",
+            "minLength": 20,
+            "title": "Id Token",
+            "description": "The `credential` from Sign in with Google (an ID token)"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "description": "The 6 digits mailed to the main email (/auth/confirm-code)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id_token",
+          "code"
+        ],
+        "title": "LinkGoogleRequest"
       },
       "LoginRequest": {
         "properties": {
@@ -9876,6 +10156,12 @@
             "title": "Servings",
             "description": "People to cook for",
             "default": 2
+          },
+          "allow_allergens": {
+            "type": "boolean",
+            "title": "Allow Allergens",
+            "description": "Place it although a member is allergic to something in it (409 `allergic` otherwise)",
+            "default": false
           }
         },
         "type": "object",
@@ -10006,6 +10292,32 @@
           "cooked": {
             "type": "boolean",
             "title": "Cooked"
+          },
+          "cooked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooked By",
+            "description": "Who said it was cooked; null: not cooked, or that person left"
+          },
+          "eaten": {
+            "type": "boolean",
+            "title": "Eaten",
+            "description": "This person logged their portion in Meals",
+            "default": false
+          },
+          "allergies": {
+            "items": {
+              "$ref": "#/components/schemas/AllergyRead"
+            },
+            "type": "array",
+            "title": "Allergies",
+            "description": "Members allergic to something in it: placed anyway, after a warning"
           }
         },
         "type": "object",
@@ -10368,6 +10680,21 @@
           "password"
         ],
         "title": "RegisterRequest"
+      },
+      "RemoveMethodRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "description": "The 6 digits mailed to the main email (/auth/confirm-code)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "RemoveMethodRequest"
       },
       "ResetPasswordRequest": {
         "properties": {
@@ -11718,6 +12045,11 @@
             "title": "Methods",
             "description": "Every way to sign in, the oldest first"
           },
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "description": "The shared demo account: its ways in, password and data cannot be changed"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -11752,6 +12084,7 @@
           "has_password",
           "google_linked",
           "methods",
+          "demo",
           "created_at",
           "reminder_days_before",
           "reminder_hour",

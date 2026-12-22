@@ -14,7 +14,7 @@ import { useIsSmall } from "@/lib/useIsMobile";
 import { useSwipe } from "@/lib/useSwipe";
 import { isoDay, shiftDay } from "@/components/ui/MealLog";
 import { Bone } from "@/components/ui/Skeleton";
-import { BTN, DARK, statusOf, WeekPanes } from "@/components/ui/WeekPanes";
+import { AllergyLine, BTN, DARK, statusOf, WeekPanes } from "@/components/ui/WeekPanes";
 import { useFoodStore } from "@/store/useFoodStore";
 import { useSceneStore } from "@/store/useSceneStore";
 
@@ -120,8 +120,8 @@ export function WeekMenu({ lead }: { lead: ReactNode }) {
         {lead}
         {small ? null : weekNav}
         {small ? null : <span className="flex-1" />}
-        {!small && (home.data?.members.length ?? 0) > 1 ? (
-          <span className="flex items-center gap-1.5 px-2 text-[12px] text-body">
+        {(home.data?.members.length ?? 0) > 1 ? (
+          <span className={`flex items-center gap-1.5 px-2 text-[12px] text-body ${small ? "order-last basis-full" : ""}`}>
             <Users size={14} strokeWidth={1.5} aria-hidden />
             {t("shared")}
           </span>
@@ -322,7 +322,7 @@ function Status({ meal, today }: { meal: PlannedMealRead; today: string }) {
   return (
     <span className={`flex items-center gap-1.5 text-[12px] leading-4 ${good ? "font-medium text-fresh-ink" : "text-body"}`}>
       {Icon ? <Icon size={14} strokeWidth={1.5} aria-hidden className="shrink-0" /> : null}
-      {t(key, { count })}
+      {key === "cooked" && meal.cooked_by ? t("cookedBy", { name: meal.cooked_by }) : t(key, { count })}
     </span>
   );
 }
@@ -352,6 +352,7 @@ function MealCard({ meal, today, onOpen, onDrag }: { meal: PlannedMealRead; toda
         </span>
       ) : null}
       <span className="line-clamp-2 text-[12px] leading-4 text-body">{foodsOf(meal)}</span>
+      <AllergyLine meal={meal} />
       <span className="mt-auto">
         <Status meal={meal} today={today} />
       </span>
@@ -387,6 +388,7 @@ function DayMeal({ day, slot, meal, free, onOpen }: { day: string; slot: Slot; m
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-medium leading-5">{meal.name}</span>
           {line ? <span className="block text-[12px] leading-4 text-body">{line}</span> : null}
+          <AllergyLine meal={meal} />
         </span>
         <span className="shrink-0 pt-0.5">
           <Status meal={meal} today={today} />

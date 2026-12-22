@@ -126,10 +126,7 @@ export function ExpiryCalendar() {
           {small ? (
             <h2 className="text-[22px] font-light leading-7 first-letter:uppercase" aria-live="polite">{monthName}</h2>
           ) : (
-            <>
-              <h2 className="text-[17px] font-medium leading-6">{t("title")}</h2>
-              <p className="text-[12px] leading-4 text-body">{t("lead")}</p>
-            </>
+            <h2 className="text-[17px] font-medium leading-6">{t("title")}</h2>
           )}
         </div>
         {small ? null : notice}

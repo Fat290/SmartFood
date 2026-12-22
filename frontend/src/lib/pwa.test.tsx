@@ -74,7 +74,7 @@ describe("new version", () => {
     renderApp(<Toaster />);
     const stop = watchVersion("a")!;
     act(back);
-    expect(await screen.findByText("A new version of the app is ready")).toBeTruthy();
+    expect(await screen.findByText("A new version is ready")).toBeTruthy();
     expect(screen.getByText("Reload").tagName).toBe("BUTTON"); // by text: while it fades in it has no accessible name
     expect(document.querySelector(".toast-bar")).toBeNull(); // no 5 s clock
     act(back);

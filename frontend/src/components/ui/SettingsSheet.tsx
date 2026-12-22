@@ -8,7 +8,7 @@ import { Body, Devices, GoogleLink, Password, ProfileCard } from "@/components/u
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Bell, ChefHat, Compass, ChevronLeft, ChevronRight, LogOut, RotateCcw, UserRound, X, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, ChefHat, Compass, ChevronLeft, ChevronRight, LogOut, RotateCcw, ShieldCheck, UserRound, X, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   usersReadKitchenProfileOptions,
@@ -86,24 +86,6 @@ function Account() {
   return (
     <>
       <ProfileCard me={u} />
-      <Section title={t("signInTitle")}>
-        <Password me={u} />
-        <GoogleLink me={u} />
-        <Devices />
-        <button
-          type="button"
-          // The cookie is httpOnly: only the backend can clear it. Signed out here even if that call fails (offline)
-          onClick={() => {
-            void authLogout().finally(() => {
-              queryClient.clear();
-              setSignedIn(false);
-            });
-          }}
-          className={`${SMALL_BTN} w-fit bg-pill hover:bg-ink/10`}
-        >
-          <LogOut size={16} strokeWidth={1.5} aria-hidden /> {t("signOut")}
-        </button>
-      </Section>
       <Body />
       <Section title={t("privacy")} lead={t("privacyLead")}>
         <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-5">
@@ -125,6 +107,39 @@ function Account() {
         </Link>
       </Section>
       {update.error ? <Failure error={update.error} /> : null}
+    </>
+  );
+}
+
+/** Sign-in methods, devices and deleting the account: a group of its own (user request 2026-12-22). */
+function Security() {
+  const t = useTranslations("settings");
+  const queryClient = useQueryClient();
+  const me = useQuery(usersReadMeOptions()).data;
+  if (!me) return null;
+  return (
+    <>
+      <Section title={t("signInTitle")}>
+        <Password me={me} />
+        <GoogleLink me={me} />
+        <Devices />
+        <button
+          type="button"
+          // The cookie is httpOnly: only the backend can clear it. Signed out here even if that call fails (offline)
+          onClick={() => {
+            void authLogout().finally(() => {
+              queryClient.clear();
+              setSignedIn(false);
+            });
+          }}
+          className={`${SMALL_BTN} w-fit bg-pill hover:bg-ink/10`}
+        >
+          <LogOut size={16} strokeWidth={1.5} aria-hidden /> {t("signOut")}
+        </button>
+      </Section>
+      <Section title={t("deleteTitle")} lead={t("deleteLead")}>
+        <DeleteAccount />
+      </Section>
     </>
   );
 }
@@ -294,15 +309,16 @@ function Appearance() {
   );
 }
 
-type Group = "account" | "cooking" | "notifications" | "report";
+type Group = "account" | "security" | "cooking" | "notifications" | "report";
 const GROUPS: { id: Group; Icon: LucideIcon }[] = [
   { id: "account", Icon: UserRound },
+  { id: "security", Icon: ShieldCheck },
   { id: "cooking", Icon: ChefHat },
   { id: "notifications", Icon: Bell },
   { id: "report", Icon: BarChart3 },
 ];
 
-/** One group's sections (2026-12-01: the settings split into four groups with a menu). */
+/** One group's sections (2026-12-01: the settings split into groups with a menu; Security since 2026-12-22). */
 function GroupBody({ group, onClose }: { group: Group; onClose: () => void }) {
   const t = useTranslations("settings");
   if (group === "account")
@@ -325,11 +341,9 @@ function GroupBody({ group, onClose }: { group: Group; onClose: () => void }) {
             {t("tour")}
           </button>
         </Section>
-        <Section title={t("deleteTitle")} lead={t("deleteLead")}>
-          <DeleteAccount />
-        </Section>
       </>
     );
+  if (group === "security") return <Security />;
   if (group === "report") return <ConsumptionChart />;
   if (group === "cooking")
     return (
@@ -359,7 +373,7 @@ function GroupBody({ group, onClose }: { group: Group; onClose: () => void }) {
   );
 }
 
-/** Settings as a modal side sheet (<dialog> + showModal: focus trap, Escape and inert page for free). A menu of four
+/** Settings as a modal side sheet (<dialog> + showModal: focus trap, Escape and inert page for free). A menu of the
  * groups on the left and the chosen group on the right; on a phone the menu is a list and a group opens as its own
  * page with a back button. */
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {

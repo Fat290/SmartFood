@@ -218,6 +218,7 @@ export const writeRoutes = () => ({
   "PATCH /cook/plan/:id": cookPlan,
   "DELETE /cook/plan/:id": undefined,
   "POST /cook/plan/:id/cooked": cookPlan,
+  "POST /cook/plan/:id/ate": cookPlan,
   "POST /notifications/push/subscriptions": {},
   "POST /notifications/push/unsubscribe": undefined,
 });

@@ -126,29 +126,33 @@ describe("DeleteAccount", () => {
   };
   const sure = () => screen.getByRole<HTMLButtonElement>("button", { name: "Delete for good" });
 
-  it("says what stays, wants the right email, then signs out", async () => {
-    const calls = await open();
+  it("says what stays, wants the code mailed to the main email, then signs out", async () => {
+    const calls = await open({ "POST /auth/confirm-code": status(202) });
     expect(screen.getByText(/stays with the other members/)).toBeTruthy();
-    expect(screen.getByText(/will take over as its owner/)).toBeTruthy();
-    const box = screen.getByLabelText(/Type .* to confirm/);
-    await userEvent.type(box, "someone@example.com");
-    expect(sure().disabled).toBe(true);
-    await userEvent.clear(box);
-    await userEvent.type(box, ` ${fx.me.email.toUpperCase()}`);
+    expect(screen.getByText(/takes over/)).toBeTruthy();
+    expect(sure().disabled).toBe(true); // nothing to delete with before the code is sent
+    await userEvent.click(screen.getByRole("button", { name: "Send code" }));
+    await userEvent.type(await screen.findByLabelText("6-digit code"), "123456");
     await userEvent.click(sure());
     await waitFor(() => expect(isSignedIn()).toBe(false));
-    expect(calls.find((c) => c.path === "/users/me/delete")?.body).toEqual({ email: fx.me.email.toUpperCase() });
+    expect(calls.find((c) => c.path === "/users/me/delete")?.body).toEqual({ code: "123456" });
   });
 
-  it("alone in the kitchen: the kitchen goes too; a refusal is shown and keeps the session", async () => {
+  it("alone in the kitchen: the kitchen goes too; a wrong code or a refusal keeps the session", async () => {
+    let demo = false;
     await open({
       "GET /households/me": { ...fx.household, members: fx.household.members.filter((m) => m.id === fx.me.id) },
-      "POST /users/me/delete": status(403, { detail: "The demo account cannot be deleted" }),
+      "POST /auth/confirm-code": status(202),
+      "POST /users/me/delete": () => (demo ? status(403, { detail: "The demo account cannot be deleted" }) : status(422, { code: "invalid_input", detail: "Wrong" })),
     });
-    expect(screen.getByText(/only one in your kitchen/)).toBeTruthy();
-    await userEvent.type(screen.getByLabelText(/Type .* to confirm/), fx.me.email);
+    expect(screen.getByText(/alone in your kitchen/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Send code" }));
+    await userEvent.type(await screen.findByLabelText("6-digit code"), "123456");
     await userEvent.click(sure());
-    expect((await screen.findByRole("alert")).textContent).toMatch(/cannot be deleted/);
+    await waitFor(() => expect(document.getElementById("code-error")?.textContent).toBe("Wrong or expired code"));
+    demo = true;
+    await userEvent.click(sure());
+    await waitFor(() => expect(screen.getAllByRole("alert").some((a) => /cannot be deleted/.test(a.textContent!))).toBe(true));
     expect(isSignedIn()).toBe(true);
   });
 });
@@ -169,7 +173,7 @@ describe("Privacy", () => {
     renderApp(<Privacy />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Privacy policy");
     const sections = screen.getAllByRole("heading", { level: 2 }).length;
-    expect(screen.getByText(/Google Gemini receives/)).toBeTruthy();
+    expect(screen.getByText(/Google Gemini gets/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /^Email us/ }).getAttribute("href")).toMatch(/^mailto:.+@/);
     await userEvent.click(screen.getByRole("button", { name: "Tiếng Việt" }));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Chính sách quyền riêng tư");

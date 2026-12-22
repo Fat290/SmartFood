@@ -81,7 +81,7 @@ describe("First-run profile questions", () => {
     const { user, sent } = open({ "POST /users/me/body/kcal": { lose: 1600, keep: 1900, gain: 2200 } });
     await user.click(await screen.findByRole("button", { name: "Start" }));
     await user.click(screen.getByRole("button", { name: "Skip" }));
-    await screen.findByText("Fill in all five to see how many kcal a day suit you.");
+    await screen.findByText("Fill in all five to see your daily kcal.");
     const height = screen.getByRole("textbox", { name: "Height (cm)" });
     await user.type(height, "50");
     screen.getByText("From 100 to 250"); // out of range: not taken
@@ -114,7 +114,7 @@ describe("First-run profile questions", () => {
     await user.type(screen.getByRole("textbox", { name: "Birth year" }), "2012");
     await user.click(screen.getByRole("button", { name: "Female" }));
     await user.click(screen.getByRole("button", { name: "Little" }));
-    await screen.findByText("No kcal is suggested under 18. Ask a doctor or a dietitian.", {}, { timeout: 2000 });
+    await screen.findByText("We don't suggest kcal under 18. Ask a doctor or a dietitian.", {}, { timeout: 2000 });
   });
 
   it("shows a failed save and stays on the step", async () => {

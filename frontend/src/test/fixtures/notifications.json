@@ -99,7 +99,7 @@
   "id": "61c5d9fa-1caf-49b2-bc53-11c613a4e135",
   "inventory_entry_id": "f1ae46f0-f807-4bec-876b-d149b56addae",
   "type": "expiry_reminder",
-  "message": "Cá hồi reaches its best-before date in 2 days",
+  "message": "Cá hồi expires in 2 days",
   "is_read": false,
   "scheduled_at": "2026-12-08T04:17:03.861275Z"
  },

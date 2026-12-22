@@ -9,11 +9,11 @@ export type ClientOptions = {
  */
 export type AccountDeletion = {
     /**
-     * Email
+     * Code
      *
-     * The account's own email, typed again to confirm
+     * The 6 digits mailed to the main email (/auth/confirm-code)
      */
-    email: string;
+    code: string;
 };
 
 /**
@@ -89,6 +89,24 @@ export type ActivityRead = {
 };
 
 /**
+ * AddPasswordRequest
+ */
+export type AddPasswordRequest = {
+    /**
+     * Email
+     *
+     * The email to sign in with; may differ from the account's own
+     */
+    email: string;
+    /**
+     * Password
+     *
+     * 8-64 characters, no space at the start or end
+     */
+    password: string;
+};
+
+/**
  * AiDishRequest
  */
 export type AiDishRequest = {
@@ -104,6 +122,28 @@ export type AiDishRequest = {
      * Kitchen food the dish should use
      */
     entry_id?: string | null;
+};
+
+/**
+ * AllergyRead
+ */
+export type AllergyRead = {
+    /**
+     * User Id
+     */
+    user_id: string;
+    /**
+     * Name
+     *
+     * The member's name
+     */
+    name: string;
+    /**
+     * Allergy
+     *
+     * As the member typed it in their profile
+     */
+    allergy: string;
 };
 
 /**
@@ -168,6 +208,18 @@ export type ArrangedRead = {
      * Whether the AI made up for missing dishes
      */
     ai: 'not_needed' | 'used' | 'failed' | 'unavailable';
+};
+
+/**
+ * AteRequest
+ */
+export type AteRequest = {
+    /**
+     * Portions
+     *
+     * Portions this person ate
+     */
+    portions?: number;
 };
 
 /**
@@ -629,11 +681,11 @@ export type CategoryRead = {
  */
 export type ChangePasswordRequest = {
     /**
-     * Current Password
+     * Code
      *
-     * The password in use now
+     * The 6 digits mailed to the main email (/auth/confirm-code)
      */
-    current_password: string;
+    code: string;
     /**
      * New Password
      *
@@ -1954,7 +2006,7 @@ export type KitchenProfile = {
     /**
      * Equipment
      *
-     * Kitchen tools at home
+     * The kitchen's tools, shared by its members
      */
     equipment?: Array<'pan' | 'airfryer' | 'microwave' | 'steamer' | 'ricecooker' | 'hob' | 'oven'>;
     /**
@@ -1972,7 +2024,7 @@ export type KitchenProfile = {
     /**
      * Household Size
      *
-     * People usually cooked for
+     * People the kitchen usually cooks for, shared by its members; the number of members until set
      */
     household_size?: number;
     /**
@@ -2125,6 +2177,24 @@ export type LibraryRead = {
      * Recipes that fit, for paging
      */
     total: number;
+};
+
+/**
+ * LinkGoogleRequest
+ */
+export type LinkGoogleRequest = {
+    /**
+     * Id Token
+     *
+     * The `credential` from Sign in with Google (an ID token)
+     */
+    id_token: string;
+    /**
+     * Code
+     *
+     * The 6 digits mailed to the main email (/auth/confirm-code)
+     */
+    code: string;
 };
 
 /**
@@ -2857,6 +2927,12 @@ export type PlanPut = {
      * People to cook for
      */
     servings?: number;
+    /**
+     * Allow Allergens
+     *
+     * Place it although a member is allergic to something in it (409 `allergic` otherwise)
+     */
+    allow_allergens?: boolean;
 };
 
 /**
@@ -2947,6 +3023,24 @@ export type PlannedMealRead = {
      * Cooked
      */
     cooked: boolean;
+    /**
+     * Cooked By
+     *
+     * Who said it was cooked; null: not cooked, or that person left
+     */
+    cooked_by?: string | null;
+    /**
+     * Eaten
+     *
+     * This person logged their portion in Meals
+     */
+    eaten?: boolean;
+    /**
+     * Allergies
+     *
+     * Members allergic to something in it: placed anyway, after a warning
+     */
+    allergies?: Array<AllergyRead>;
 };
 
 /**
@@ -3185,6 +3279,18 @@ export type RegisterRequest = {
      * 8-64 characters, no space at the start or end
      */
     password: string;
+};
+
+/**
+ * RemoveMethodRequest
+ */
+export type RemoveMethodRequest = {
+    /**
+     * Code
+     *
+     * The 6 digits mailed to the main email (/auth/confirm-code)
+     */
+    code: string;
 };
 
 /**
@@ -4049,6 +4155,12 @@ export type UserRead = {
      */
     methods: Array<SignInMethodRead>;
     /**
+     * Demo
+     *
+     * The shared demo account: its ways in, password and data cannot be changed
+     */
+    demo: boolean;
+    /**
      * Created At
      *
      * Account creation time
@@ -4408,8 +4520,31 @@ export type AuthGoogleLoginResponses = {
 
 export type AuthGoogleLoginResponse = AuthGoogleLoginResponses[keyof AuthGoogleLoginResponses];
 
+export type AuthConfirmCodeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/confirm-code';
+};
+
+export type AuthConfirmCodeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthConfirmCodeError = AuthConfirmCodeErrors[keyof AuthConfirmCodeErrors];
+
+export type AuthConfirmCodeResponses = {
+    /**
+     * Successful Response
+     */
+    202: unknown;
+};
+
 export type AuthLinkGoogleData = {
-    body: GoogleLoginRequest;
+    body: LinkGoogleRequest;
     path?: never;
     query?: never;
     url: '/api/v1/auth/google/link';
@@ -4433,8 +4568,56 @@ export type AuthLinkGoogleResponses = {
 
 export type AuthLinkGoogleResponse = AuthLinkGoogleResponses[keyof AuthLinkGoogleResponses];
 
+export type AuthAddPasswordData = {
+    body: AddPasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password';
+};
+
+export type AuthAddPasswordErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthAddPasswordError = AuthAddPasswordErrors[keyof AuthAddPasswordErrors];
+
+export type AuthAddPasswordResponses = {
+    /**
+     * Successful Response
+     */
+    202: unknown;
+};
+
+export type AuthConfirmPasswordData = {
+    body: VerifyEmailRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password/confirm';
+};
+
+export type AuthConfirmPasswordErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AuthConfirmPasswordError = AuthConfirmPasswordErrors[keyof AuthConfirmPasswordErrors];
+
+export type AuthConfirmPasswordResponses = {
+    /**
+     * Successful Response
+     */
+    200: UserRead;
+};
+
+export type AuthConfirmPasswordResponse = AuthConfirmPasswordResponses[keyof AuthConfirmPasswordResponses];
+
 export type AuthRemoveMethodData = {
-    body?: never;
+    body: RemoveMethodRequest;
     path: {
         /**
          * Provider
@@ -4442,7 +4625,7 @@ export type AuthRemoveMethodData = {
         provider: 'password' | 'google';
     };
     query?: never;
-    url: '/api/v1/auth/methods/{provider}';
+    url: '/api/v1/auth/methods/{provider}/remove';
 };
 
 export type AuthRemoveMethodErrors = {
@@ -7255,6 +7438,36 @@ export type CookMealCookedResponses = {
 };
 
 export type CookMealCookedResponse = CookMealCookedResponses[keyof CookMealCookedResponses];
+
+export type CookMealEatenData = {
+    body: AteRequest;
+    path: {
+        /**
+         * Meal Id
+         */
+        meal_id: string;
+    };
+    query?: never;
+    url: '/api/v1/cook/plan/{meal_id}/ate';
+};
+
+export type CookMealEatenErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CookMealEatenError = CookMealEatenErrors[keyof CookMealEatenErrors];
+
+export type CookMealEatenResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanRead;
+};
+
+export type CookMealEatenResponse = CookMealEatenResponses[keyof CookMealEatenResponses];
 
 export type NotificationsPushStatusData = {
     body?: never;

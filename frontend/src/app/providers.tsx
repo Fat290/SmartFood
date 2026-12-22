@@ -35,7 +35,7 @@ const responseId = client.interceptors.response.use(async (response, request, op
   if (response.ok) {
     const note = successNotice(request.method, path, opts.body, data);
     if (note) toast(note);
-  } else if ((response.status !== 401 || path.startsWith("/auth/")) && errorNotice(path)) {
+  } else if ((response.status !== 401 || path.startsWith("/auth/")) && errorNotice(path, data)) {
     toast({ tone: "error", text: errorText(data) }); // a 401 elsewhere is the sign-out above, not an error to read
   }
   return response;

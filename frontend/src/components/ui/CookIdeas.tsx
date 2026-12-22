@@ -18,6 +18,7 @@ import {
   Heart,
   HeartPulse,
   Heater,
+  Lock,
   Microwave,
   Plus,
   Salad,
@@ -195,6 +196,11 @@ export function CookIdeas() {
 
   return (
     <div ref={root} className="flex flex-col gap-4">
+      {/* Personal, unlike the kitchen's menu beside it (user decision 2026-12-22) */}
+      <p className="-mt-1 flex items-center gap-1.5 px-1 text-[12px] leading-4 text-body">
+        <Lock size={13} strokeWidth={1.5} aria-hidden className="shrink-0" />
+        {t("onlyYou")}
+      </p>
       <ol className="grid grid-cols-3 gap-1 px-1" aria-label={t("stepsLabel")}>
         {STEPS.map((label, i) => (
           <li key={label} aria-current={i === step ? "step" : undefined} className="flex flex-col gap-2">

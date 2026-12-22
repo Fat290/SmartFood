@@ -86,7 +86,7 @@ describe("Sign-in screen", () => {
     await user.click(submit());
     await waitFor(() => expect(errorOf(input("Email"))).toBe("Not a valid email address"));
     await user.click(submit());
-    await waitFor(() => expect(alert.textContent).toMatch(/Cannot reach the server/));
+    await waitFor(() => expect(alert.textContent).toMatch(/Can't reach the server/));
   });
 
   it("creates an account once the mailed code comes back", async () => {
@@ -99,7 +99,7 @@ describe("Sign-in screen", () => {
     await user.type(input("Email"), "a@example.com");
     await user.type(input("Password"), "whatever1");
     await user.click(submit());
-    await screen.findByText(/Enter the 6-digit code just sent to a@example.com/);
+    await screen.findByText(/Enter the 6-digit code we sent to a@example.com/);
     await user.type(input("6-digit code"), "123456");
     await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
     await waitFor(() => expect(errorOf(input("6-digit code"))).toBe("Wrong or expired code"));

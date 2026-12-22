@@ -1,22 +1,23 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, ChevronDown, Pencil } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Field, NEW_PASSWORD, useFieldErrors } from "@/components/ui/Field";
+import { CodeStep, mainEmail, useSendCode } from "@/components/ui/MailedCode";
 import { PillMark } from "@/components/ui/PillMark";
 import { GOOGLE_CLIENT_ID, GoogleButton } from "@/components/ui/SignIn";
 import { Who } from "@/components/ui/Who";
 import {
+  authAddPasswordMutation,
   authChangePasswordMutation,
+  authConfirmPasswordMutation,
   authEndSessionMutation,
-  authForgotPasswordMutation,
   authLinkGoogleMutation,
   authListSessionsOptions,
   authOptionsOptions,
   authRemoveMethodMutation,
-  authResetPasswordMutation,
   usersDeleteAvatarMutation,
   usersReadBodyOptions,
   usersReadKitchenProfileOptions,
@@ -35,6 +36,7 @@ const PILL =
   "flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-4 text-[13px] font-medium transition-[transform,background-color,opacity] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50";
 const SOFT = `${PILL} bg-pill hover:bg-ink/10`;
 const DARK = `${PILL} bg-ink text-white hover:bg-ink/85`;
+const DANGER = `${PILL} bg-rotten-strong text-paper hover:bg-rotten-strong/90`;
 
 /** Who you are, on top of Settings › Profile: picture, name (saved when left), email, role and the used-up rate. */
 export function ProfileCard({ me }: { me: UserRead }) {
@@ -133,70 +135,232 @@ function UsedUp() {
   );
 }
 
-/** Remove one way to sign in (the API keeps at least one); the devices that came in that way are signed out. */
-function useRemoveMethod() {
-  const queryClient = useQueryClient();
-  return useMutation({ ...authRemoveMethodMutation(), onSuccess: () => queryClient.invalidateQueries() });
+const DIALOG =
+  "m-auto max-h-[calc(100dvh-2rem)] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl bg-white p-0 text-ink ring-1 ring-ink/10 scrollbar-none backdrop:bg-coal/40 dark:backdrop:bg-coal/60";
+
+/** A button that opens a dialog whose form starts afresh every time; the form closes it itself. */
+function Opens({ label, className, id, children }: { label: string; className: string; id: string; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          dialog.current?.showModal();
+        }}
+        className={className}
+      >
+        {label}
+      </button>
+      <dialog ref={dialog} aria-labelledby={id} onClose={() => setOpen(false)} onClick={(e) => e.target === e.currentTarget && dialog.current?.close()} className={DIALOG}>
+        {open ? children : null}
+      </dialog>
+    </>
+  );
 }
 
-/** The password row of Settings › Profile. */
+/** Messages of a change behind the mailed code: a wrong code under its input, the rest under the form. */
+function useCodeForm(form: RefObject<HTMLFormElement | null>) {
+  const t = useTranslations("settings");
+  const s = useTranslations("signIn");
+  const queryClient = useQueryClient();
+  const fields = useFieldErrors(form, (i) =>
+    i.name === "password" && i.value !== i.value.trim() ? s("error.space") : s(`error.${i.name === "code" || i.name === "email" ? i.name : "password"}`),
+  );
+  const onError = (e: unknown) => {
+    const { code } = (e ?? {}) as { code?: string };
+    if (code === "rate_limited") fields.show("form", s("error.tooMany"));
+    else if (e instanceof Error) fields.show("form", s("error.offline"));
+    else if (code === "invalid_input") fields.show("code", s("error.wrongCode"));
+    else if (code === "conflict") fields.show("form", t("googleTaken"));
+    else fields.show("form", errorText(e));
+  };
+  const close = () => form.current?.closest("dialog")?.close();
+  const done = () => {
+    void queryClient.invalidateQueries();
+    close();
+  };
+  return { onError, done, close, send: useSendCode(), ...fields };
+}
+
+/** The end of those forms: what went wrong, Cancel, and the action once the code is on its way. */
+function Actions({ error, close, action, busy, danger }: { error?: string; close: () => void; action?: string; busy?: boolean; danger?: boolean }) {
+  const t = useTranslations("settings");
+  return (
+    <>
+      <p role="alert" className="text-[13px] leading-5 text-rotten-ink not-empty:py-2">
+        {error}
+      </p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={close} className={`${SOFT} px-5 text-[14px]`}>
+          {t("cancel")}
+        </button>
+        {action ? (
+          <button type="submit" disabled={busy} aria-busy={busy} className={`${danger ? DANGER : DARK} px-5 text-[14px]`}>
+            {action}
+          </button>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+/** Unlink Google with the code mailed to the main email (user decisions 2026-12-21: an open device alone is not
+ * enough; a password is never removed, only changed). The devices that came in with Google are signed out. */
+function Unlink({ me }: { me: UserRead }) {
+  const t = useTranslations("settings");
+  const form = useRef<HTMLFormElement>(null);
+  const f = useCodeForm(form);
+  const remove = useMutation({ ...authRemoveMethodMutation(), onSuccess: f.done, onError: f.onError });
+  const email = mainEmail(me);
+  return (
+    <form
+      ref={form}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (f.valid()) remove.mutate({ path: { provider: "google" }, body: { code: String(new FormData(e.currentTarget).get("code")) } });
+      }}
+      className="flex flex-col gap-1 p-6"
+    >
+      <h3 id="unlink-title" className="text-[20px] font-medium leading-7">
+        {t("unlinkTitle")}
+      </h3>
+      <p className="mb-4 text-[14px] leading-5 text-body [overflow-wrap:anywhere]">{t("unlinkWhat", { email })}</p>
+      <CodeStep email={email} send={f.send} error={f.errors.code} check={f.check} />
+      <Actions error={f.errors.form} close={f.close} action={f.send.isSuccess ? t("unlink") : undefined} busy={remove.isPending} danger />
+    </form>
+  );
+}
+
+/** Link a Google account that has never signed in to the app, with the code mailed to the main email first. */
+function Link({ me }: { me: UserRead }) {
+  const t = useTranslations("settings");
+  const form = useRef<HTMLFormElement>(null);
+  const f = useCodeForm(form);
+  const link = useMutation({ ...authLinkGoogleMutation(), onSuccess: f.done, onError: f.onError });
+  return (
+    <form ref={form} noValidate onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-1 p-6">
+      <h3 id="link-title" className="text-[20px] font-medium leading-7">
+        {t("googleLinkTitle")}
+      </h3>
+      <p className="mb-4 text-[14px] leading-5 text-body">{t("googleLinkLead")}</p>
+      <CodeStep email={mainEmail(me)} send={f.send} error={f.errors.code} check={f.check} />
+      {f.send.isSuccess ? (
+        <GoogleButton
+          onToken={(id_token) => {
+            if (f.valid()) link.mutate({ body: { id_token, code: String(new FormData(form.current!).get("code")) } });
+          }}
+        />
+      ) : null}
+      <Actions error={f.errors.form} close={f.close} />
+    </form>
+  );
+}
+
+/** A new password with the code mailed to the main email, the old one not needed (user decision 2026-12-21); every
+ * other device is signed out. */
+function ChangePassword({ me }: { me: UserRead }) {
+  const t = useTranslations("settings");
+  const s = useTranslations("signIn");
+  const form = useRef<HTMLFormElement>(null);
+  const f = useCodeForm(form);
+  const change = useMutation({ ...authChangePasswordMutation(), onSuccess: f.done, onError: f.onError });
+  const email = mainEmail(me);
+  return (
+    <form
+      ref={form}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        if (f.valid()) change.mutate({ body: { code: String(data.get("code")), new_password: String(data.get("password")) } });
+      }}
+      className="flex flex-col gap-1 p-6"
+    >
+      <h3 id="password-title" className="text-[20px] font-medium leading-7">
+        {t("passwordChangeTitle")}
+      </h3>
+      <p className="mb-4 text-[14px] leading-5 text-body">{t("passwordLead")}</p>
+      <input name="email" type="email" value={email} readOnly hidden autoComplete="username" /> {/* for password managers */}
+      <CodeStep email={email} send={f.send} error={f.errors.code} check={f.check} />
+      {f.send.isSuccess ? <Field label={s("newPassword")} name="password" type="password" hint={s("passwordHint")} error={f.errors.password} {...f.check} required {...NEW_PASSWORD} /> : null}
+      <Actions error={f.errors.form} close={f.close} action={f.send.isSuccess ? t("passwordSave") : undefined} busy={change.isPending} />
+    </form>
+  );
+}
+
+/** A Google account creates its main account: email and password, any email not in use, proved by a code sent to it
+ * (user decisions 2026-12-21). */
+function AddPassword({ me }: { me: UserRead }) {
+  const t = useTranslations("settings");
+  const s = useTranslations("signIn");
+  const form = useRef<HTMLFormElement>(null);
+  const f = useCodeForm(form);
+  const [step, setStep] = useState<"add" | "confirm">("add");
+  const [email, setEmail] = useState(me.email); // Google's to start with
+  const onError = (e: unknown) => ((e as { code?: string })?.code === "conflict" ? f.show("email", t("emailTaken")) : f.onError(e));
+  const add = useMutation({ ...authAddPasswordMutation(), onSuccess: () => setStep("confirm"), onError });
+  const confirm = useMutation({ ...authConfirmPasswordMutation(), onSuccess: f.done, onError });
+  return (
+    <form
+      ref={form}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!f.valid()) return;
+        const data = new FormData(e.currentTarget);
+        if (step === "add") add.mutate({ body: { email, password: String(data.get("password")) } });
+        else confirm.mutate({ body: { email, code: String(data.get("code")) } });
+      }}
+      className="flex flex-col gap-1 p-6"
+    >
+      <h3 id="password-title" className="text-[20px] font-medium leading-7">
+        {t("passwordAdd")}
+      </h3>
+      <p className="mb-4 text-[14px] leading-5 text-body [overflow-wrap:anywhere]">{step === "add" ? t("passwordAddLead") : t("passwordSent", { email })}</p>
+      {step === "add" ? (
+        <>
+          <Field label={s("email")} name="email" type="email" error={f.errors.email} {...f.check} value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus maxLength={120} autoComplete="username" spellCheck={false} />
+          <Field label={s("newPassword")} name="password" type="password" hint={s("passwordHint")} error={f.errors.password} {...f.check} required {...NEW_PASSWORD} />
+        </>
+      ) : (
+        <Field label={s("code")} name="code" error={f.errors.code} {...f.check} required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" className="tabular-nums tracking-[0.3em]" />
+      )}
+      <Actions error={f.errors.form} close={f.close} action={step === "add" ? s("sendCode") : t("passwordSave")} busy={add.isPending || confirm.isPending} />
+    </form>
+  );
+}
+
+/** The password row of Settings › Profile: the main account. Changing it, or making one, needs a server that mails. */
 export function Password({ me }: { me: UserRead }) {
   const t = useTranslations("settings");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false); // the form starts afresh every time
   const canMail = useQuery({ ...authOptionsOptions(), staleTime: Infinity }).data?.password_reset;
-  const remove = useRemoveMethod();
+  const password = me.methods.find((m) => m.provider === "password");
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] leading-5">
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{t("password")}</span>
-        <span className="block text-[12px] leading-4 text-body">{me.has_password ? t("signsInWith", { methods: t("methodPassword") }) : t("passwordNone")}</span>
+        <span className="block truncate text-[12px] leading-4 text-body">{password ? t("passwordWith", { email: password.email }) : t("passwordNone")}</span>
       </span>
-      {me.has_password && me.google_linked ? (
-        <button type="button" disabled={remove.isPending} aria-label={t("removeOut", { method: t("password") })} onClick={() => remove.mutate({ path: { provider: "password" } })} className={`${PILL} text-rotten-ink hover:bg-rotten/10`}>
-          {t("methodRemove")}
-        </button>
-      ) : null}
-      {/* Without a password its first one comes by mail, so a server that cannot mail offers nothing */}
-      {me.has_password || canMail ? (
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(true);
-            dialog.current?.showModal();
-          }}
-          className={SOFT}
-        >
-          {t(me.has_password ? "passwordChange" : "passwordSet")}
-        </button>
-      ) : null}
-      <dialog
-        ref={dialog}
-        aria-labelledby="password-title"
-        onClose={() => setOpen(false)}
-        onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl bg-white p-0 text-ink ring-1 ring-ink/10 scrollbar-none backdrop:bg-coal/40 dark:backdrop:bg-coal/60"
-      >
-        {open ? <PasswordForm me={me} canMail={!!canMail} close={() => dialog.current?.close()} /> : null}
-      </dialog>
-      {remove.error ? (
-        <p role="alert" className="w-full text-[12px] leading-4 text-rotten-ink">
-          {errorText(remove.error)}
-        </p>
+      {canMail && !me.demo ? (
+        <Opens label={t(me.has_password ? "passwordChange" : "passwordAdd")} className={SOFT} id="password-title">
+          {me.has_password ? <ChangePassword me={me} /> : <AddPassword me={me} />}
+        </Opens>
       ) : null}
     </div>
   );
 }
 
-/** Google as a way in (user decision 2026-12-16): linked here, also an account with another email. */
+/** Google as a way in (user decisions 2026-12-16, 2026-12-21): linked and unlinked here with the mailed code, also a
+ * Google account with another email, never one that signs in to the app already. */
 export function GoogleLink({ me }: { me: UserRead }) {
   const t = useTranslations("settings");
-  const queryClient = useQueryClient();
-  const link = useMutation({ ...authLinkGoogleMutation(), onSuccess: () => queryClient.invalidateQueries() });
-  const remove = useRemoveMethod();
+  const canMail = useQuery({ ...authOptionsOptions(), staleTime: Infinity }).data?.password_reset;
   const linked = me.methods.find((m) => m.provider === "google");
-  if (!linked && !GOOGLE_CLIENT_ID) return null;
-  const error = link.error ?? remove.error;
+  if (me.demo || (!linked && !GOOGLE_CLIENT_ID)) return null; // the server refuses the shared demo account anyway
   return (
     <div className="flex flex-col gap-2 text-[13px] leading-5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -204,99 +368,18 @@ export function GoogleLink({ me }: { me: UserRead }) {
           <span className="block font-medium">Google</span>
           <span className="block truncate text-[12px] leading-4 text-body">{linked ? t("googleLinked", { email: linked.email }) : t("googleNone")}</span>
         </span>
-        {!linked ? (
-          <div className="w-full max-w-60">
-            <GoogleButton onToken={(id_token) => link.mutate({ body: { id_token } })} />
-          </div>
+        {!canMail ? null : !linked ? (
+          <Opens label={t("googleLink")} className={SOFT} id="link-title">
+            <Link me={me} />
+          </Opens>
         ) : me.has_password ? (
-          <button type="button" disabled={remove.isPending} aria-label={t("removeOut", { method: "Google" })} onClick={() => remove.mutate({ path: { provider: "google" } })} className={`${PILL} text-rotten-ink hover:bg-rotten/10`}>
-            {t("methodRemove")}
-          </button>
+          <Opens label={t("unlink")} className={`${PILL} text-rotten-ink hover:bg-rotten/10`} id="unlink-title">
+            <Unlink me={me} />
+          </Opens>
         ) : null}
       </div>
       {linked && me.has_password ? <p className="text-[12px] leading-4 text-body">{t("removeLead")}</p> : null}
-      {error ? (
-        <p role="alert" className="text-[12px] leading-4 text-rotten-ink">
-          {errorText(error)}
-        </p>
-      ) : null}
     </div>
-  );
-}
-
-/** A new password, proved by the old one or by a 6-digit code from the mail (forgotten, or an account that never had
- * one). Either way every other device is signed out. */
-function PasswordForm({ me, canMail, close }: { me: UserRead; canMail: boolean; close: () => void }) {
-  const t = useTranslations("settings");
-  const s = useTranslations("signIn");
-  const queryClient = useQueryClient();
-  const form = useRef<HTMLFormElement>(null);
-  const [step, setStep] = useState<"old" | "mail" | "code">(me.has_password ? "old" : "mail");
-  const { errors, setErrors, show, valid, check } = useFieldErrors(form, (i) =>
-    i.name === "password" && i.value !== i.value.trim() ? s("error.space") : s(i.name === "code" ? "error.code" : "error.password"),
-  );
-  const onError = (e: unknown) => {
-    const { code } = (e ?? {}) as { code?: string };
-    if (code === "rate_limited") show("form", s("error.tooMany"));
-    else if (e instanceof Error) show("form", s("error.offline"));
-    else if (code === "invalid_input") show(step === "old" ? "current_password" : "code", step === "old" ? t("passwordWrong") : s("error.wrongCode"));
-    else show("form", errorText(e));
-  };
-  const done = () => {
-    void queryClient.invalidateQueries();
-    close();
-  };
-  const change = useMutation({ ...authChangePasswordMutation(), onSuccess: done, onError });
-  const mail = useMutation({ ...authForgotPasswordMutation(), onSuccess: () => setStep("code"), onError });
-  const reset = useMutation({ ...authResetPasswordMutation(), onSuccess: done, onError });
-  const busy = change.isPending || mail.isPending || reset.isPending;
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!valid()) return;
-    const f = new FormData(e.currentTarget);
-    const password = String(f.get("password"));
-    if (step === "old") change.mutate({ body: { current_password: String(f.get("current_password")), new_password: password } });
-    else if (step === "mail") mail.mutate({ body: { email: me.email } });
-    else reset.mutate({ body: { email: me.email, code: String(f.get("code")), password } });
-  };
-  return (
-    <form ref={form} onSubmit={submit} noValidate aria-labelledby="password-title" className="flex flex-col gap-1 p-6">
-      <h3 id="password-title" className="text-[20px] font-medium leading-7">
-        {t(me.has_password ? "passwordChangeTitle" : "passwordSet")}
-      </h3>
-      <p className="mb-4 text-[14px] leading-5 text-body [overflow-wrap:anywhere]">{step === "old" ? t("passwordLead") : t(step === "mail" ? "passwordMail" : "passwordSent", { email: me.email })}</p>
-      <input name="email" type="email" value={me.email} readOnly hidden autoComplete="username" /> {/* for password managers */}
-      {step === "old" ? (
-        <Field label={t("passwordCurrent")} name="current_password" type="password" error={errors.current_password} {...check} required autoFocus maxLength={128} autoComplete="current-password" />
-      ) : null}
-      {step === "code" ? (
-        <Field label={s("code")} name="code" error={errors.code} {...check} required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" className="tabular-nums tracking-[0.3em]" />
-      ) : null}
-      {step === "mail" ? null : <Field label={s("newPassword")} name="password" type="password" hint={s("passwordHint")} error={errors.password} {...check} required {...NEW_PASSWORD} />}
-      <p role="alert" className="text-[13px] leading-5 text-rotten-ink not-empty:pb-3">
-        {errors.form}
-      </p>
-      {step === "old" && canMail ? (
-        <button
-          type="button"
-          onClick={() => {
-            setErrors({});
-            setStep("mail");
-          }}
-          className="-mt-2 mb-3 cursor-pointer self-start py-2 text-[13px] font-medium leading-5 text-body underline-offset-4 hover:text-ink hover:underline"
-        >
-          {s("forgot")}
-        </button>
-      ) : null}
-      <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={close} className={`${SOFT} px-5 text-[14px]`}>
-          {t("cancel")}
-        </button>
-        <button type="submit" disabled={busy} aria-busy={busy} className={`${DARK} px-5 text-[14px]`}>
-          {step === "mail" ? s("sendCode") : t("passwordSave")}
-        </button>
-      </div>
-    </form>
   );
 }
 

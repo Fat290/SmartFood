@@ -12,5 +12,6 @@
  "created_at": "2026-11-19T02:56:03.273266Z",
  "reminder_days_before": 2,
  "reminder_hour": 8,
- "onboarded": true
+ "onboarded": true,
+  "demo": false
 }

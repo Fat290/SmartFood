@@ -183,7 +183,7 @@ describe("AppShell", () => {
     const user = userEvent.setup();
     renderApp(<AppShell />);
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/Cannot reach the server/);
+    expect(alert.textContent).toMatch(/Can't reach the server/);
     await user.click(within(alert).getByRole("button", { name: "Retry" }));
   });
 

@@ -74,6 +74,31 @@ describe("WeekMenu", () => {
     await waitFor(() => expect(sent(calls, "POST")?.path).toBe("/cook/plan/2026-12-10/dinner/ai"));
   });
 
+  it("asks before putting a dish with a member's allergen on the menu, and marks the meal", async () => {
+    let refused = false;
+    const { calls, user } = await board({
+      "PUT /cook/plan/:day/:slot": (c: Call) =>
+        (c.body as { allow_allergens?: boolean }).allow_allergens || refused ? fx.cookPlan : ((refused = true), status(409, { code: "allergic", detail: "Binh (shrimp)" })),
+      "GET /cook/plan": { ...fx.cookPlan, meals: fx.cookPlan.meals.map((m) => (m.id === tonight.id ? { ...m, allergies: [{ user_id: "u", name: "Binh", allergy: "shrimp" }] } : m)) },
+    });
+    expect(screen.getAllByText("Allergy: Binh (shrimp)").length).toBeGreaterThan(0);
+    await user.click(await screen.findByRole("button", { name: /^Add a dish: Dinner, Thursday/ }));
+    const pane = within(await screen.findByRole("dialog"));
+    await user.type(await pane.findByLabelText("Name of the dish"), "Gỏi tôm{Enter}");
+    await pane.findByText("Allergy alert for Binh (shrimp). Add it to the menu anyway?");
+    await user.click(pane.getByRole("button", { name: "Cancel" }));
+    expect(pane.queryByText(/Add it to the menu anyway/)).toBeNull();
+    refused = false;
+    await user.type(pane.getByLabelText("Name of the dish"), "{Enter}");
+    await user.click(await pane.findByRole("button", { name: "Add anyway" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT").map((c) => (c.body as { allow_allergens?: boolean }).allow_allergens)).toEqual([undefined, undefined, true]));
+  });
+
+  it("says who cooked a meal", async () => {
+    await board({ "GET /cook/plan": { ...fx.cookPlan, meals: fx.cookPlan.meals.map((m) => (m.cooked ? { ...m, cooked_by: "Binh" } : m)) } });
+    expect((await screen.findAllByText("Cooked by Binh")).length).toBeGreaterThan(0);
+  });
+
   it("opens a food without a meal on the meal it can still go to", async () => {
     const { user } = await board();
     const papaya = screen.getAllByText("Đu đủ").map((e) => e.closest("button")).find(Boolean)!;
@@ -103,7 +128,7 @@ describe("WeekMenu", () => {
     await user.click(screen.getByText(tonight.name));
     let pane = within(await screen.findByRole("dialog", { name: tonight.name }));
     expect(pane.getByText("Also: Salt")).toBeTruthy();
-    await user.click(await pane.findByRole("button", { name: "Cooked" }));
+    await user.click(await pane.findByRole("button", { name: "Mark as cooked" }));
     pane = within(await screen.findByRole("dialog", { name: "What did you use?" }));
     await user.click(await pane.findByRole("button", { name: "More: Thịt gà" }));
     await user.click(await pane.findByRole("button", { name: "Less: Cà tím" }));
@@ -144,20 +169,20 @@ describe("WeekMenu", () => {
   it("offers two ways to start an empty week, and says when it cannot load", async () => {
     mockApi({ ...allRoutes(), "GET /cook/plan": { meals: [], unplanned: [] } });
     const { unmount } = renderApp(<WeekMenu lead={null} />);
-    await screen.findByText("Nothing planned for this week yet");
-    await userEvent.click(await screen.findByRole("button", { name: "Add a dish myself" }));
+    await screen.findByText("Nothing planned this week");
+    await userEvent.click(await screen.findByRole("button", { name: "Add a dish" }));
     expect(within(await screen.findByRole("dialog")).getByText("Tonight")).toBeTruthy();
     unmount();
     mockApi({ ...allRoutes(), "GET /cook/plan": status(500) });
     renderApp(<WeekMenu lead={null} />);
-    await screen.findByText(/could not be opened/, undefined, { timeout: 8000 });
+    await screen.findByText(/Couldn't load the menu/, undefined, { timeout: 8000 });
   }, 12000);
 
   it("shows one day at a time on a phone", async () => {
     phone();
     const { user } = await board();
     expect(screen.queryByRole("table")).toBeNull();
-    expect(await screen.findByRole("button", { name: "Cooked" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Mark as cooked" })).toBeTruthy();
     expect(screen.queryByText(friday.name)).toBeNull();
     await user.click(await screen.findByRole("button", { name: /^Friday/ }));
     await screen.findByText(friday.name);
@@ -196,11 +221,11 @@ describe("ExpiryCalendar", () => {
     renderApp(<ExpiryCalendar />);
     await user.click(await screen.findByRole("button", { name: /^Sunday, December 6, 1 used, 1 thrown away$/ }));
     const day = within(screen.getByRole("region", { name: "Selected day" }));
-    expect(day.getByText("Past day, only to look back on")).toBeTruthy();
+    expect(day.getByText("Past day, view only")).toBeTruthy();
     expect(day.getByText("Để quá hạn")).toBeTruthy();
     expect(day.queryByRole("button")).toBeNull();
     await user.click(await screen.findByRole("button", { name: "Tuesday, December 1" }));
-    expect(screen.getByText("Nothing happened in the kitchen that day")).toBeTruthy();
+    expect(screen.getByText("Nothing happened that day")).toBeTruthy();
     await user.click(await screen.findByRole("button", { name: "Previous month" }));
     await screen.findByText("November 2026");
   });
@@ -221,8 +246,8 @@ describe("The menu elsewhere in the app", () => {
     const user = userEvent.setup();
     renderApp(<HomePanel />);
     const list = within(await screen.findByRole("region", { name: "Today's meals" }));
-    const ask = within(list.getByText("Yesterday's lunch: did you cook it?").closest("li")!);
-    await user.click(ask.getByRole("button", { name: "Cooked" }));
+    const ask = within(list.getByText("Yesterday's lunch: did you cook this?").closest("li")!);
+    await user.click(ask.getByRole("button", { name: "Mark as cooked" }));
     let pane = within(await screen.findByRole("dialog", { name: "What did you use?" }));
     expect(pane.getByText(`${lateLunch.name} · Yesterday's lunch`)).toBeTruthy();
     await user.click(pane.getByRole("button", { name: "Save" }));
@@ -238,7 +263,7 @@ describe("The menu elsewhere in the app", () => {
     const todo = within(screen.getByRole("region", { name: "To do today" }));
     await todo.findByText("Đu đủ");
     expect(todo.queryByText(/Cà tím/)).toBeNull();
-    await user.click(list.getByRole("button", { name: "Week menu" }));
+    await user.click(list.getByRole("button", { name: "Shared menu" }));
     expect(useSceneStore.getState()).toMatchObject({ tab: "recipes", cookView: "week" });
   });
 
@@ -269,7 +294,7 @@ describe("The menu elsewhere in the app", () => {
     await screen.findByText(/^On the menu: Lunch, Friday/);
     await user.click(screen.getByRole("button", { name: "I cooked this" }));
     await user.click(await screen.findByRole("button", { name: en.cook.deduct }));
-    await screen.findByText(/marked as cooked too/);
+    await screen.findByText(/Also marked as cooked/);
     expect(calls.find((c) => c.method === "POST" && c.path === `/cook/plan/${tonight.id}/cooked`)?.body).toEqual({ uses: [], portions: null });
   });
 

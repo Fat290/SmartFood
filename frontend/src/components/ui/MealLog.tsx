@@ -22,6 +22,7 @@ import { preparePhoto } from "@/lib/image";
 import { gsap, leave, motionDuration, POP, popIn, useGSAP, useListMotion } from "@/lib/motion";
 import { useSwipe } from "@/lib/useSwipe";
 import { Count } from "@/components/ui/Count";
+import { KitchenMeals } from "@/components/ui/KitchenMeals";
 import { useSceneStore } from "@/store/useSceneStore";
 
 /** One ingredient of the dish being logged. The figures are USDA FoodData Central per 100 g times these grams. */
@@ -299,6 +300,7 @@ export function MealLog({ day, onDay }: { day: string; onDay: (day: string) => v
           </div>
         ) : null}
 
+        <KitchenMeals day={day} />
         {log.isPending ? <RowsSkeleton rows={3} /> : null}
         {log.data ? (
           <div className="flex flex-col gap-3">

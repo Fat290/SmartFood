@@ -7,6 +7,17 @@ import * as image from "@/lib/image";
 import { allRoutes, fx } from "@/test/fixtures";
 import { mockApi, renderApp, status } from "@/test/render";
 
+// A Google client id and a button that hands back a token, so linking can be tried without Google's script
+vi.mock("@/components/ui/SignIn", async (original) => ({
+  ...(await original<typeof import("@/components/ui/SignIn")>()),
+  GOOGLE_CLIENT_ID: "test-client",
+  GoogleButton: ({ onToken }: { onToken: (t: string) => void }) => (
+    <button type="button" onClick={() => onToken("google-token")}>
+      Google
+    </button>
+  ),
+}));
+
 const body = { height_cm: null, weight_kg: null, birth_year: null, sex: null, activity: null, kcal: null };
 const full = { height_cm: 170, weight_kg: 65.5, birth_year: 1990, sex: "female", activity: "light", kcal: { lose: 1600, keep: 1900, gain: 2200 } };
 const day = "2026-12-13T08:00:00Z";
@@ -26,6 +37,12 @@ function open(routes: Record<string, unknown> = {}, locale: "en" | "vi" = "en", 
   const calls = mockApi({ ...allRoutes(), "GET /auth/options": { password_reset: true }, "GET /auth/sessions": devices, ...routes });
   renderApp(<SettingsSheet open onClose={onClose} />, { locale });
   return { calls, user: userEvent.setup(), sent: (method: string, path: string) => calls.filter((c) => c.method === method && c.path === path) };
+}
+/** Settings opened on its Security group, where the ways to sign in, the devices and deleting the account are. */
+async function secure(...args: Parameters<typeof open>) {
+  const app = open(...args);
+  await app.user.click(await screen.findByRole("button", { name: /^Security/ }));
+  return app;
 }
 const input = (label: string | RegExp) => screen.getByLabelText<HTMLInputElement>(label);
 const error = (el: HTMLInputElement) => document.getElementById(`${el.name}-error`)!.textContent;
@@ -64,7 +81,7 @@ describe("Profile card", () => {
     vi.spyOn(image, "preparePhoto").mockResolvedValueOnce("type").mockImplementation(async (f) => f);
     const photo = new File(["x"], "me.jpg", { type: "image/jpeg" });
     await user.upload(file, photo);
-    await screen.findByText("Pick a JPEG, PNG or WebP photo");
+    await screen.findByText("Use a JPEG, PNG or WebP photo");
     expect(sent("POST", "/users/me/avatar")).toHaveLength(0);
     await user.upload(file, photo);
     await waitFor(() => expect(sent("POST", "/users/me/avatar")).toHaveLength(1));
@@ -94,33 +111,39 @@ describe("A member's picture", () => {
 
 describe("Password", () => {
   const start = async (button: string, routes: Record<string, unknown> = {}) => {
-    const app = open(routes);
+    const app = await secure(routes);
     await app.user.click(await screen.findByRole("button", { name: button }));
     return { ...app, save: () => app.user.click(screen.getByRole("button", { name: "Save password" })) };
   };
 
-  it("changes with the old one, and says under the input when that is wrong", async () => {
+  it("changes with a code mailed to the main email, the old one not needed", async () => {
     let right = false;
-    const { user, save, sent } = await start("Change", { "POST /auth/change-password": () => (right ? undefined : status(422, { code: "invalid_input", detail: "Wrong" })) });
+    const { user, save, sent } = await start("Change", {
+      "POST /auth/confirm-code": status(202),
+      "POST /auth/change-password": () => (right ? undefined : status(422, { code: "invalid_input", detail: "Wrong" })),
+    });
+    within(screen.getByRole("dialog", { name: "Change password" })).getByText(`We'll send a 6-digit code to ${fx.me.email}, your main email.`);
+    expect(screen.queryByRole("button", { name: "Save password" })).toBeNull(); // nothing to save before the code is sent
+    await user.click(screen.getByRole("button", { name: "Send code" }));
+    await user.type(await screen.findByLabelText("6-digit code"), "123456");
+    expect(sent("POST", "/auth/confirm-code")).toHaveLength(1);
     await save();
-    expect(error(input("Current password"))).toBe("Fill in this field");
-    expect(sent("POST", "/auth/change-password")).toHaveLength(0);
-    await user.type(input("Current password"), "old-secret");
+    expect(error(input("New password"))).toBeTruthy();
     await user.type(input("New password"), "new-secret-1");
     await save();
-    await waitFor(() => expect(error(input("Current password"))).toBe("This is not your current password"));
+    await waitFor(() => expect(error(input("6-digit code"))).toBe("Wrong or expired code"));
     right = true;
     await save();
-    await waitFor(() => expect(screen.queryByLabelText("Current password")).toBeNull()); // closed
-    expect(sent("POST", "/auth/change-password").at(-1)?.body).toEqual({ current_password: "old-secret", new_password: "new-secret-1" });
+    await waitFor(() => expect(screen.queryByLabelText("6-digit code")).toBeNull()); // closed
+    expect(sent("POST", "/auth/change-password").at(-1)?.body).toEqual({ code: "123456", new_password: "new-secret-1" });
   });
 
   it("leaves Settings open when the dialog closes, and so does the one that deletes the account", async () => {
     const closed = vi.fn();
-    const { user } = open({}, "en", closed);
+    const { user } = await secure({}, "en", closed);
     await user.click(await screen.findByRole("button", { name: "Change" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByLabelText("Current password")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Send code" })).toBeNull());
     await user.click(screen.getByRole("button", { name: "Delete account…" }));
     await user.click(screen.getByRole("button", { name: "Keep my account" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Keep my account" })).toBeNull());
@@ -129,67 +152,104 @@ describe("Password", () => {
     expect(closed).toHaveBeenCalled();
   });
 
-  it("falls back on a mailed code when the old one is forgotten", async () => {
-    let wrong = true;
-    const { user, save, sent } = await start("Change", {
-      "POST /auth/forgot-password": status(204),
-      "POST /auth/reset-password": () => (wrong ? status(422, { code: "invalid_input", detail: "Wrong" }) : { access_token: "t", user: fx.me }),
-    });
-    await user.click(screen.getByRole("button", { name: "Forgot password?" }));
+  it("says why when no code could be sent", async () => {
+    const { user } = await start("Change", { "POST /auth/confirm-code": status(429, { code: "rate_limited", detail: "Slow down" }) });
     await user.click(screen.getByRole("button", { name: "Send code" }));
-    await user.type(await screen.findByLabelText("6-digit code"), "123456");
-    expect(sent("POST", "/auth/forgot-password")[0].body).toEqual({ email: fx.me.email });
-    await user.type(input("New password"), "new-secret-1");
-    await save();
-    await waitFor(() => expect(error(input("6-digit code"))).toMatch(/wrong/i));
-    wrong = false;
-    await save();
-    await waitFor(() => expect(screen.queryByLabelText("6-digit code")).toBeNull());
+    await waitFor(() => expect(screen.getAllByRole("alert").some((a) => /many/i.test(a.textContent!))).toBe(true));
+    expect(screen.queryByLabelText("6-digit code")).toBeNull();
   });
 
-  it("a Google account sets its first one by mail, where the server can send mail", async () => {
-    const google = { "GET /users/me": googleOnly };
-    const { sent, user } = await start("Set a password", { ...google, "POST /auth/forgot-password": status(429, { code: "rate_limited", detail: "Wait" }) });
+  it("a Google account adds email and password, any email, proved by a code sent to it", async () => {
+    let taken = true;
+    const { sent, user, save } = await start("Add email and password", {
+      "GET /users/me": googleOnly,
+      "POST /auth/password": () => (taken ? status(409, { code: "conflict", detail: "Taken" }) : status(202)),
+      "POST /auth/password/confirm": googleOnly,
+    });
+    expect(input("Email").value).toBe(googleOnly.email); // Google's to start with
+    await user.clear(input("Email"));
+    await user.type(input("Email"), "me@yahoo.com");
+    await user.type(input("New password"), "new-secret-1");
     await user.click(screen.getByRole("button", { name: "Send code" }));
-    await screen.findByText(/tried too many times|too many/i);
-    expect(sent("POST", "/auth/forgot-password")).toHaveLength(1);
+    await waitFor(() => expect(error(input("Email"))).toBe("This email signs in to another account"));
+    taken = false;
+    await user.click(screen.getByRole("button", { name: "Send code" }));
+    await user.type(await screen.findByLabelText("6-digit code"), "123456");
+    screen.getByText(/me@yahoo.com/);
+    await save();
+    await waitFor(() => expect(screen.queryByLabelText("6-digit code")).toBeNull());
+    expect(sent("POST", "/auth/password").at(-1)?.body).toEqual({ email: "me@yahoo.com", password: "new-secret-1" });
+    expect(sent("POST", "/auth/password/confirm")[0].body).toEqual({ email: "me@yahoo.com", code: "123456" });
   });
 
   it("offers nothing to a Google account on a server that cannot send mail", async () => {
-    open({ "GET /users/me": googleOnly, "GET /auth/options": { password_reset: false } });
+    await secure({ "GET /users/me": googleOnly, "GET /auth/options": { password_reset: false } });
     await screen.findByText("No password yet");
     screen.getByText("Linked to me@gmail.com");
-    expect(screen.queryByRole("button", { name: "Set a password" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull(); // the only way in stays
+    expect(screen.queryByRole("button", { name: "Add email and password" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unlink" })).toBeNull(); // the only way in stays
   });
 });
 
 describe("Ways to sign in", () => {
   const both = { ...fx.me, google_linked: true, methods: [...fx.me.methods, googleOnly.methods[0]] };
 
-  it("removes either one while both are there, and says why it could not", async () => {
-    const { user, sent } = open({
+  it("unlinks Google with a code mailed to the main email, and never removes the password", async () => {
+    let right = false;
+    const { user, sent } = await secure({
       "GET /users/me": both,
-      "DELETE /auth/methods/:provider": (c: { path: string }) => (c.path.endsWith("password") ? status(422, { detail: "Keep at least one way to sign in" }) : both),
+      "POST /auth/confirm-code": status(202),
+      "POST /auth/methods/:provider/remove": () => (right ? both : status(422, { code: "invalid_input", detail: "Wrong code" })),
     });
     await screen.findByText("Linked to me@gmail.com");
-    screen.getByText(/Removing a way to sign in signs out/);
-    await user.click(screen.getByRole("button", { name: "Remove Google" }));
-    await waitFor(() => expect(sent("DELETE", "/auth/methods/google")).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "Remove Password" }));
-    await screen.findByText("Keep at least one way to sign in");
+    screen.getByText(/A password can be changed, not removed/);
+    expect(await screen.findAllByRole("button", { name: "Unlink" })).toHaveLength(1); // Google only, once the server says it mails
+    await user.click(screen.getByRole("button", { name: "Unlink" }));
+    const dialog = screen.getByRole("dialog", { name: "Unlink Google?" });
+    within(dialog).getByText(`From now on you sign in with ${fx.me.email} and your password only. Devices signed in with Google get signed out.`);
+    expect(within(dialog).queryByRole("button", { name: "Unlink" })).toBeNull(); // nothing before the code is sent
+    await user.click(within(dialog).getByRole("button", { name: "Send code" }));
+    await user.type(await within(dialog).findByLabelText("6-digit code"), "654321");
+    await user.click(within(dialog).getByRole("button", { name: "Unlink" }));
+    await waitFor(() => expect(error(within(dialog).getByLabelText<HTMLInputElement>("6-digit code"))).toBe("Wrong or expired code"));
+    right = true;
+    await user.click(within(dialog).getByRole("button", { name: "Unlink" }));
+    await waitFor(() => expect(within(dialog).queryByLabelText("6-digit code")).toBeNull());
+    expect(sent("POST", "/auth/methods/google/remove").at(-1)?.body).toEqual({ code: "654321" });
   });
 
-  it("shows Google as not linked only where this server offers it", async () => {
-    open();
-    await screen.findByText("Signs in with email and password");
-    expect(screen.queryByText("Not linked")).toBeNull(); // no Google client id in tests
+  it("links a Google account new to the app with the mailed code, and says so when it is taken", async () => {
+    let taken = true;
+    const { user, sent } = await secure({
+      "POST /auth/confirm-code": status(202),
+      "POST /auth/google/link": () => (taken ? status(409, { code: "conflict", detail: "Taken" }) : both),
+    });
+    await screen.findByText("Not linked");
+    await user.click(await screen.findByRole("button", { name: "Link" }));
+    const dialog = screen.getByRole("dialog", { name: "Link Google" });
+    expect(within(dialog).queryByRole("button", { name: "Google" })).toBeNull(); // the code comes first
+    await user.click(within(dialog).getByRole("button", { name: "Send code" }));
+    await user.type(await within(dialog).findByLabelText("6-digit code"), "111222");
+    await user.click(within(dialog).getByRole("button", { name: "Google" }));
+    await within(dialog).findByText("This Google account already signs in to the app, so it can't be linked");
+    taken = false;
+    await user.click(within(dialog).getByRole("button", { name: "Google" }));
+    await waitFor(() => expect(within(dialog).queryByLabelText("6-digit code")).toBeNull());
+    expect(sent("POST", "/auth/google/link").at(-1)?.body).toEqual({ id_token: "google-token", code: "111222" });
   });
+
+  it("hides Google and the remove buttons on the shared demo account", async () => {
+    await secure({ "GET /users/me": { ...both, demo: true } });
+    await screen.findByText(`${fx.me.email} and a password`);
+    expect(screen.queryByText("Linked to me@gmail.com")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unlink" })).toBeNull();
+  });
+
 });
 
 describe("Devices", () => {
   it("lists them and signs another one out", async () => {
-    const { user, sent } = open({ "DELETE /auth/sessions/:id": status(204) });
+    const { user, sent } = await secure({ "DELETE /auth/sessions/:id": status(204) });
     await user.click(await screen.findByRole("button", { name: /Devices/ }));
     const rows = screen.getAllByRole("listitem").filter((li) => /Chrome|Safari|Unknown/.test(li.textContent!));
     expect(rows.map((r) => r.querySelector("span span")!.textContent)).toEqual(["Chrome on Windows", "Safari on iPhone", "Unknown device"]);
@@ -201,7 +261,7 @@ describe("Devices", () => {
   });
 
   it("says why when it could not", async () => {
-    const { user } = open({ "DELETE /auth/sessions/:id": status(403, { detail: "The demo account is shared" }) });
+    const { user } = await secure({ "DELETE /auth/sessions/:id": status(403, { detail: "The demo account is shared" }) });
     await user.click(await screen.findByRole("button", { name: /Devices/ }));
     await user.click(screen.getByRole("button", { name: "Sign out Unknown device" }));
     await screen.findByText("The demo account is shared");
@@ -249,7 +309,7 @@ describe("Body data", () => {
 
   it("nothing at all under 18", async () => {
     open({ "GET /users/me/body": { ...full, birth_year: 2012, kcal: null } });
-    await screen.findByText(/No kcal is suggested under 18/);
+    await screen.findByText(/We don't suggest kcal under 18/);
   });
 
   it("can be deleted", async () => {

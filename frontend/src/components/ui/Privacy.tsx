@@ -5,8 +5,8 @@ import { ArrowLeft, Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { LanguageSwitch } from "@/components/ui/LanguageSwitch";
 
-// Public contact address (user decision 2026-12-11, the one Google's consent screen shows)
-const CONTACT = "jhshsb123@gmail.com";
+// Public contact address: the app's own mailbox, the one that sends the codes (user decision 2026-12-21)
+const CONTACT = "smartfoodguardian@gmail.com";
 
 /** The privacy policy, in the messages files. It states what the code does: update it with every change to what is
  * stored, sent to a third party (Gemini, Cloudinary) or can be deleted. */

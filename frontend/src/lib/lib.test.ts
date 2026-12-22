@@ -120,7 +120,8 @@ describe("notices", () => {
     expect(n("POST", "/auth/verify-email")?.key).toBe("toast.signedIn");
     expect(n("POST", "/auth/register")).toBeNull(); // not in before the code
     expect(n("POST", "/auth/google/link")?.key).toBe("toast.saved");
-    expect(n("DELETE", "/auth/methods/google")?.key).toBe("toast.saved");
+    expect(n("POST", "/auth/methods/google/remove")?.key).toBe("toast.saved");
+    expect(n("POST", "/auth/password/confirm")?.key).toBe("toast.saved");
     expect(n("POST", "/auth/reset-password")?.key).toBe("toast.passwordReset");
     expect(n("POST", "/auth/change-password")?.key).toBe("toast.passwordReset");
     expect(n("DELETE", "/auth/sessions/1")?.key).toBe("toast.deviceOut");
@@ -168,6 +169,7 @@ describe("notices", () => {
     expect(await quietly(async () => successNotice("POST", "/meals", null, null))).toBeNull();
     expect(errorNotice("/meals/analyze")).toBe(false);
     expect(errorNotice("/inventory/entries")).toBe(true);
+    expect(errorNotice("/cook/plan/2026-12-09/dinner", { code: "allergic" })).toBe(false); // the menu asks instead
   });
 });
 

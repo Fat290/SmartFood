@@ -41,7 +41,7 @@ describe("EntryCheck", () => {
 
   it("gives no state when the model is unsure", async () => {
     await recheck("Đu đủ", { ...fx.freshnessCheck, freshness: null, confidence: 0.54, advice: null });
-    expect((await screen.findByRole("status")).textContent).toContain("not sure (54 %)");
+    expect((await screen.findByRole("status")).textContent).toContain("isn't sure (54 %)");
   });
 
   it("suggests nothing when the photo shows another food", async () => {
@@ -52,13 +52,13 @@ describe("EntryCheck", () => {
 
   it("suggests nothing for a food the model does not know", async () => {
     await recheck("Cà chua", { ...fx.freshnessCheck, food: null, freshness: null });
-    expect((await screen.findByRole("status")).textContent).toContain("does not know the food");
+    expect((await screen.findByRole("status")).textContent).toContain("doesn't know this food");
   });
 
   it("offers no photo for a food the model does not know", async () => {
     mockApi(allRoutes());
     const { container } = renderApp(<EntryCheck item={toFoodItem(fx.entries.find((e) => e.name === "Đậu hũ") as EntryRead)} />);
-    await screen.findByText(/No model judges Đậu hũ/);
+    await screen.findByText(/No model checks Đậu hũ/);
     expect(container.querySelector('input[type="file"]')).toBeNull();
   });
 });
@@ -87,7 +87,7 @@ describe("FreshnessCheck", () => {
     const result = await screen.findByRole("status");
     expect(result.textContent).toContain("Papaya99 % sure");
     expect(result.textContent).toContain("Spoiled82 %");
-    expect(screen.getByText(/Do not eat or cook it/)).toBeTruthy();
+    expect(screen.getByText(/Don't eat or cook it/)).toBeTruthy();
     expect(calls.some((c) => c.method !== "GET" && c.path !== "/vision/freshness")).toBe(false); // nothing stored
     // Arrow keys move the frame, Enter judges that square again
     const frame = screen.getByRole("button", { name: /^Move the frame/ });
@@ -138,7 +138,7 @@ describe("FreshnessCheck", () => {
     expect((await screen.findByRole("status")).textContent).toContain("Unclear");
     check = { ...fx.freshnessCheck, food: null, food_confidence: 0.4, freshness: null, advice: null };
     await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
-    await screen.findByText("This food is not one the model knows, so it is not judged.");
+    await screen.findByText("The model doesn't know this food, so it isn't judged.");
     expect(screen.queryByText("Model scores")).toBeNull();
   });
 
@@ -162,11 +162,11 @@ describe("FreshnessCheck", () => {
     await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
     const result = await screen.findByRole("status");
     expect(result.textContent).toContain("Meat99 % sure");
-    expect(result.textContent).toContain("it has not seen pork");
+    expect(result.textContent).toContain("it hasn't seen pork");
     expect(String(calls.at(-1)?.body)).toMatch(/name="group"\s+meat/);
     check = { ...fx.freshnessCheck, food: null, food_confidence: 0.99, freshness: null, advice: null };
     await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, photo());
-    await screen.findByText("This food is not one the model knows, so it is not judged.");
+    await screen.findByText("The model doesn't know this food, so it isn't judged.");
   });
 
   it("shows no Meat tab while the server has no meat model", async () => {
@@ -183,7 +183,7 @@ describe("FreshnessCheck", () => {
   it("reports a server without freshness models and a refused photo", async () => {
     mockApi({ ...allRoutes(), "GET /vision/freshness/foods": { guide: 0.7, states: [], foods: [] } });
     renderApp(<FreshnessCheck />);
-    await screen.findByText("This server has no freshness model yet.");
+    await screen.findByText("No freshness model on this server yet.");
     mockApi({ ...allRoutes(), "POST /vision/freshness": status(429, { detail: "Daily scan limit reached" }) });
     const user = userEvent.setup({ applyAccept: false });
     const { container } = renderApp(<FreshnessCheck />);
@@ -234,7 +234,7 @@ describe("AIScanner", () => {
     const calls = mockApi({ ...allRoutes(), "GET /vision/foods": (c: { query: URLSearchParams }) => (c.query.get("q")?.startsWith("thịt") ? [beef] : []) });
     const user = userEvent.setup();
     renderApp(<AIScanner />);
-    await user.click(screen.getByRole("button", { name: "Type items in, no photo" }));
+    await user.click(screen.getByRole("button", { name: "Type it in, no photo" }));
     expect(screen.queryByRole("checkbox")).toBeNull(); // typed items are not AI detections: nothing to tick
     await user.type(screen.getByLabelText(/Food name/i), "thịt");
     await user.click(await screen.findByRole("button", { name: "Thịt bò" }, { timeout: 2000 }));
@@ -335,6 +335,44 @@ describe("Meals", () => {
     expect(input.disabled).toBe(false);
   });
 
+  it("shows the kitchen's meals of the day and logs the portion this person ate", async () => {
+    const today = isoDay(new Date());
+    const [first, second, third] = fx.cookPlan.meals;
+    const meals = [
+      { ...first, day: today, slot: "breakfast", name: "Cháo", cooked: true, eaten: true },
+      { ...third, day: today, slot: "lunch", cooked: true, cooked_by: "Binh", allergies: [{ user_id: "u", name: "Binh", allergy: "shrimp" }] },
+      { ...second, day: today, slot: "dinner", cooked: false },
+    ];
+    let fail = true;
+    const calls = mockApi({
+      ...allRoutes(),
+      "GET /cook/plan": { ...fx.cookPlan, meals },
+      "POST /cook/plan/:id/ate": () => (fail ? ((fail = false), status(409, { detail: "Already logged" })) : fx.cookPlan),
+    });
+    const user = userEvent.setup();
+    renderApp(<MealLog day={today} onDay={vi.fn()} />);
+    const kitchen = within((await screen.findByRole("heading", { name: "From the shared menu" })).closest("section")!);
+    const [eaten, cooked, planned] = kitchen.getAllByRole("listitem");
+    expect(within(eaten).getByText("Logged")).toBeTruthy();
+    expect(within(eaten).queryByRole("button", { name: "I ate this" })).toBeNull();
+    expect(within(cooked).getByText("Cooked by Binh")).toBeTruthy();
+    expect(within(cooked).getByText("Allergy: Binh (shrimp)")).toBeTruthy();
+    expect(within(planned).getByText("Planned")).toBeTruthy();
+    expect(within(planned).queryByRole("button", { name: "I ate this" })).toBeNull(); // not cooked yet
+    await user.click(within(cooked).getByRole("button", { name: "½" }));
+    await user.click(within(cooked).getByRole("button", { name: "I ate this" }));
+    await within(cooked).findByText("Couldn't log it. Try again");
+    await user.click(within(cooked).getByRole("button", { name: "I ate this" }));
+    await waitFor(() => expect(calls.filter((c) => c.path === `/cook/plan/${third.id}/ate`).map((c) => c.body)).toEqual([{ portions: 0.5 }, { portions: 0.5 }]));
+  });
+
+  it("shows no kitchen meals on a day without any", async () => {
+    mockApi(allRoutes());
+    renderApp(<MealLog day={isoDay(new Date())} onDay={vi.fn()} />);
+    await screen.findAllByText(/kcal/i);
+    expect(screen.queryByRole("heading", { name: "From the shared menu" })).toBeNull();
+  });
+
   it("logs nothing on a past day, only leads back to today", async () => {
     mockApi(allRoutes());
     const user = userEvent.setup();
@@ -421,10 +459,10 @@ describe("Cook", () => {
     const calls = mockApi({ ...allRoutes(), "GET /cook/picks": { ...fx.picked, note: "limit" }, "POST /cook/picks": { ...fx.picked, stale: true } });
     const user = userEvent.setup();
     renderApp(<CookIdeas />);
-    expect(await screen.findByText("Today's AI picks are used up; dishes are ordered by your kitchen")).toBeTruthy();
+    expect(await screen.findByText("No AI picks left today, so dishes are sorted by your kitchen")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/cook/picks")?.body).toMatchObject(fx.picked.ask));
-    expect(await screen.findByText("Your kitchen changed since these were picked")).toBeTruthy();
+    expect(await screen.findByText("Your kitchen changed since these picks")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pick again" })).toBeTruthy();
   });
 

@@ -29,7 +29,7 @@ export function successNotice(method: string, path: string, body: unknown, data:
   const is = (m: string, re: RegExp) => method === m && re.test(path);
   // A sign-up is in only once its mailed code comes back (/auth/verify-email)
   if (method === "POST" && /^\/auth\/(login|verify-email|google)$/.test(path)) return ok("signedIn");
-  if (path === "/auth/google/link" || is("DELETE", /^\/auth\/methods\//)) return ok("saved");
+  if (path === "/auth/google/link" || path === "/auth/password/confirm" || is("POST", /^\/auth\/methods\/[^/]+\/remove$/)) return ok("saved");
   if (path === "/auth/reset-password" || path === "/auth/change-password") return ok("passwordReset");
   if (is("DELETE", /^\/auth\/sessions\//)) return ok("deviceOut");
   if (path === "/users/me/avatar") return ok("saved");
@@ -69,4 +69,6 @@ export function successNotice(method: string, path: string, body: unknown, data:
 }
 
 /** Whether a failed write should show as a red note (most do; some screens show their own failure in place). */
-export const errorNotice = (path: string) => !OWN_ERROR.some((r) => r.test(path));
+// Error codes the screen turns into a question of its own (a member's allergen on the week menu: put it anyway?)
+const OWN_CODE = ["allergic"];
+export const errorNotice = (path: string, data?: { code?: string } | null) => !OWN_ERROR.some((r) => r.test(path)) && !OWN_CODE.includes(data?.code ?? "");

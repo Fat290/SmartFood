@@ -59,7 +59,7 @@ function cardsOf(notes: NotificationRead[], items: FoodItem[]): Card[] {
 
 /** The food's name from a stored reminder ("Milk is spoiled: ...", "Tomato: use soon", "Rice reaches ..."): the
  * entry is gone, so the message is all that is left of it. */
-const nameOf = (message: string) => message.split(/:| is | reaches | was /)[0].trim();
+const nameOf = (message: string) => message.split(/:| is | reaches | expires | was /)[0].trim(); // "reaches": reminders stored before 2026-12-22
 
 /** `meal`: the coming meal of the week menu that uses this food. */
 function NoteCard({ card, meal, onDone, onLeave }: { card: Card; meal?: PlannedMealRead; onDone: (ids: string[]) => Promise<void>; onLeave: () => void }) {

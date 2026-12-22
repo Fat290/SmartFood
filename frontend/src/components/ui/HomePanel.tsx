@@ -67,7 +67,6 @@ function Greeting() {
   return (
     <div>
       <h2 className="text-[22px] font-semibold leading-7">{t("hello", { part, name: me.data?.full_name?.trim() || "none" })}</h2>
-      <p className="mt-1 text-[14px] font-medium leading-5 text-body">{t("lead")}</p>
     </div>
   );
 }

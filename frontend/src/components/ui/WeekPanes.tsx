@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Check, ChefHat, Heart, Minus, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChefHat, Heart, Minus, Plus, RefreshCw, Trash2, TriangleAlert, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
   cookArrangeMutation,
@@ -15,7 +15,8 @@ import {
   cookRemoveMealMutation,
   usersReadKitchenProfileOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
-import type { CookDishRead, CookIngredientRead, PlannedMealRead, PlanRead, UnplannedFoodRead } from "@/lib/api/generated/types.gen";
+import type { Options } from "@/lib/api/generated/sdk.gen";
+import type { CookDishRead, CookIngredientRead, CookPutMealData, PlannedMealRead, PlanRead, UnplannedFoodRead } from "@/lib/api/generated/types.gen";
 import { popIn, useGSAP } from "@/lib/motion";
 import { canCook, dayDate, freeMeals, isNote, isOpen, mealAt, mealForFood, missing, needed, planAhead, SLOTS, stepOf, type Slot } from "@/lib/plan";
 import { useIsSmall } from "@/lib/useIsMobile";
@@ -109,6 +110,53 @@ function Stepper({ label, text, onStep, less = true, more = true }: { label: str
   );
 }
 
+/** Members allergic to something in a meal, under its name (user decision 2026-12-22: warned, not refused). */
+export function AllergyLine({ meal }: { meal: PlannedMealRead }) {
+  const t = useTranslations("week");
+  if (!meal.allergies?.length) return null;
+  return (
+    <span className="flex items-start gap-1.5 text-[12px] font-medium leading-4 text-rotten-ink">
+      <TriangleAlert size={13} strokeWidth={1.5} aria-hidden className="mt-px shrink-0" />
+      {t("allergyLine", { who: meal.allergies.map((a) => `${a.name} (${a.allergy})`).join(", ") })}
+    </span>
+  );
+}
+
+/** Put a dish on a meal. When a member is allergic to something in it the server says who, and this asks before
+ * putting it there anyway (user decision 2026-12-22). `ask` is the question, shown where the caller puts it. */
+function usePutMeal(onPut: (day: string, slot: Slot) => void) {
+  const t = useTranslations("week");
+  const [asked, setAsked] = useState<{ who: string; vars: Options<CookPutMealData> } | null>(null);
+  const put = useMutation({
+    ...cookPutMealMutation(),
+    onSuccess: (_, { path }) => {
+      setAsked(null);
+      onPut(path.day, path.slot);
+    },
+    onError: (e, vars) => {
+      const { code, detail } = (e ?? {}) as { code?: string; detail?: string };
+      if (code === "allergic") setAsked({ who: detail ?? "", vars });
+    },
+  });
+  const ask = asked ? (
+    <section role="alert" className="flex flex-col gap-3 rounded-2xl bg-rotten/10 p-3">
+      <p className="flex items-start gap-2 text-[13px] leading-5 text-rotten-ink">
+        <TriangleAlert size={16} strokeWidth={1.5} aria-hidden className="mt-0.5 shrink-0" />
+        {t("allergyAsk", { who: asked.who })}
+      </p>
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={() => setAsked(null)} className={`${BTN} ${LIGHT}`}>
+          {t("allergyNo")}
+        </button>
+        <button type="button" disabled={put.isPending} onClick={() => put.mutate({ ...asked.vars, body: { ...asked.vars.body, allow_allergens: true } })} className={`${BTN} ${DARK}`}>
+          {t("allergyYes")}
+        </button>
+      </div>
+    </section>
+  ) : null;
+  return { put, ask };
+}
+
 /** People to cook for: the household size of Settings until changed here. */
 const usePeople = () => {
   const profile = useQuery(usersReadKitchenProfileOptions());
@@ -129,7 +177,7 @@ function AddMeal({ day, slot, food, loose, onDone }: { day: string; slot: Slot; 
   const ideas = useQuery(cookListCookIdeasOptions());
   const eaten = useQuery(cookListEatenOptions());
   const saved = { onSuccess: () => (void queryClient.invalidateQueries(), onDone()) };
-  const put = useMutation({ ...cookPutMealMutation(), ...saved });
+  const { put, ask } = usePutMeal(saved.onSuccess);
   const ai = useMutation({ ...cookAskOneDishMutation(), ...saved });
   const busy = put.isPending || ai.isPending;
   const path = { day, slot };
@@ -165,6 +213,7 @@ function AddMeal({ day, slot, food, loose, onDone }: { day: string; slot: Slot; 
 
   return (
     <>
+      {ask}
       {food ? (
         <p className="flex w-fit items-center gap-1.5 rounded-full bg-semi/12 px-3 py-1.5 text-[12px] font-medium leading-4 text-semi-ink">
           <ChefHat size={14} strokeWidth={1.5} aria-hidden />
@@ -413,9 +462,10 @@ export function PlaceDish({ dish, servings, at, onClose, onPlaced }: { dish: Coo
   const queryClient = useQueryClient();
   const plan = useQuery(planAhead());
   const today = isoDay(new Date());
-  const put = useMutation({ ...cookPutMealMutation(), onSuccess: (_, { path }) => (void queryClient.invalidateQueries(), onPlaced(path.day, path.slot), onClose()) });
+  const { put, ask } = usePutMeal((day, slot) => (void queryClient.invalidateQueries(), onPlaced(day, slot), onClose()));
   return (
     <Pane title={t("placeTitle")} lead={t("placeLead")} at={at} onClose={onClose}>
+      {ask}
       {plan.data ? (
         <SlotPicker
           meals={plan.data.meals}
