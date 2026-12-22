@@ -288,15 +288,24 @@ async def stock(db: AsyncSession, kitchen: identity.Household, people: list[iden
         db.add(record(inventory_entry_id=row.id, user_id=user.id, quantity=row.quantity, unit=row.unit, reason=reason, recorded_at=when))
         row.quantity = Decimal(0)  # all of it went
 
+    cart(db, kitchen, people, foods)
+    for name, was, left, days in SEEN:
+        due = notify.due(name, was, left)
+        assert due, name
+        db.add(notification.Notification(user_id=people[0].id, inventory_entry_id=active[name].id, type=due.type, message=due.message, is_read=True, scheduled_at=at(days, "08:00")))
+
+
+def cart(db: AsyncSession, kitchen: identity.Household, people: list[identity.User], foods: dict[str, inventory.FoodItem]) -> None:
+    """The shared shopping list (CART); a catalogue food missing from `foods` goes in by its name alone."""
     for name, quantity, unit, zone, source, days, clock, by, done in CART:
-        item = foods[FOOD[name]] if name in FOOD else None
+        item = foods.get(FOOD.get(name, ""))
         db.add(
             inventory.ShoppingItem(
                 household_id=kitchen.id,
                 user_id=people[by[0]].id,
                 added_by=[people[w].id for w in by],
                 food_item_id=item.id if item else None,
-                category=None if item else OTHER[name],
+                category=None if item else OTHER.get(name, "Other"),
                 name=name,
                 quantity=Decimal(quantity),
                 unit=unit,
@@ -307,10 +316,6 @@ async def stock(db: AsyncSession, kitchen: identity.Household, people: list[iden
                 created_at=at(days, clock),
             )
         )
-    for name, was, left, days in SEEN:
-        due = notify.due(name, was, left)
-        assert due, name
-        db.add(notification.Notification(user_id=people[0].id, inventory_entry_id=active[name].id, type=due.type, message=due.message, is_read=True, scheduled_at=at(days, "08:00")))
 
 
 async def through_api(user_id: uuid.UUID, ai: bool) -> None:
