@@ -97,8 +97,9 @@ class SqlIdentityRepository:
         self.session = session
 
     async def of_user(self, user_id: uuid.UUID) -> list[Identity]:
+        # The password, the main way in, first; then by when each was added (two rows can share a created_at)
         rows = await self.session.scalars(
-            select(AuthIdentity).where(AuthIdentity.user_id == user_id).order_by(AuthIdentity.created_at)
+            select(AuthIdentity).where(AuthIdentity.user_id == user_id).order_by(AuthIdentity.provider != "password", AuthIdentity.created_at)
         )
         return [_identity(r) for r in rows]
 
