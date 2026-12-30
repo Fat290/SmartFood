@@ -9,6 +9,7 @@ from fastapi import (
     APIRouter,
     BackgroundTasks,
     Cookie,
+    Depends,
     File,
     Header,
     Request,
@@ -30,7 +31,7 @@ from app.core.deps import (
     CurrentUserId,
     SessionDep,
 )
-from app.core.exceptions import Forbidden, PayloadTooLarge, Unavailable
+from app.core.exceptions import Forbidden, PayloadTooLarge, Unauthorized, Unavailable
 from app.core.rate_limit import Limit
 from app.modules.identity.application import sessions, use_cases
 from app.modules.identity.domain.body import BodyProfile, suggest_kcal
@@ -87,10 +88,14 @@ from app.modules.recognition.infrastructure.storage import get_storage
 
 log = logging.getLogger(__name__)
 
-# Keyed by email / user, not IP: behind the reverse proxy every request comes from the proxy's address
+# Keyed by email and client IP (uvicorn takes it from X-Forwarded-For behind Caddy): by email alone, anyone could
+# lock its owner out with 10 tries. LOGIN_FAILS still caps wrong passwords for an email from every address together
 LOGINS = Limit(10, 15 * 60, "Too many sign-in attempts for this email; wait 15 minutes")
+LOGIN_FAILS = Limit(100, 60 * 60, "Too many wrong passwords for this email; wait an hour")
 # 5 codes with 5 tries each an hour: 25 guesses among a million. Also what one mailbox can be sent (any kind of mail)
 CODE_MAILS = Limit(5, 60 * 60, "Too many codes for this email; wait an hour")
+# Forgot-password apart: anyone can ask it for any email, and must not use up the owner's sign-up or Settings codes
+RESET_MAILS = Limit(5, 60 * 60, "Too many codes for this email; wait an hour")
 JOINS = Limit(10, 60 * 60, "Too many invite codes tried; wait an hour")
 # Keyed by client IP: uvicorn takes it from X-Forwarded-For only when the proxy's address is in FORWARDED_ALLOW_IPS
 REGISTRATIONS = Limit(settings.register_hourly_limit, 60 * 60, "Too many new accounts from this network; wait an hour")
@@ -102,8 +107,23 @@ users_router = APIRouter(prefix="/users", tags=["users"])
 households_router = APIRouter(prefix="/households", tags=["households"])
 
 
+def _attempt(email: str, request: Request) -> str:
+    return f"{email.lower()}|{request.client.host if request.client else 'unknown'}"
+
+
 def _repos(session: AsyncSession) -> tuple[SqlUserRepository, SqlHouseholdRepository, SqlStorageRepository]:
     return SqlUserRepository(session), SqlHouseholdRepository(session), SqlStorageRepository(session)
+
+
+async def _not_demo(session: SessionDep, user_id: CurrentUserId) -> uuid.UUID:
+    """The demo account everyone who tries the app shares: they use its kitchen, but do not change who is in it, its
+    invite code, or the name and picture the other visitors see."""
+    if (await use_cases.get_me(SqlUserRepository(session), user_id)).email == settings.demo_user_email:
+        raise Forbidden("The demo account is shared by everyone who tries the app")
+    return user_id
+
+
+NotDemo = Annotated[uuid.UUID, Depends(_not_demo)]
 
 
 async def _user(session: AsyncSession, user: UserAccount) -> UserRead:
@@ -199,10 +219,12 @@ async def register(body: RegisterRequest, request: Request, background: Backgrou
 
 
 @auth_router.post("/verify-email", response_model=AuthResponse)
-async def verify_email(body: VerifyEmailRequest, response: Response, session: SessionDep, agent: UserAgent = None) -> AuthResponse:
+async def verify_email(
+    body: VerifyEmailRequest, request: Request, response: Response, session: SessionDep, agent: UserAgent = None
+) -> AuthResponse:
     """Prove the email with the mailed code and sign in. It finishes a sign-up (a new account, or a password for the
     account with this email) or a first sign-in with a password never verified. 5 wrong codes cancel it."""
-    LOGINS.hit(body.email.lower())
+    LOGINS.hit(_attempt(body.email, request))
     users, households, storage = _repos(session)
     user = await use_cases.verify_email(
         users, households, SqlIdentityRepository(session), SqlSessionRepository(session), storage.create_default,
@@ -213,13 +235,18 @@ async def verify_email(body: VerifyEmailRequest, response: Response, session: Se
 
 @auth_router.post("/login", response_model=AuthResponse)
 async def login(
-    body: LoginRequest, response: Response, session: SessionDep, agent: UserAgent = None, accept_language: Language = ""
+    body: LoginRequest, request: Request, response: Response, session: SessionDep, agent: UserAgent = None, accept_language: Language = ""
 ) -> AuthResponse:
     """Exchange email and password for a JWT. At most 10 attempts per email in 15 minutes. 403 `email_unverified`:
     the password is right but its email was never proved; a code was mailed for /auth/verify-email."""
     email = body.email.lower()
-    LOGINS.hit(email)
-    known = await use_cases.login(SqlIdentityRepository(session), email, body.password)
+    LOGINS.hit(_attempt(email, request))
+    LOGIN_FAILS.check(email)
+    try:
+        known = await use_cases.login(SqlIdentityRepository(session), email, body.password)
+    except Unauthorized:
+        LOGIN_FAILS.hit(email)
+        raise
     if not known.email_verified:
         CODE_MAILS.hit(email)
         code = await sessions.new_code(SqlSessionRepository(session), known.user_id, "verify")
@@ -293,9 +320,9 @@ async def add_password(body: AddPasswordRequest, session: SessionDep, user_id: C
 
 
 @auth_router.post("/password/confirm", response_model=UserRead)
-async def confirm_password(body: VerifyEmailRequest, session: SessionDep, user_id: CurrentUserId) -> UserRead:
+async def confirm_password(body: VerifyEmailRequest, request: Request, session: SessionDep, user_id: CurrentUserId) -> UserRead:
     """The code from /auth/password: from now on this email and password sign in. 5 wrong codes cancel it."""
-    LOGINS.hit(body.email.lower())
+    LOGINS.hit(_attempt(body.email, request))
     user = await use_cases.get_me(SqlUserRepository(session), user_id)
     await use_cases.confirm_password(SqlUserRepository(session), SqlIdentityRepository(session), user, body.email, body.code)
     return await _user(session, user)
@@ -345,7 +372,7 @@ async def forgot_password(body: ForgotPasswordRequest, background: BackgroundTas
     """Mail a 6-digit code that works for 15 minutes. The answer is the same, and as fast, whether or not the email has
     an account: the rest happens after it. At most 5 codes per email an hour."""
     email = body.email.lower()
-    CODE_MAILS.hit(email)
+    RESET_MAILS.hit(email)
     background.add_task(_mail_reset_code, email, _language(accept_language))
 
 
@@ -407,8 +434,10 @@ async def read_me(session: SessionDep, user_id: CurrentUserId) -> UserRead:
 @users_router.patch("/me", response_model=UserRead)
 async def update_me(body: UserUpdate, session: SessionDep, user_id: CurrentUserId) -> UserRead:
     """Change the display name, the UC14 consent to keep corrected crops for retraining, the reminder settings, or mark
-    the first-run profile questions done."""
+    the first-run profile questions done. The shared demo account keeps its name."""
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
+    if "full_name" in changes:
+        await _not_demo(session, user_id)
     return await _user(session, await use_cases.update_me(SqlUserRepository(session), user_id, changes))
 
 
@@ -431,7 +460,7 @@ async def upload_avatar(
     file: Annotated[UploadFile, File(description="JPEG, PNG or WebP, at most 10 MB")],
     background: BackgroundTasks,
     session: SessionDep,
-    user_id: CurrentUserId,
+    user_id: NotDemo,
 ) -> UserRead:
     """Set the profile picture: the middle of the photo as a small square, EXIF stripped. People in the same kitchen see it."""
     data = await file.read(settings.scan_max_bytes + 1)
@@ -447,7 +476,7 @@ async def upload_avatar(
 
 
 @users_router.delete("/me/avatar", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_avatar(background: BackgroundTasks, session: SessionDep, user_id: CurrentUserId) -> None:
+async def delete_avatar(background: BackgroundTasks, session: SessionDep, user_id: NotDemo) -> None:
     """Back to the initials."""
     old = await use_cases.set_avatar(SqlUserRepository(session), user_id, None)
     background.add_task(_drop_photos, [old] if old else [])
@@ -517,11 +546,19 @@ async def update_kitchen_profile(body: KitchenProfileUpdate, session: SessionDep
 
 
 @households_router.get("/me/events", response_class=StreamingResponse, responses={200: {"content": {"text/event-stream": {}}}})
-async def household_events(household_id: CurrentHouseholdId) -> StreamingResponse:
+async def household_events(household_id: CurrentHouseholdId, user_id: CurrentUserId) -> StreamingResponse:
     """Live changes of the kitchen (server-sent events): one `data:` JSON line {area, action, name, count, by} each time
     a member adds, scans, uses or throws away food or edits the shared cart. The app reloads that part and, when
-    someone else did it, says so. Reconnect after joining or leaving a kitchen."""
-    return StreamingResponse(events.stream(household_id), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    someone else did it, says so. Reconnect after joining or leaving a kitchen: the stream ends within a minute of it."""
+
+    async def still_member() -> bool:  # a session of its own: the request's one is closed while the stream runs
+        async with SessionLocal() as session:
+            user = await SqlUserRepository(session).get(user_id)
+            return user is not None and user.household_id == household_id
+
+    return StreamingResponse(
+        events.stream(household_id, still_member), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )
 
 
 @households_router.get("/me", response_model=HouseholdRead)
@@ -532,14 +569,14 @@ async def read_household(session: SessionDep, user_id: CurrentUserId) -> Househo
 
 
 @households_router.patch("/me", response_model=HouseholdRead)
-async def rename_household(body: HouseholdUpdate, session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
+async def rename_household(body: HouseholdUpdate, session: SessionDep, user_id: NotDemo) -> HouseholdRead:
     """Owner only."""
     users, households, _ = _repos(session)
     return _household(await use_cases.rename_household(users, households, user_id, body.name))
 
 
 @households_router.post("/me/invite-code", response_model=HouseholdRead)
-async def regenerate_invite_code(session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
+async def regenerate_invite_code(session: SessionDep, user_id: NotDemo) -> HouseholdRead:
     """Owner only: issue a new invite code; the old one stops working."""
     users, households, _ = _repos(session)
     return _household(await use_cases.regenerate_invite_code(users, households, user_id))
@@ -556,7 +593,7 @@ async def join_household(body: JoinRequest, session: SessionDep, user_id: Curren
 
 
 @households_router.post("/me/leave", response_model=HouseholdRead)
-async def leave_household(session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
+async def leave_household(session: SessionDep, user_id: NotDemo) -> HouseholdRead:
     """Leave for a new, empty household of your own. The stock stays with the members left behind."""
     users, households, storage = _repos(session)
     old = await use_cases.get_household(users, households, user_id)
@@ -566,7 +603,7 @@ async def leave_household(session: SessionDep, user_id: CurrentUserId) -> Househ
 
 
 @households_router.delete("/me/members/{member_id}", response_model=HouseholdRead)
-async def remove_member(member_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> HouseholdRead:
+async def remove_member(member_id: uuid.UUID, session: SessionDep, user_id: NotDemo) -> HouseholdRead:
     """Owner only: move a member out into a household of their own."""
     users, households, storage = _repos(session)
     home = await use_cases.remove_member(users, households, storage.create_default, user_id, member_id)

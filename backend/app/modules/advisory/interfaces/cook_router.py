@@ -4,7 +4,6 @@ never (domain/cook.py), each user's own; a heart keeps one across batches. The w
 import asyncio
 import logging
 import uuid
-from dataclasses import replace
 from datetime import date, timedelta
 from typing import Annotated, Literal
 
@@ -13,16 +12,14 @@ from pydantic import BaseModel, Field
 
 from app.core.config import settings
 from app.core.deps import CurrentHouseholdId, CurrentUserId, SessionDep
-from app.core.exceptions import NotFound, PayloadTooLarge, TooManyRequests, Unavailable
-from app.core.gemini import is_overloaded, is_rate_limited
-from app.core.rate_limit import Limit
+from app.core.exceptions import NotFound, PayloadTooLarge, TooManyRequests
+from app.core.gemini import is_rate_limited
+from app.core.rate_limit import AI_CALLS, Limit, spend
 from app.modules.advisory.domain import cook, meals
 from app.modules.advisory.domain.recipes import VIETNAMESE, Stock, Suggestion, browse
 from app.modules.advisory.domain.shopping_ideas import _allergic
 from app.modules.advisory.infrastructure.cook_ai import (
     PICK_PROMPT,
-    PROMPT,
-    TONIGHT,
     get_cook_writer,
     kitchen_text,
 )
@@ -35,7 +32,7 @@ from app.modules.advisory.interfaces.meal_schemas import (
     DishDraftRead,
     DraftIngredientRead,
 )
-from app.modules.advisory.interfaces.meals_router import MIN_MATCH, _food
+from app.modules.advisory.interfaces.meals_router import _food
 from app.modules.identity.domain.entities import Equipment
 from app.modules.identity.infrastructure.repository import profile_of
 from app.modules.identity.interfaces.schemas import KitchenProfile
@@ -47,7 +44,6 @@ from app.modules.recognition.infrastructure.images import clean_image
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/cook", tags=["cook"])
-ASKS = Limit(20, 24 * 3600, "You have asked for today's dishes many times; try again tomorrow")
 PICK_ASKS = Limit(10, 24 * 3600, "AI picks used up for today")  # 10 a day per user (user decision 2026-12-20)
 
 Style = Literal["soup", "stirfry", "braise", "steam", "grill", "salad", "rice_noodle", "other"]
@@ -134,13 +130,6 @@ class CookIdeasRead(BaseModel):
     available: bool = Field(..., description="False when the AI is not set up on this server")
 
 
-class CookAsk(BaseModel):
-    servings: int = Field(2, ge=1, le=12, description="People to cook for")
-    max_minutes: int | None = Field(None, ge=10, le=240, description="Longest total time; null: any")
-    equipment: list[Equipment] | None = Field(None, description="Tools for this meal; null: those in the kitchen profile")
-    styles: list[Wanted] = Field(default_factory=list, max_length=2, description="Kinds of dish wanted this time; empty: any")
-
-
 class CookSave(BaseModel):
     saved: bool
 
@@ -187,76 +176,6 @@ async def list_cook_ideas(session: SessionDep, household_id: CurrentHouseholdId,
     """The user's dishes checked against the kitchen now (what is at home, what to buy), and whether the kitchen changed
     since they were made (the app then asks for new ones)."""
     return await _ideas(session, user_id, await _kitchen(session, household_id))
-
-
-async def ask_ai(
-    session: SessionDep, user_id: uuid.UUID, task: str, kitchen: cook.Kitchen, servings: int, minutes: int, avoid: list[str], language: str | None,
-    profile: dict[str, list[str]], allergies: list[str],
-) -> tuple[list[cook.Dish], list[Stock]]:
-    """The model's raw dishes for `task` and the numbered food it was shown (spoiled food never). Counts against the
-    user's daily asks; every failure becomes an error the app can show. The caller cleans the dishes (cook.clean)."""
-    writer = get_cook_writer()
-    if writer is None:
-        raise Unavailable("AI dishes are not set up on this server")
-    ASKS.hit(str(user_id))
-    shown = cook.usable(kitchen.stock)[:60]
-    prompt = PROMPT.format(
-        task=task, minutes=minutes, avoid=", ".join(avoid) or "none",
-        language="Vietnamese" if (language or "").lower().startswith("vi") else "English",
-        profile="\n".join(f"- {k}: {', '.join(v) or 'none'}" for k, v in {**profile, "Allergies (never use)": allergies}.items()),
-        kitchen=kitchen_text(shown, kitchen.quantities),
-    )  # fmt: skip
-    try:
-        return await asyncio.wait_for(writer.dishes(prompt, shown, servings), timeout=settings.inference_timeout_seconds * 2), shown
-    except Exception as exc:
-        log.exception("Cook ideas failed")
-        if is_rate_limited(exc):
-            raise TooManyRequests("The AI has reached its limit for now; try again later") from exc
-        if is_overloaded(exc) or isinstance(exc, TimeoutError):
-            raise Unavailable("The AI is busy right now; try again in a moment") from exc
-        raise Unavailable("The AI could not suggest dishes now; try again") from exc
-
-
-async def with_usda(session: SessionDep, dishes: list[cook.Dish]) -> list[cook.Dish]:
-    """Each ingredient matched to a USDA food, so a cooked dish is logged with figures from USDA, never the model's."""
-    repo = SqlMealRepository(session)
-    matched = []
-    for d in dishes:
-        ings = []
-        for i in d.ingredients:
-            row = next((f for f in await repo.closest(i.usda_name, 5, MIN_MATCH) if meals.same_food(i.usda_name, f.description)), None) if i.usda_name else None
-            ings.append(replace(i, fdc_id=row.fdc_id if row else None))
-        matched.append(replace(d, ingredients=ings))
-    return matched
-
-
-@router.post("/ideas", response_model=CookIdeasRead)
-async def ask_cook_ideas(
-    body: CookAsk, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId, accept_language: str | None = Header(None)
-) -> CookIdeasRead:
-    """New dishes in place of those not saved: food to use soon first, spoiled food never, the user's tools, diet,
-    tastes and allergies (allergens are also filtered out by code). Each ingredient is matched to a USDA food so a
-    cooked dish can be logged with figures from USDA, never from the model."""
-    kitchen = await _kitchen(session, household_id)
-    profile = KitchenProfile.model_validate(await profile_of(session, user_id))
-    repo = SqlCookRepository(session)
-    current = await repo.all(user_id)
-    raw, shown = await ask_ai(
-        session, user_id, TONIGHT.format(servings=body.servings), kitchen, body.servings, body.max_minutes or 120, [d.name for d in current], accept_language,
-        {
-            "Tools for this meal (use no other)": list(body.equipment if body.equipment is not None else profile.equipment),
-            "Kind of dish wanted this time": [WANTED[s] for s in body.styles], "Diet rules": profile.diet, "Usual tastes": profile.tastes,
-        },
-        profile.allergies,
-    )  # fmt: skip
-    dishes = cook.clean(raw, shown, list(profile.allergies), {d.name for d in current if d.saved})
-    limit = min(body.max_minutes or 240, 15 if "quick" in body.styles and len(body.styles) == 1 else 240)
-    dishes = [d for d in dishes if d.minutes <= limit]  # the time the user picked is a limit, not a hint
-    dropped = await repo.replace_unsaved(user_id, await with_usda(session, dishes), cook.stock_key(kitchen.stock))
-    await repo.commit()
-    for url in dropped:
-        await _drop_photo(url)
-    return await _ideas(session, user_id, kitchen)
 
 
 @router.get("/library", response_model=LibraryRead)
@@ -340,7 +259,7 @@ async def pick_cook_dishes(
         note = "unavailable"
     elif candidates:
         try:
-            PICK_ASKS.hit(str(user_id))
+            spend((PICK_ASKS, str(user_id), 1), (AI_CALLS, "all", 1))  # the server-wide cap too: picks had none
             prompt = await _pick_prompt(session, user_id, household_id, body, candidates, kitchen, profile, accept_language)
             raw = await asyncio.wait_for(writer.picks(prompt), timeout=settings.inference_timeout_seconds * 2)
         except TooManyRequests:

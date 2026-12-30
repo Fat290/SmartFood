@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.modules.inventory.domain.entities import (
     ActivityKind,
@@ -102,6 +102,14 @@ class EntryUpdate(BaseModel):
     freshness_state: Freshness | None = Field(None, description="User override of the state (human-in-the-loop)")
     custom_category: str | None = Field(None, max_length=40, description="Corrected category")
     rechecked: bool = Field(False, description="UC8: the state was checked again (e.g. a new photo); recorded even if unchanged")
+
+    @field_validator("storage_section_id", "quantity", "unit")
+    @classmethod
+    def _not_emptied(cls, v: object) -> object:
+        """Left out keeps the value; sent as null would empty a column that must have one (a 500 from the database)."""
+        if v is None:
+            raise ValueError("this field cannot be empty")
+        return v
 
 
 class FreshnessEventRead(BaseModel):

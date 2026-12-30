@@ -8,12 +8,13 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import delete
 
 from app.core.db import SessionLocal
-from app.core.exceptions import Unavailable
 from app.modules.advisory.domain import cook, notifications, plan
 from app.modules.advisory.domain.cook import CookIngredient, Dish
 from app.modules.advisory.domain.recipes import Stock
+from app.modules.advisory.infrastructure.models import Recipe, RecipeIngredient
 from app.modules.advisory.infrastructure.plan_repository import (
     SqlPlanRepository,
     menu_of,
@@ -137,23 +138,6 @@ async def test_shared_menu(client: httpx.AsyncClient, monkeypatch: pytest.Monkey
     an, binh = (f"p{n}-{uuid.uuid4().hex[:10]}@example.com" for n in "ab")
     today = date.today()
     tomorrow, week_end = today + timedelta(days=1), today + timedelta(days=6)
-    asked: list[str] = []
-    fail = False
-
-    class Fake:
-        async def dishes(self, prompt: str, shown: list[Stock], servings: int) -> list[Dish]:
-            asked.append(prompt)
-            if fail:
-                raise Unavailable("busy")
-            n = len(asked)
-            first = [CookIngredient(s.name, Decimal(1), "pcs", s.entry_id, usda_name="Tomatoes, red, ripe, raw", grams=120) for s in shown[:1]]
-            return [
-                Dish(f"Shrimp {n}", "soup", 20, servings, "", [CookIngredient("Shrimp", Decimal(1), "pcs", None)], ["Cook"]),  # a member's allergy
-                *(Dish(f"AI {n}.{k}", "soup", 20, servings, "", first or [CookIngredient("Rice", Decimal(1), "pcs", None)], ["Cook"]) for k in range(20)),
-            ]
-
-    monkeypatch.setattr("app.modules.advisory.interfaces.cook_router.get_cook_writer", lambda: Fake())
-
     async def account(name: str, email: str) -> dict[str, str]:
         r = await sign_up(client, {"full_name": name, "email": email, "password": "secret123"})
         return {"Authorization": f"Bearer {r.json()['access_token']}"}
@@ -163,6 +147,19 @@ async def test_shared_menu(client: httpx.AsyncClient, monkeypatch: pytest.Monkey
         assert r.status_code == 200, r.text
         return r.json()  # type: ignore[no-any-return]
 
+    # The recipe library: a tomato soup, egg rolls, six more dinners and one with a member's allergen
+    tag = uuid.uuid4().hex[:6]
+    async with SessionLocal() as s:
+        rows = [Recipe(name=f"{name} {tag}", prep_time_minutes=20, difficulty="easy", base_servings=2, instructions=["Cook."], source="gemini")
+                for name in ("Tomato soup", "Shrimp rolls", "Egg rolls", *(f"Dinner {k}" for k in range(6)))]  # fmt: skip
+        s.add_all(rows)
+        await s.flush()
+        s.add_all([
+            RecipeIngredient(recipe_id=r.id, name=food, quantity=Decimal(1), unit="pcs", grams=Decimal(240))
+            for r, food in zip(rows, ["tomato", "shrimp", "eggs", *["rice"] * 6], strict=True)
+        ])  # fmt: skip
+        await s.commit()
+        soup, library = rows[0].id, [r.id for r in rows]
     try:
         a, b = await account("An", an), await account("Binh", binh)
         code = (await client.get("/households/me", headers=a)).json()["invite_code"]
@@ -194,7 +191,7 @@ async def test_shared_menu(client: httpx.AsyncClient, monkeypatch: pytest.Monkey
         assert (await client.get("/cook/plan", headers=a, params={"start": str(today), "end": str(today - timedelta(days=1))})).status_code == 422
 
         # A dish of the Cook tab for four people on today's dinner: it takes the use-soon tomato
-        idea = (await client.post("/cook/ideas", headers=a, json={"servings": 2})).json()["dishes"][1]
+        idea = (await client.post(f"/cook/library/{soup}", headers=a)).json()
         put = await client.put(f"/cook/plan/{today}/dinner", headers=a, json={"idea_id": idea["id"], "servings": 4})
         dinner = next(m for m in (await week(a))["meals"] if m["day"] == str(today))
         assert put.status_code == 200 and dinner["servings"] == 4
@@ -265,35 +262,31 @@ async def test_shared_menu(client: httpx.AsyncClient, monkeypatch: pytest.Monkey
         again = next(m for m in (await week(a))["meals"] if m["day"] == str(third))
         assert again["ingredients"][0]["quantity"] == 360 and again["minutes"] == 0
 
-        # One AI dish for a meal, around a food; the allergy of another member is kept out
+        # One library dish for a meal, around a food, in place of the note there (user decision 2026-12-30: not the AI)
         eggs = await add("Eggs", "Fresh")
-        one = await client.post(f"/cook/plan/{tomorrow}/lunch/ai", headers=a, json={"entry_id": eggs})
-        assert one.status_code == 200 and "uses Eggs" in asked[-1] and "Tomato" not in asked[-1].split("Kitchen (")[1]
-        assert next(m for m in (await week(a))["meals"] if (m["day"], m["slot"]) == (str(tomorrow), "lunch"))["name"].startswith("AI ")
-        assert (await client.post(f"/cook/plan/{tomorrow}/lunch/ai", headers=a, json={"entry_id": tomato})).status_code == 422  # use soon: only today
+        one = await client.post(f"/cook/plan/{tomorrow}/lunch/pick", headers=a, json={"entry_id": eggs})
+        lunch = next(m for m in one.json()["meals"] if (m["day"], m["slot"]) == (str(tomorrow), "lunch"))
+        assert one.status_code == 200 and any(i["entry_id"] == eggs for i in lunch["ingredients"])
+        assert (await client.post(f"/cook/plan/{tomorrow}/lunch/pick", headers=a, json={"entry_id": tomato})).status_code == 422  # use soon: only today
+        odd = await add(f"Quả lạ {tag}", "Fresh")  # no recipe uses it
+        none = await client.post(f"/cook/plan/{tomorrow}/lunch/pick", headers={**a, "Accept-Language": "vi"}, json={"entry_id": odd})
+        assert none.status_code == 404 and none.json()["detail"] == "Thư viện chưa có món nào hợp với bữa này"
         assert (await client.delete(f"/cook/plan/{again['id']}", headers=b)).status_code == 204
         assert (await client.delete(f"/cook/plan/{again['id']}", headers=b)).status_code == 404
 
-        # Arrange the dinners: own dishes, then one AI call for the rest; meals already there are left alone
-        calls = len(asked)
+        # Arrange the dinners: own dishes, then the recipe library by code, never the AI (user decision 2026-12-30);
+        # nobody's allergen goes in; meals already there are left alone
         body = {"start": str(today), "end": str(week_end), "slots": ["dinner"]}
         got = (await client.post("/cook/plan/arrange", headers=a, json=body)).json()
-        assert got["filled"] == 6 and got["empty"] == 0 and got["ai"] == "used" and len(asked) == calls + 1
-        assert not any(m["name"].startswith("Shrimp") for m in got["meals"])
-        assert (await client.post("/cook/plan/arrange", headers=a, json=body)).json()["ai"] == "not_needed"
+        assert got["filled"] == 6 and got["empty"] == 0
+        assert not any("shrimp" in i["label"].lower() for m in got["meals"] for i in m["ingredients"])
+        assert (await client.post("/cook/plan/arrange", headers=a, json=body)).json()["filled"] == 0
         assert (await client.post("/cook/plan/arrange", headers=a, json={**body, "end": str(today + timedelta(days=7))})).status_code == 422
-        fail = True
-        assert (await client.post("/cook/plan/arrange", headers=b, json={**body, "start": str(tomorrow), "slots": ["breakfast"]})).status_code == 503
-        # Two dishes of their own go in even though the AI is down
-        fail = False
-        assert (await client.post(f"/inventory/entries/{tomato}/consume", headers=b, json={"quantity_used": 1})).status_code == 200
-        await add("Apple", "Fresh", 2)
-        assert (await client.post("/cook/ideas", headers=b, json={})).status_code == 200
-        fail = True
-        half = (await client.post("/cook/plan/arrange", headers=b, json={**body, "start": str(tomorrow), "slots": ["lunch"]})).json()
-        assert half["ai"] == "failed" and half["filled"] == 2 and half["empty"] > 0
     finally:
         await delete_accounts(an, binh)
+        async with SessionLocal() as s:
+            await s.execute(delete(Recipe).where(Recipe.id.in_(library)))
+            await s.commit()
 
 
 async def test_yesterdays_dinner_confirmed_the_morning_after(client: httpx.AsyncClient) -> None:  # noqa: F811

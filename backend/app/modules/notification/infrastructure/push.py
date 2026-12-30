@@ -6,6 +6,7 @@ import json
 import logging
 import uuid
 
+import requests
 from pywebpush import WebPushException, webpush
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +15,8 @@ from app.core.config import settings
 from app.modules.notification.infrastructure.models import PushSubscription
 
 log = logging.getLogger(__name__)
+
+MAX_DEVICES = 10  # per user: the newest stay; each reminder goes to every one of them, one at a time
 
 
 def enabled() -> bool:
@@ -28,6 +31,10 @@ class SqlPushSubscriptions:
         """Insert or move an endpoint to this user (a browser re-subscribes after someone else signs in on it)."""
         await self.session.execute(delete(PushSubscription).where(PushSubscription.endpoint == endpoint))
         self.session.add(PushSubscription(user_id=user_id, endpoint=endpoint, p256dh=p256dh, auth=auth))
+        await self.session.flush()
+        newest = select(PushSubscription.id).where(PushSubscription.user_id == user_id).order_by(PushSubscription.created_at.desc(), PushSubscription.id)
+        keep = (await self.session.scalars(newest.limit(MAX_DEVICES))).all()
+        await self.session.execute(delete(PushSubscription).where(PushSubscription.user_id == user_id, PushSubscription.id.not_in(keep)))
         await self.session.commit()
 
     async def remove(self, user_id: uuid.UUID, endpoint: str) -> None:
@@ -41,7 +48,8 @@ class SqlPushSubscriptions:
 class WebPushSender:
     """Sends one reminder to every device of a user. A gone endpoint (404 / 410) is deleted, and so is one made with
     another VAPID key (403: the keys were replaced 2026-12-01; the browser makes a new one, PushToggle); other
-    failures are logged and skipped, since the reminder is also stored in-app."""
+    failures, a network error included, are logged and skipped: the reminder is stored in-app already, and one
+    unreachable endpoint must not stop the reminders of everyone after it."""
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -71,4 +79,6 @@ class WebPushSender:
                     await self.session.delete(s)
                 else:
                     log.warning("Web push to %s failed: %s", s.endpoint[:60], exc)
+            except requests.RequestException as exc:  # DNS, timeout, refused: not wrapped in WebPushException
+                log.warning("Web push to %s failed: %s", s.endpoint[:60], exc)
         await self.session.commit()

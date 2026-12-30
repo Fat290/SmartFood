@@ -26,7 +26,7 @@ from app.modules.identity.infrastructure.repository import (
     SqlUserRepository,
 )
 from app.modules.identity.infrastructure.sessions import SqlSessionRepository
-from tests.accounts import code_for, delete_accounts, sign_up, unverify
+from tests.accounts import SENT, code_for, delete_accounts, sign_up, unverify
 from tests.test_security import client  # noqa: F401  # the shared HTTP fixture
 
 BASE = "http://test/api/v1"
@@ -182,6 +182,25 @@ async def test_forgot_password_never_tells_whether_an_email_has_an_account(clien
     assert (await reset(client, unknown, "123456")).json()["detail"] == "Wrong or expired code"
     codes = [(await client.post("/auth/forgot-password", json={"email": unknown})).status_code for _ in range(5)]
     assert codes == [204, 204, 204, 204, 429]
+
+
+async def test_a_stranger_asking_for_resets_voids_no_other_code(client: httpx.AsyncClient) -> None:  # noqa: F811
+    """Forgot-password takes any email: it neither replaces a Settings code still open nor uses up its mails."""
+    email = f"r-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await sign_up(client, {"full_name": "Re", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        assert (await client.post("/auth/confirm-code", headers=auth)).status_code == 202
+        confirm = code_for(email, "confirm")
+        for _ in range(5):  # a stranger, as often as the reset limit lets them
+            assert (await client.post("/auth/forgot-password", json={"email": email})).status_code == 204
+        assert not any(to == email and kind == "reset" for to, kind, _, _ in SENT)
+        assert (await client.post("/auth/confirm-code", headers=auth)).status_code == 202  # its own mails are left
+        confirm = code_for(email, "confirm")
+        r = await client.post("/auth/change-password", headers=auth, json={"code": confirm, "new_password": "new-secret-1"})
+        assert r.status_code == 204
+    finally:
+        await delete_accounts(email)
 
 
 class FakeSmtp:

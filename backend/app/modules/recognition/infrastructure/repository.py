@@ -156,11 +156,16 @@ class SqlScanRepository:
         assessment_id: uuid.UUID,
         predicted: tuple[str, Freshness | None],
         reviewed: tuple[str, Freshness | None],
-    ) -> None:
-        """Mark the assessment confirmed and log the change when the user corrected it (UC11)."""
-        await self.session.execute(
-            update(FreshnessAssessment).where(FreshnessAssessment.id == assessment_id).values(is_confirmed=True)
+    ) -> bool:
+        """Mark the assessment confirmed and log the change when the user corrected it (UC11). False when it already
+        was: another request confirmed it after this one read the scan (the row lock makes the second one wait)."""
+        done = await self.session.execute(
+            update(FreshnessAssessment)
+            .where(FreshnessAssessment.id == assessment_id, FreshnessAssessment.is_confirmed.is_(False))
+            .values(is_confirmed=True)
         )
+        if not done.rowcount:  # type: ignore[attr-defined]
+            return False
         if rules.is_correction(*predicted, *reviewed):
             self.session.add(
                 AssessmentCorrection(
@@ -173,9 +178,19 @@ class SqlScanRepository:
                 )
             )
         await self.session.flush()
+        return True
 
     async def set_crop(self, detection_id: uuid.UUID, url: str) -> None:
         await self.session.execute(update(AIDetection).where(AIDetection.id == detection_id).values(crop_image_url=url))
 
+    async def fail_unfinished(self, reason: str) -> int:
+        result = await self.session.execute(
+            update(AIScan).where(AIScan.scan_status.in_(("pending", "processing"))).values(scan_status="failed", error_message=reason)
+        )
+        return result.rowcount  # type: ignore[attr-defined]
+
     async def commit(self) -> None:
         await self.session.commit()
+
+    async def rollback(self) -> None:
+        await self.session.rollback()

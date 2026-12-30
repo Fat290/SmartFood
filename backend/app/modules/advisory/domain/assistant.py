@@ -66,8 +66,28 @@ NO_STORAGE_TIME = {
 }
 
 
+# "Source [1]": the tools write their sources so, and the model sometimes copies the word (2026-12-30)
+_SOURCE_WORD = re.compile(r"\b(?:Source|Nguồn)\s+(?=\[\d)", re.IGNORECASE)
+
+
 def _split_citations(text: str) -> str:
+    text = _SOURCE_WORD.sub("", text)
     return _CITATIONS.sub(lambda m: "".join(f"[{n}]" for n in re.findall(r"\d+", m[1])), text)
+
+
+def _bare_marker(sentences: list[str]) -> bool:
+    """Only the "1." or "-" of a list item is left (its sentence was dropped): the item goes too."""
+    return not _LIST_ITEM.sub("", " ".join(sentences) + " ").strip()
+
+
+def _renumber(body: str) -> str:
+    """Numbered steps 1..n again after some were dropped (2026-12-30: a list started at "2.")."""
+    out, n = [], 0
+    for line in body.splitlines():
+        m = re.match(r"(\s*)\d+([.)])\s", line)
+        n = n + 1 if m else 0
+        out.append(f"{m[1]}{n}{m[2]} {line[m.end():]}" if m else line)
+    return "\n".join(out)
 
 
 def _kinds(text: str, sources: list[Cited]) -> set[SourceKind]:
@@ -98,7 +118,8 @@ def visible_so_far(text: str, sources: list[Cited]) -> str:
         item = bool(_LIST_ITEM.match(line))
         if not item and line.strip():
             lead = _kinds(line, sources)
-        kept = " ".join(s for s in _SENTENCE_END.split(line) if s and _keeps(s, sources, lead if item else set()))
+        sentences = [s for s in _SENTENCE_END.split(line) if s and _keeps(s, sources, lead if item else set())]
+        kept = "" if item and _bare_marker(sentences) else " ".join(sentences)
         if kept or (i < len(done) and not line.strip()):  # a blank line only once it is finished
             out.append(kept)
     return "\n".join(out)
@@ -137,6 +158,8 @@ def check_reply(text: str, sources: list[Cited]) -> Reply:
             else:
                 removed += 1
                 dropped.append(sentence)
+        if item and _bare_marker(kept):
+            kept = []
         if item:
             items[0 if kept else 1] += 1
         if kept or not line.strip():
@@ -152,10 +175,14 @@ def check_reply(text: str, sources: list[Cited]) -> Reply:
     used = sorted({int(n) for n in _CITATION.findall(body) if 0 < int(n) <= len(sources)})
     new = {old: i for i, old in enumerate(used, 1)}
     body = _CITATION.sub(lambda m: f"[{new[int(m[1])]}]" if int(m[1]) in new else "", body)
-    return Reply(re.sub(r"[ \t]+([.,;:!?])", r"\1", body), [sources[i - 1] for i in used], removed)
+    return Reply(_renumber(re.sub(r"[ \t]+([.,;:!?])", r"\1", body)), [sources[i - 1] for i in used], removed)
 
 
-_SHOPPING_ASK = re.compile(r"[^.!?\n]*(?:danh sách (?:mua sắm|đi chợ)|giỏ|shopping list|cart)[^.!?\n]*\?[ \t]*", re.IGNORECASE)
+# "... vào danh sách không?" / "add them to the list?" too (2026-12-30, real Gemini)
+_SHOPPING_ASK = re.compile(
+    r"[^.!?\n]*(?:danh sách (?:mua sắm|đi chợ)|vào danh sách|giỏ|shopping list|cart|to (?:the|your) list)[^.!?\n]*\?[ \t]*",
+    re.IGNORECASE,
+)
 
 
 def without_shopping_question(text: str) -> str:

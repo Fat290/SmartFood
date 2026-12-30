@@ -6,6 +6,7 @@ from app.modules.advisory.domain.assistant import (
     is_thinking,
     plain_history,
     visible_so_far,
+    without_shopping_question,
 )
 from app.modules.advisory.infrastructure.fooddata import nutrients_of, parse
 
@@ -121,3 +122,13 @@ def test_the_models_reasoning_is_told_from_an_answer() -> None:
     # English is fine when asked in English, or asked for
     assert not is_thinking("Chicken keeps one to two days in the fridge, see the source.", "How long does chicken keep?")
     assert not is_thinking("Chicken keeps one to two days in the fridge, see the source.", "Trả lời bằng tiếng Anh: thịt gà để bao lâu?")
+
+
+def test_what_real_gemini_wrote_on_2026_12_30_is_cleaned() -> None:
+    """Replies seen from real Gemini: the tools' "Source [1]" copied, a step left as a bare "1." once its sentence
+    with an uncited figure went, and a shopping question without "mua sắm"."""
+    reply = check_reply("Táo giòn Source [1].\n\nCách làm:\n1. Ngâm hành 2 ngày.\n2. Đun sôi giấm.\n3. Đậy nắp.", [FK])
+    assert reply.text.startswith("Táo giòn [1].\n\nCách làm:\n1. Đun sôi giấm.\n2. Đậy nắp.\n\n") and reply.removed == 1
+    assert visible_so_far("Món ngon Source [1].\n\nCách làm:\n1. Ngâm hành 2 ngày.\n", [FK]) == "Món ngon [1].\n\nCách làm:"
+    assert without_shopping_question("Có sẵn hành.\n\nBạn có muốn thêm nguyên liệu nào khác vào danh sách không?") == "Có sẵn hành."
+    assert without_shopping_question("Want me to add them to your list?") == ""

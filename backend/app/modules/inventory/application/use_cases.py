@@ -145,6 +145,10 @@ async def update_entry(
     """Partial update of the fields sent. A manual freshness change is the user's override (rule 1, HITL); every
     state set, or confirmed again on a re-check, is added to the entry's history (UC8)."""
     before = await _owned_entry(entries, household_id, entry_id)
+    if before.status != "active":  # eaten or thrown away: its records stay as they were
+        raise InvalidInput(f"This entry is already {before.status}")
+    if "custom_name" in changes and changes["custom_name"] is None and before.food_item_id is None:
+        raise InvalidInput("A food typed by hand needs a name")
     if changes.get("storage_section_id"):
         await _check_section(storage, household_id, changes["storage_section_id"])
     state = changes.get("freshness_state")

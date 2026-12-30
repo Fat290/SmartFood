@@ -76,6 +76,10 @@ def test_recipe_tool_reads_the_library_by_name_without_allergens() -> None:
     assert box.missing["Canh chua cá lóc"] == ["cá lóc"]  # kept for the shopping button the model may forget
     asyncio.run(box.offer_missing("Nấu canh chua cá lóc nhé."))
     assert box.actions == [{"type": "shopping", "items": ["cá lóc"]}]
+    # The reply names the dish its own way but lists what to buy (2026-12-30, real Gemini: "bánh xèo chay")
+    box.actions.clear()
+    asyncio.run(box.offer_missing("Làm món canh chua chay nhé. Cần mua: cá lóc."))
+    assert box.actions == [{"type": "shopping", "items": ["cá lóc"]}]
     assert "no dish named 'gỏi gà'" in asyncio.run(box.call("suggest_recipes", {"query": "gỏi gà"}))
 
 

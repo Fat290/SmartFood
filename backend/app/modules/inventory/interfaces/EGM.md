@@ -13,7 +13,7 @@ Depends on: app.core.events (publish); app.core.deps (CurrentHouseholdId, Curren
 - GET /catalog/items: 200, active catalogue foods, with optional freshness_supported and category_id filters. No auth. [router.py:list_items]
 - GET /inventory/entries: 200, stock with the most urgent first. Filters: storage_section_id, status (default active), q; paging by limit and offset. Household auth. [router.py:list_entries]
 - POST /inventory/entries: 201, adds a food. 404 for an unknown section or catalogue food; 422 without a name or food id, or without a unit for a non-catalogue food. Household and user auth. [router.py:create_entry]
-- PATCH /inventory/entries/{entry_id}: 200, partial update. 404 for an unknown entry or section; 422 when rechecked is true without a freshness_state. Household and user auth. [router.py:update_entry]
+- PATCH /inventory/entries/{entry_id}: 200, partial update. 404 for an unknown entry or section; 422 when rechecked is true without a freshness_state, the entry is already consumed or discarded, or a food typed by hand would lose its name. Household and user auth. [router.py:update_entry]
 - GET /inventory/entries/{entry_id}/history: 200, states, uses and throw-aways, oldest first. 404 for an unknown entry. Household auth. [router.py:entry_history]
 - DELETE /inventory/entries/{entry_id}: 204, removes an entry added by mistake. 404 for an unknown entry. Household and user auth. [router.py:delete_entry]
 - POST /inventory/entries/{entry_id}/consume: 200, records eating some or all. 404 for an unknown entry; 422 if it is not active or more is used than is left. Household and user auth. [router.py:consume_entry]
@@ -38,6 +38,7 @@ Depends on: app.core.events (publish); app.core.deps (CurrentHouseholdId, Curren
 
 ## Invariants
 - Every quantity in a request must be above 0 and at most 10,000. [schemas.py:MAX_QUANTITY] [schemas.py:EntryCreate] [schemas.py:EntryUpdate] [schemas.py:OutcomeRequest] [schemas.py:ShoppingItemCreate] [schemas.py:ShoppingItemUpdate]
+- An update cannot send null for storage_section_id, quantity or unit (422 "this field cannot be empty"). [schemas.py:EntryUpdate]
 - An update cannot set a quantity to 0. Using food up must go through consume or discard, so the status and log are written. [schemas.py:EntryUpdate] [router.py:consume_entry] [router.py:discard_entry]
 - Text limits: food names 1-100 characters, custom_category at most 40, outcome reason at most 500. [schemas.py:MAX_NAME] [schemas.py:EntryCreate] [schemas.py:OutcomeRequest]
 - The entry list returns 1-500 rows per page (default 500), and the search text is at most 100 characters. [router.py:list_entries]

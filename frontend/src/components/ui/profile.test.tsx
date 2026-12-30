@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsSheet } from "@/components/ui/SettingsSheet";
 import { Who } from "@/components/ui/Who";
+import { isSignedIn, setSignedIn } from "@/lib/auth";
 import * as image from "@/lib/image";
 import { allRoutes, fx } from "@/test/fixtures";
 import { mockApi, renderApp, status } from "@/test/render";
@@ -245,6 +246,37 @@ describe("Ways to sign in", () => {
     expect(screen.queryByRole("button", { name: "Unlink" })).toBeNull();
   });
 
+});
+
+describe("Signing out", () => {
+  afterEach(() => {
+    delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+    vi.unstubAllGlobals();
+  });
+
+  it("stops this browser's reminders first, while the session still allows it", async () => {
+    const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/1", unsubscribe: vi.fn(async () => true) };
+    const registration = { pushManager: { getSubscription: vi.fn(async () => sub) } };
+    Object.defineProperty(navigator, "serviceWorker", { value: { getRegistration: vi.fn(async () => registration) }, configurable: true });
+    vi.stubGlobal("PushManager", class {});
+    vi.stubGlobal("Notification", {});
+    setSignedIn(true);
+    const { user, calls } = await secure({ "POST /notifications/push/unsubscribe": status(204), "POST /auth/logout": status(204) });
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(isSignedIn()).toBe(false));
+    const order = calls.map((c) => c.path).filter((p) => p === "/notifications/push/unsubscribe" || p === "/auth/logout");
+    expect(order).toEqual(["/notifications/push/unsubscribe", "/auth/logout"]);
+    expect(calls.find((c) => c.path === "/notifications/push/unsubscribe")?.body).toEqual({ endpoint: sub.endpoint });
+    expect(sub.unsubscribe).toHaveBeenCalled();
+  });
+
+  it("signs out all the same in a browser without push", async () => {
+    setSignedIn(true);
+    const { user, calls } = await secure({ "POST /auth/logout": status(204) });
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(isSignedIn()).toBe(false));
+    expect(calls.some((c) => c.path === "/notifications/push/unsubscribe")).toBe(false);
+  });
 });
 
 describe("Devices", () => {

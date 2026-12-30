@@ -113,7 +113,8 @@ export function Toaster() {
     if (p.matches(":popover-open")) p.hidePopover();
     if (newest !== undefined) p.showPopover();
   }, [newest, host]);
-  useGSAP(() => void popIn(".toast-in:first-child", {}, { x: 24, y: 0 }), { dependencies: [list[0]?.id], scope: box });
+  // Not before the region is portalled in (host unknown on the first render): a selector with no scope makes GSAP warn
+  useGSAP(() => void (box.current && popIn(".toast-in:first-child", {}, { x: 24, y: 0 })), { dependencies: [list[0]?.id, host], scope: box });
 
   const announce = (text: string) => {
     const doc = document as Document & { ariaNotify?: (text: string) => void };

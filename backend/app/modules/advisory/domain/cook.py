@@ -8,17 +8,14 @@ longer counts as at home. Figures about nutrition never come from the model: a s
 import hashlib
 import re
 import uuid
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
 from app.modules.advisory.domain.recipes import Recipe, Stock, _use_soon, name_key
-from app.modules.advisory.domain.shopping_ideas import UNITS, _allergic
+from app.modules.advisory.domain.shopping_ideas import _allergic
 from app.modules.inventory.domain.shopping import converted
 
-STYLES = ("soup", "stirfry", "braise", "steam", "grill", "salad", "rice_noodle", "other")
-MAX_DISHES = 6
-MAX_STEPS = 12
 MAX_INGREDIENTS = 15
 _NUTRITION = re.compile(r"kcal|calo|protein|chất đạm|vitamin|chất xơ|cholesterol|giảm cân|lose weight|bổ dưỡng|tốt cho sức khỏe|tốt cho sức khoẻ|healthy|nutritious", re.IGNORECASE)
 
@@ -87,54 +84,6 @@ def usable(stock: list[Stock]) -> list[Stock]:
 
 def harmful(dish: Dish, allergies: list[str]) -> bool:
     return _allergic(dish.name, allergies) or any(_allergic(i.label, allergies) for i in dish.ingredients)
-
-
-def clean(raw: list[Dish], shown: list[Stock], allergies: list[str], avoid: set[str], limit: int = MAX_DISHES, from_kitchen: bool = True) -> list[Dish]:
-    """At most `limit` dishes the app may show, in the model's order. `shown` is the numbered list the model saw: an
-    ingredient pointing outside it (or at food that is not there) becomes one to buy. `from_kitchen`: a dish must use
-    something from the kitchen (the week menu also takes dishes to shop for)."""
-    allowed = {s.entry_id for s in shown if s.freshness != "Rotten"}
-    seen = {a.strip().lower() for a in avoid}
-    out: list[Dish] = []
-    for d in raw:
-        name = d.name.strip()[:120]
-        ingredients = [
-            replace(
-                i,
-                label=i.label.strip()[:80],
-                entry_id=i.entry_id if i.entry_id in allowed else None,
-                unit=i.unit if i.unit in UNITS else None,
-                quantity=i.quantity.quantize(Decimal("0.01")) if i.quantity and i.quantity > 0 else None,
-                grams=min(max(float(i.grams), 0), 2000),
-            )
-            for i in d.ingredients[:MAX_INGREDIENTS]
-            if i.label.strip()
-        ]
-        if (
-            not name
-            or name.lower() in seen
-            or not ingredients
-            or (from_kitchen and not any(i.entry_id for i in ingredients))
-            or harmful(replace(d, ingredients=ingredients), allergies)
-        ):
-            continue
-        seen.add(name.lower())
-        summary = d.summary.strip()[:200]
-        out.append(
-            replace(
-                d,
-                name=name,
-                style=d.style if d.style in STYLES else "other",
-                minutes=min(max(d.minutes, 5), 240),
-                servings=min(max(d.servings, 1), 12),
-                summary="" if _NUTRITION.search(summary) else summary,
-                ingredients=ingredients,
-                steps=[s.strip()[:400] for s in d.steps[:MAX_STEPS] if s.strip()],
-            )
-        )
-        if len(out) == limit:
-            break
-    return out
 
 
 def from_recipe(r: Recipe) -> Dish:

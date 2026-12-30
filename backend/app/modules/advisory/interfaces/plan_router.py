@@ -1,13 +1,13 @@
 """The kitchen's week menu (user decision 2026-12-12): breakfast, lunch and dinner, shared by every member. Dishes come
-from the user's own (Cook tab), the ones they logged in Meals, a name typed in, or the AI; "arrange for me" fills the
-free meals by code and asks the AI only for what is missing. Which food a meal may use is domain/plan.py's business."""
+from the user's own (Cook tab), the ones they logged in Meals, a name typed in, or the recipe library; "arrange for me" fills the
+free meals by code, from the user's dishes and then the recipe library. Which food a meal may use is domain/plan.py's business."""
 
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
-from fastapi import APIRouter, Header, Query, status
+from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 
@@ -17,11 +17,10 @@ from app.core.exceptions import (
     Conflict,
     InvalidInput,
     NotFound,
-    TooManyRequests,
-    Unavailable,
 )
 from app.modules.advisory.domain import cook, meals, plan
-from app.modules.advisory.infrastructure.cook_ai import ONE, WEEK
+from app.modules.advisory.domain.recipes import browse
+from app.modules.advisory.domain.shopping_ideas import _allergic
 from app.modules.advisory.infrastructure.cook_repository import SqlCookRepository, _dish
 from app.modules.advisory.infrastructure.meal_repository import SqlMealRepository
 from app.modules.advisory.infrastructure.models import MealLog, PlannedMeal
@@ -30,13 +29,11 @@ from app.modules.advisory.infrastructure.plan_repository import (
     kitchen_of,
     meal_of,
 )
-from app.modules.advisory.interfaces import cook_router
+from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.advisory.interfaces.cook_router import (
     CookIngredientRead,
     Style,
-    ask_ai,
     ingredient_read,
-    with_usda,
 )
 from app.modules.advisory.interfaces.meal_schemas import MealIngredientIn
 from app.modules.advisory.interfaces.meals_router import add_meal
@@ -49,10 +46,13 @@ from app.modules.inventory.infrastructure.repository import SqlEntryRepository
 router = APIRouter(prefix="/cook", tags=["cook"])
 
 MAX_DAYS = 42  # a month's grid of weeks
-MAX_MEALS = 14  # dishes asked of the AI at once
-AI_MINUTES = 60
+MEAL_MINUTES = 60  # longest library dish the menu proposes for a meal
+LIBRARY_PICKS = 200  # library recipes weighed for the free meals, the best fits first
 PlanSlot = Literal["breakfast", "lunch", "dinner"]
 Servings = Annotated[int, Field(ge=1, le=12, description="People to cook for")]
+
+
+TOOLS = "Tools for this meal (use no other)"
 
 
 class Allergic(Conflict):
@@ -99,7 +99,6 @@ class PlanRead(BaseModel):
 class ArrangedRead(PlanRead):
     filled: int = Field(..., description="Meals filled")
     empty: int = Field(..., description="Meals still free")
-    ai: Literal["not_needed", "used", "failed", "unavailable"] = Field(..., description="Whether the AI made up for missing dishes")
 
 
 class PlanPut(BaseModel):
@@ -131,7 +130,7 @@ class ArrangeRequest(BaseModel):
     servings: Servings = 2
 
 
-class AiDishRequest(BaseModel):
+class PickDishRequest(BaseModel):
     servings: Servings = 2
     entry_id: uuid.UUID | None = Field(None, description="Kitchen food the dish should use")
 
@@ -229,7 +228,7 @@ async def _everyone(session: SessionDep, household_id: uuid.UUID, user_id: uuid.
 
     tools: list[str] = list(kitchen.equipment)
     return (
-        {"Tools for this meal (use no other)": tools, "Kind of dish wanted this time": [], "Diet rules": union([p.diet for p in profiles.values()]), "Usual tastes": mine.tastes},
+        {TOOLS: tools, "Kind of dish wanted this time": [], "Diet rules": union([p.diet for p in profiles.values()]), "Usual tastes": mine.tastes},
         union([p.allergies for p in profiles.values()]),
     )
 
@@ -289,12 +288,12 @@ async def _put(session: SessionDep, household_id: uuid.UUID, user_id: uuid.UUID,
     return await _plan(session, household_id, user_id, *_week(slot[0]))
 
 
-@router.post("/plan/{day}/{slot}/ai", response_model=PlanRead)
-async def ask_one_dish(
-    day: date, slot: PlanSlot, body: AiDishRequest, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId,
-    accept_language: str | None = Header(None),
+@router.post("/plan/{day}/{slot}/pick", response_model=PlanRead)
+async def pick_one_dish(
+    day: date, slot: PlanSlot, body: PickDishRequest, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId
 ) -> PlanRead:  # fmt: skip
-    """One AI dish for a meal, from the food still free that day, in place of the one there. Returns that week."""
+    """One library recipe for a meal, in place of the one there (user decision 2026-12-30, in place of a dish the AI
+    wrote): the best fit for the food still free that day, one using the food asked for when one is. Returns that week."""
     _not_past(day)
     today = date.today()
     offset = (day - today).days
@@ -307,16 +306,26 @@ async def ask_one_dish(
     if body.entry_id and wanted is None:
         raise InvalidInput("That food cannot go on this meal")
     profile, allergies = await _everyone(session, household_id, user_id)
-    task = ONE.format(meal=slot, servings=body.servings, focus=f" and uses {wanted.name}" if wanted else "")
-    raw, shown = await ask_ai(session, user_id, task, free, body.servings, AI_MINUTES, [m.dish.name for m in planned], accept_language, profile, allergies)
-    found = cook.clean(raw, shown, allergies, {m.dish.name for m in planned}, limit=1, from_kitchen=False)
+    library = await _library(session, kitchen, profile, allergies, body.servings)
+    if wanted:
+        library = [d for d in library if any(c.entry_id == wanted.entry_id for c in cook.check(d, free, offset))]
+    found = plan.fill([(day, slot)], library[:LIBRARY_PICKS], kitchen, left, {m.dish.name for m in others}, today, strict=False)
     if not found:
-        raise Unavailable("The AI could not suggest dishes now; try again")
-    return await _put(session, household_id, user_id, (day, slot), (await with_usda(session, found))[0])
+        raise NotFound("No recipe in the library fits this meal")
+    return await _put(session, household_id, user_id, (day, slot), found[(day, slot)])
+
+
+async def _library(session: SessionDep, kitchen: cook.Kitchen, profile: dict[str, list[str]], allergies: list[str], servings: int) -> list[cook.Dish]:
+    """Library recipes that fit the kitchen's tools, the meal's time and nobody's allergies, the best fits first."""
+    found = browse(
+        await SqlAdvisoryRepository(session).recipes(), kitchen.stock, query="", equipment=set(profile[TOOLS]), styles=set(),
+        max_minutes=MEAL_MINUTES, vietnamese=False, allergic=lambda name: _allergic(name, allergies),
+    )  # fmt: skip
+    return [plan.scaled(cook.from_recipe(f.recipe), servings) for f in found]
 
 
 def _free(kitchen: cook.Kitchen, left: dict[uuid.UUID, Decimal], offset: int) -> cook.Kitchen:
-    """What the AI may use for a meal `offset` days away: not taken by other meals, not past its date by then."""
+    """What a meal `offset` days away may use: not taken by other meals, not past its date by then."""
     stock = [
         s
         for s in kitchen.stock
@@ -326,11 +335,10 @@ def _free(kitchen: cook.Kitchen, left: dict[uuid.UUID, Decimal], offset: int) ->
 
 
 @router.post("/plan/arrange", response_model=ArrangedRead)
-async def arrange(
-    body: ArrangeRequest, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId, accept_language: str | None = Header(None)
-) -> ArrangedRead:
-    """Fill the free meals: the user's own dishes first (food to use soon today, food with a date before it), then one
-    AI call for the meals still free. Meals already there are left alone, and a failed AI call keeps what was filled."""
+async def arrange(body: ArrangeRequest, session: SessionDep, household_id: CurrentHouseholdId, user_id: CurrentUserId) -> ArrangedRead:
+    """Fill the free meals: the user's own dishes first (food to use soon today, food with a date before it), then
+    recipes of the library that fit the kitchen's tools and nobody's allergies (user decision 2026-12-30, in place of
+    dishes the AI wrote). By code only. Meals already there are left alone."""
     if body.end < body.start or (body.end - body.start).days >= 7:
         raise InvalidInput("Pick a range of 1 to 7 days")
     now = datetime.now()
@@ -344,29 +352,16 @@ async def arrange(
     mine = [plan.scaled(d, body.servings) for d in await SqlCookRepository(session).all(user_id) if not cook.harmful(d, allergies)]
     names = {m.dish.name for m in planned}
     filled = plan.fill(free, mine, kitchen, left, names, today)
-    missing = [s for s in free if s not in filled][:MAX_MEALS]
-    ai: Literal["not_needed", "used", "failed", "unavailable"] = "not_needed"
+    missing = [s for s in free if s not in filled]
     if missing:
-        names |= {d.name for d in filled.values()}
-        breakfasts = sum(slot == "breakfast" for _, slot in missing)
-        task = WEEK.format(count=len(missing), servings=body.servings, breakfasts=breakfasts, mains=len(missing) - breakfasts)
-        try:
-            raw, shown = await ask_ai(
-                session, user_id, task, _free(kitchen, left, (missing[0][0] - today).days), body.servings, AI_MINUTES, sorted(names), accept_language, profile, allergies
-            )  # fmt: skip
-            made = await with_usda(session, cook.clean(raw, shown, allergies, names, limit=len(missing), from_kitchen=False))
-            filled |= plan.fill(missing, made, kitchen, left, names, today, strict=False)
-            ai = "used"
-        except (Unavailable, TooManyRequests):
-            if not filled:
-                raise
-            ai = "failed" if cook_router.get_cook_writer() else "unavailable"
+        library = (await _library(session, kitchen, profile, allergies, body.servings))[:LIBRARY_PICKS]
+        filled |= plan.fill(missing, library, kitchen, left, names | {d.name for d in filled.values()}, today, strict=False)
     added = await repo.add_free(user_id, filled)
     await repo.commit()
     if added:
         events.publish(household_id, user_id, "plan", "arranged", count=added)
     week = await _plan(session, household_id, user_id, body.start, body.end)
-    return ArrangedRead(meals=week.meals, unplanned=week.unplanned, filled=added, empty=len(free) - added, ai=ai)
+    return ArrangedRead(meals=week.meals, unplanned=week.unplanned, filled=added, empty=len(free) - added)
 
 
 @router.patch("/plan/{meal_id}", response_model=PlanRead)

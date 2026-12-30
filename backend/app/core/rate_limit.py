@@ -23,17 +23,45 @@ class Limit:
         self.message = message
         self._hits: dict[str, tuple[float, int]] = {}  # key -> (window start, hits in it)
 
-    def hit(self, key: str) -> None:
-        """Count one request for `key`, or raise 429 when its window is already full."""
-        now = time.monotonic()
+    def _window(self, key: str, now: float) -> tuple[float, int]:
         start, n = self._hits.get(key, (now, 0))
-        if now - start >= self.window:
-            start, n = now, 0
-        if n >= self.max_hits:
+        return (now, 0) if now - start >= self.window else (start, n)
+
+    def check(self, key: str, cost: int = 1) -> None:
+        """Raise 429 when `cost` more requests for `key` would not fit in its window; counts nothing."""
+        if self._window(key, time.monotonic())[1] + cost > self.max_hits:
             raise TooManyRequests(self.message)
-        self._hits[key] = (start, n + 1)
+
+    def hit(self, key: str, cost: int = 1) -> None:
+        """Count `cost` requests for `key`, or raise 429 when they would not fit in its window."""
+        now = time.monotonic()
+        start, n = self._window(key, now)
+        if n + cost > self.max_hits:
+            raise TooManyRequests(self.message)
+        self._hits[key] = (start, n + cost)
         if len(self._hits) > _MAX_KEYS:  # forget finished windows, so the dict cannot grow without bound
             self._hits = {k: v for k, v in self._hits.items() if now - v[0] < self.window}
+
+
+def check_all(*uses: tuple[Limit, str, int]) -> None:
+    """Raise 429 when any of these (limit, key, cost) is full; counts nothing. Before work that costs before it counts."""
+    for limit, key, cost in uses:
+        limit.check(key, cost)
+
+
+def spend(*uses: tuple[Limit, str, int]) -> None:
+    """Count one request against several limits (limit, key, cost), or against none when any is full: a 429 from the
+    server-wide limit does not use up the user's own. No await in between, so no other request runs in the middle."""
+    check_all(*uses)
+    for limit, key, cost in uses:
+        limit.hit(key, cost)
+
+
+# Every Gemini request of the whole server per 24 h, whatever feature makes it: the per-feature limits alone add up to
+# more than the free tier's 500 a day. A chat message counts CHAT_CALLS: up to 3 tool rounds and the answer
+# (advisory/infrastructure/assistant_ai.py MAX_ROUNDS); most take 2, the summary of older turns sometimes one more
+AI_CALLS = Limit(settings.ai_server_daily_limit, 24 * 3600, "The app has used today's AI requests for everyone; try again tomorrow")
+CHAT_CALLS = 4
 
 
 # Per client IP and minute, on top of the per-user daily quotas above (uvicorn takes the IP from X-Forwarded-For
@@ -41,8 +69,8 @@ class Limit:
 _AUTH_PATHS = {"/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/google"}
 # Counted apart from signing in: whoever gets here has usually just spent those tries on a wrong password
 _RESET_PATHS = {"/api/v1/auth/forgot-password", "/api/v1/auth/reset-password"}
-# The model calls: a photo analysis, a recipe ranking over the whole stock, an assistant reply (Gemini)
-_HEAVY = re.compile(r"^/api/v1/(vision/scans|meals/analyze|recipes/(suggest|plan)|assistant/conversations/[^/]+/messages)$")
+# The model calls (Gemini): a photo analysis, a dish photo, the cook picks, the shopping ideas, an assistant reply
+_HEAVY = re.compile(r"^/api/v1/(vision/scans|meals/analyze|cook/picks|shopping/ideas|assistant/conversations/[^/]+/messages)$")
 
 
 def bucket(method: str, path: str) -> str | None:

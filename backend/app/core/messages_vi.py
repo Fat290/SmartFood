@@ -39,6 +39,7 @@ EXACT = {
     "Past days can only be looked at": "Ngày đã qua chỉ xem được, không sửa được",
     "Quantity must be more than 0": "Số lượng phải lớn hơn 0",
     "Reading dish photos needs the AI model, which is not set up on this server": "Máy chủ này chưa bật AI đọc ảnh món ăn",
+    "No recipe in the library fits this meal": "Thư viện chưa có món nào hợp với bữa này",
     "Recipe not found": "Không tìm thấy công thức",
     "Remove the Google account linked now first": "Hãy gỡ tài khoản Google đang liên kết trước",
     "Remove the other members before you leave your kitchen": "Hãy xoá các thành viên khác trước khi rời bếp",
@@ -53,6 +54,11 @@ EXACT = {
     "The AI is busy right now; try again in a moment": "AI đang bận, thử lại sau chút nhé",
     "The AI model has reached its usage limit. Try again later": "AI đã hết lượt, thử lại sau nhé",
     "The AI model is busy right now. Try again in a minute": "AI đang bận, thử lại sau một phút nhé",
+    # why a shopping scan failed (`recognition/application/use_cases.py`, stored on the scan)
+    "The AI model has reached its usage limit. Try again later, or add billing to the Gemini key": "AI đã hết lượt, thử lại sau nhé",
+    "The AI model is overloaded right now. Try again in a minute": "AI đang quá tải, thử lại sau một phút nhé",
+    "The analysis took too long. Try again, or with a smaller photo": "Phân tích lâu quá, thử lại hoặc dùng ảnh nhỏ hơn nhé",
+    "The server restarted during the analysis. Try again": "Máy chủ vừa khởi động lại giữa lúc phân tích, thử lại nhé",
     "The demo account is shared by everyone who tries the app": "Tài khoản demo dùng chung cho mọi người nên không đổi được",
     "The demo account is shared by everyone who tries the app and cannot be deleted": "Tài khoản demo dùng chung cho mọi người nên không xoá được",
     "The demo account is shared by everyone who tries the app and keeps its password": "Tài khoản demo dùng chung cho mọi người nên không đổi mật khẩu được",
@@ -95,6 +101,10 @@ EXACT = {
     "Too many password resets from this network; wait a minute": "Đặt lại mật khẩu quá nhiều lần, đợi một phút nhé",
     "Too many AI requests from this network; wait a minute": "Gọi AI quá nhiều lần, đợi một phút nhé",
     "Too many requests from this network; wait a minute": "Thao tác quá nhanh, đợi một phút nhé",
+    "A food typed by hand needs a name": "Món nhập tay cần có tên",
+    "Too many sign-in attempts for this email; wait 15 minutes": "Đăng nhập email này quá nhiều lần, đợi 15 phút nhé",
+    "Too many wrong passwords for this email; wait an hour": "Email này bị nhập sai mật khẩu quá nhiều lần, đợi một tiếng nhé",
+    "The app has used today's AI requests for everyone; try again tomorrow": "Hôm nay app đã dùng hết lượt AI chung, mai thử lại nhé",
 }
 
 # Messages with a name or a number in them: the English pattern and its Vietnamese form ({0}, {1} are the groups)

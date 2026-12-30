@@ -8,6 +8,7 @@ from typing import Any, Protocol
 
 from app.core import gemini
 from app.core.exceptions import NotFound, TooManyRequests, Unavailable
+from app.core.rate_limit import AI_CALLS, Limit, spend
 from app.modules.advisory.domain.shopping_ideas import Idea, clean, context_text
 from app.modules.advisory.infrastructure.ideas_repository import SqlIdeaRepository
 from app.modules.inventory.application import shopping as shopping_cases
@@ -16,6 +17,10 @@ from app.modules.inventory.domain.repositories import (
     CatalogRepository,
     ShoppingRepository,
 )
+
+# The model calls behind "once a day": the stored batch alone let a batch that code filtered down to nothing, or N
+# requests at once, each call the model again. 3, so a failed call can be tried again
+ASKS = Limit(3, 24 * 3600, "You have had today's ideas; ask again tomorrow")
 
 
 class IdeaWriter(Protocol):
@@ -46,6 +51,7 @@ async def ask_ideas(
         raise Unavailable("AI ideas are not set up on this server")
     if await ideas.asked_on(user_id, today):
         raise TooManyRequests("You have had today's ideas; ask again tomorrow")
+    spend((ASKS, str(user_id), 1), (AI_CALLS, "all", 1))
     try:
         raw = await writer.ideas(context_text(profile, stock, finished, missing, dishes), int(profile.get("household_size") or 2), language)
     except Exception as exc:

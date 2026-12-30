@@ -5,6 +5,7 @@ os.environ["ENV"] = "test"
 # Never a real mailbox, whatever .env says: the codes are caught by the `mails` fixture below
 os.environ["SMTP_USER"] = os.environ["SMTP_PASSWORD"] = ""
 os.environ["REGISTER_HOURLY_LIMIT"] = "1000"  # the suite registers many throw-away accounts from one address
+os.environ["AI_SERVER_DAILY_LIMIT"] = "100000"  # every scan, dish photo and chat of the suite counts against it
 # The suite sends hundreds of requests a minute from one address; tests/test_limits.py checks the limits themselves
 for _name in ("RATE_LIMIT_AUTH_PER_MINUTE", "RATE_LIMIT_HEAVY_PER_MINUTE", "RATE_LIMIT_DEFAULT_PER_MINUTE"):
     os.environ[_name] = "100000"

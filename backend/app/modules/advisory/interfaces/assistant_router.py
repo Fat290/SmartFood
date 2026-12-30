@@ -17,7 +17,7 @@ from app.core.deps import (
     SessionDep,
 )
 from app.core.exceptions import NotFound
-from app.core.rate_limit import Limit
+from app.core.rate_limit import AI_CALLS, CHAT_CALLS, Limit, spend
 from app.modules.advisory.application import assistant
 from app.modules.advisory.infrastructure import ai, foodkeeper
 from app.modules.advisory.infrastructure.assistant_ai import (
@@ -74,8 +74,7 @@ OwnedConversation = Annotated[uuid.UUID, Depends(_owned)]
 
 
 async def _quota(user_id: CurrentUserId) -> None:
-    MESSAGES.hit(str(user_id))
-    SERVER_MESSAGES.hit("all")  # after the user's own limit, so one user's spam does not use up everyone's
+    spend((MESSAGES, str(user_id), 1), (SERVER_MESSAGES, "all", 1), (AI_CALLS, "all", CHAT_CALLS))
 
 
 @router.get("/conversations", response_model=list[ConversationRead])

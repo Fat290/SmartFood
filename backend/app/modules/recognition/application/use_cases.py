@@ -52,8 +52,13 @@ async def run_scan(scans: ScanRepository, inference: VisionInference, scan_id: u
     await scans.commit()
     try:
         found = await analysis
-    except Exception as exc:  # any model or network failure ends the job as `failed`, never silently
+        version = await scans.model_version(inference.model, inference.task_type)
+        await scans.save_results(scan_id, version, found)
+        await scans.set_status(scan_id, "done")
+        await scans.commit()
+    except Exception as exc:  # any model, network or storing failure ends the job as `failed`, never stuck in processing
         log.exception("Scan %s failed in %s", scan_id, inference.model)
+        await scans.rollback()  # drops results stored halfway
         reason = (
             "The AI model has reached its usage limit. Try again later, or add billing to the Gemini key"
             if is_rate_limited(exc)
@@ -65,11 +70,17 @@ async def run_scan(scans: ScanRepository, inference: VisionInference, scan_id: u
         )
         await scans.set_status(scan_id, "failed", reason)
         await scans.commit()
-        return
-    version = await scans.model_version(inference.model, inference.task_type)
-    await scans.save_results(scan_id, version, found)
-    await scans.set_status(scan_id, "done")
+
+
+INTERRUPTED = "The server restarted during the analysis. Try again"
+
+
+async def fail_interrupted(scans: ScanRepository) -> int:
+    """At start-up: a scan still pending or processing lost its job with the old process (a deploy, a reload), so it
+    would wait forever. One backend process only (as `core/events.py`): with several, this would fail live jobs."""
+    count = await scans.fail_unfinished(INTERRUPTED)
     await scans.commit()
+    return count
 
 
 async def get_scan(scans: ScanRepository, user_id: uuid.UUID, scan_id: uuid.UUID) -> Scan:
@@ -125,7 +136,8 @@ async def confirm_scan(
             if ai.is_confirmed or assessment_id in seen:
                 raise Conflict(f"{ai.name} from this scan is already stored")
             seen.add(assessment_id)
-            await scans.confirm(user_id, ai.assessment_id, (ai.name, ai.freshness), (item.name, item.freshness))
+            if not await scans.confirm(user_id, ai.assessment_id, (ai.name, ai.freshness), (item.name, item.freshness)):
+                raise Conflict(f"{ai.name} from this scan is already stored")  # a second tap, or another tab, came first
             if rules.is_correction(ai.name, ai.freshness, item.name, item.freshness):
                 corrected.append((ai.detection_id, ai.box))
         created.append(await create_entry(entries, storage, catalog, household_id, user_id, _new_entry(item, scan.image_url), commit=False))

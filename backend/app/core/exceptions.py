@@ -101,6 +101,7 @@ _MESSAGES: dict[str, tuple[str, str]] = {
 _VALUE_ERRORS_VI = {
     "the password cannot start or end with a space": "Mật khẩu không được bắt đầu hoặc kết thúc bằng khoảng trắng",
     "the birth year is in the future": "Năm sinh không thể ở tương lai",
+    "this field cannot be empty": "Không được để trống",
 }
 
 

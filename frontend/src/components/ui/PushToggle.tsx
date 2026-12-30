@@ -8,6 +8,7 @@ import {
   notificationsSubscribeMutation,
   notificationsUnsubscribeMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
+import { notificationsUnsubscribe } from "@/lib/api/generated/sdk.gen";
 import { errorText } from "@/lib/auth";
 import { isIos, standalone } from "@/lib/pwa";
 
@@ -31,6 +32,16 @@ const bodyOf = (s: PushSubscription) => {
 const sameKey = (a: ArrayBuffer | null, b: Uint8Array) => !!a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i]);
 
 const supported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+/** Signing out: this browser stops getting the account's reminders, which name its food (on a shared computer the next
+ * person would see them). Call it while still signed in; any failure is left behind, signing out goes on. */
+export async function dropPush() {
+  if (!supported()) return;
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (!sub) return;
+  await notificationsUnsubscribe({ body: { endpoint: sub.endpoint } }).catch(() => undefined);
+  await sub.unsubscribe();
+}
 
 /** UC4 Web Push for this browser: reminders arrive as phone notifications even with the app closed. */
 export function PushToggle() {

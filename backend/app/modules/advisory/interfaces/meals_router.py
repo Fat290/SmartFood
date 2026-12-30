@@ -21,7 +21,7 @@ from app.core.exceptions import (
     Unavailable,
 )
 from app.core.gemini import is_overloaded, is_rate_limited
-from app.core.rate_limit import Limit
+from app.core.rate_limit import AI_CALLS, Limit, check_all, spend
 from app.modules.advisory.domain import meals
 from app.modules.advisory.infrastructure import meal_ai
 from app.modules.advisory.infrastructure.assistant_repository import (
@@ -80,12 +80,13 @@ async def analyze_meal(
     reader = meal_ai.get_dish_reader()
     if reader is None:
         raise Unavailable("Reading dish photos needs the AI model, which is not set up on this server")
-    MEALS.hit(str(user_id))
-    SERVER_MEALS.hit("all")
+    uses = ((MEALS, str(user_id), 1), (SERVER_MEALS, "all", 1), (AI_CALLS, "all", 1))
+    check_all(*uses)  # refused before seconds of decoding
     data = await file.read(settings.scan_max_bytes + 1)
     if len(data) > settings.scan_max_bytes:
         raise PayloadTooLarge("The photo is larger than 10 MB")
     image, _ = await asyncio.to_thread(clean_image, data)  # EXIF out before the photo leaves the server
+    spend(*uses)  # a file that is not a photo used up no read
     try:
         guess = await asyncio.wait_for(reader.read(image), timeout=settings.inference_timeout_seconds)
     except Exception as exc:

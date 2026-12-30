@@ -547,6 +547,10 @@ describe("Sheets", () => {
     renderApp(<WasteReport open onClose={() => {}} />);
     const dialog = (await screen.findAllByRole("dialog"))[0];
     await act(async () => {});
+    // Each bar grows to its own share (data-size), never to a half-grown width left by an earlier run
+    const fruit = [...(await within(dialog).findByText("Fruit")).parentElement!.querySelectorAll<HTMLElement>(".bar-x")];
+    const most = Math.max(...fx.report.by_category.map((c) => c.used + c.discarded));
+    expect(fruit.map((b) => b.dataset.size)).toEqual([`${(2 / most) * 100}%`, `${(3 / most) * 100}%`]);
     await sweep(dialog, /close/i);
   });
 

@@ -5,13 +5,16 @@ from datetime import date, timedelta
 
 import httpx
 import pytest
+import requests
 
+from app.core.config import settings
 from app.core.db import SessionLocal
 from app.modules.advisory.application import use_cases
 from app.modules.advisory.domain import notifications
 from app.modules.advisory.infrastructure import scheduler
 from app.modules.advisory.infrastructure.repository import SqlAdvisoryRepository
 from app.modules.inventory.infrastructure.repository import SqlEntryRepository
+from app.modules.notification.infrastructure import push
 from tests.accounts import delete_accounts, sign_up
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
@@ -128,3 +131,55 @@ def test_midnight_tells_only_what_reached_its_day() -> None:
     assert reached(None, 2) and reached("Fresh", 0)  # two days before, and the day itself
     assert not reached(None, 1) and not reached(None, -1) and not reached(None, None)  # the daily hour's business
     assert not reached("Rotten", 0)  # told when the state was set
+
+
+async def test_one_unreachable_device_stops_no_push(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """A network error is not a WebPushException: it is logged and the next device still gets the push. The newest
+    MAX_DEVICES subscriptions of a user stay."""
+    email = f"p-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await sign_up(client, {"full_name": "Pu", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        user_id = uuid.UUID(r.json()["user"]["id"])
+        endpoints = [f"https://fcm.googleapis.com/fcm/send/{i}-{uuid.uuid4().hex}" for i in range(push.MAX_DEVICES + 2)]
+        for e in endpoints:
+            assert (await client.post("/notifications/push/subscriptions", headers=auth, json={"endpoint": e, "keys": KEYS})).status_code == 204
+        assert (await client.get("/notifications/push", headers=auth)).json()["devices"] == push.MAX_DEVICES
+
+        sent: list[str] = []
+
+        def webpush(subscription_info: dict[str, object], **_: object) -> None:
+            if not sent:
+                sent.append("down")
+                raise requests.ConnectionError("Name or service not known")
+            sent.append(str(subscription_info["endpoint"]))
+
+        monkeypatch.setattr(settings, "vapid_public_key", "public")
+        monkeypatch.setattr(settings, "vapid_private_key", "private")
+        monkeypatch.setattr(push, "webpush", webpush)
+        async with SessionLocal() as s:
+            await push.WebPushSender(s)(user_id, {"en": "Milk expires tomorrow", "vi": "Milk hết hạn ngày mai"})
+        assert sent[0] == "down" and len(sent) == push.MAX_DEVICES  # every other device still got it
+        assert set(sent[1:]) <= set(endpoints[2:])  # the two oldest were dropped
+    finally:
+        await delete_accounts(email)
+
+
+async def test_one_failing_user_does_not_stop_the_hourly_reminders(monkeypatch: pytest.MonkeyPatch) -> None:
+    broken, fine, kitchen = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    async def members(*_: object) -> list[tuple[uuid.UUID, uuid.UUID, int, int]]:
+        return [(broken, kitchen, 1, 0), (fine, kitchen, 1, 0)]
+
+    async def generate(advisory: object, entries: object, user_id: uuid.UUID, *_: object, **__: object) -> list[str]:
+        if user_id == broken:
+            raise requests.Timeout("push service did not answer")
+        return ["Milk expires tomorrow"]
+
+    async def no_menu(*_: object) -> dict[uuid.UUID, object]:
+        return {}
+
+    monkeypatch.setattr(SqlAdvisoryRepository, "members", members)
+    monkeypatch.setattr(scheduler.use_cases, "generate_notifications", generate)
+    monkeypatch.setattr(scheduler, "meals_of_food", no_menu)
+    assert await scheduler.raise_reminders() == 1  # the user after the failing one was still reminded

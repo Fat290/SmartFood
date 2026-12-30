@@ -37,13 +37,17 @@ async def raise_reminders() -> int:
         )
         planned: dict[uuid.UUID, dict[uuid.UUID, Meal]] = {}  # per kitchen: its members share one menu
         for user_id, household_id, days_before, hour in await advisory.members():
-            if household_id not in planned:
-                planned[household_id] = await meals_of_food(session, household_id)
-            total += len(
-                await use_cases.generate_notifications(
-                    advisory, entries, user_id, household_id, now.date(), push, days_before, reached_today=now.hour < hour, planned=planned[household_id]
+            try:
+                if household_id not in planned:
+                    planned[household_id] = await meals_of_food(session, household_id)
+                total += len(
+                    await use_cases.generate_notifications(
+                        advisory, entries, user_id, household_id, now.date(), push, days_before, reached_today=now.hour < hour, planned=planned[household_id]
+                    )
                 )
-            )
+            except Exception:  # one person's failure must not cost everyone after them this hour's reminders
+                log.exception("Reminders failed for user %s", user_id)
+                await session.rollback()
     log.info("Raised %d reminders", total)
     return total
 

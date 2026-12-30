@@ -21,7 +21,8 @@ Depends on: app.core.db (Base, UUIDPk, created_at, one_of); app.core.config (set
 - remove deletes only when both the user id and the endpoint match, so a user cannot remove another user's device. [push.py:SqlPushSubscriptions.remove]
 - Push is off unless both VAPID keys are set. The sender then returns without doing anything. [push.py:enabled] `[push.py:WebPushSender.__call__]`
 - A 403, 404 or 410 answer from the push service deletes that subscription. Other WebPushException failures are logged and the remaining devices are still tried. `[push.py:WebPushSender.__call__]`
-- Only WebPushException is caught. Any other error, such as a network error raised by the HTTP client, leaves the sender and skips the remaining devices. `[push.py:WebPushSender.__call__]`
+- A network error of the HTTP client (requests.RequestException: DNS, timeout, refused) is logged too, and the remaining devices are still tried. `[push.py:WebPushSender.__call__]`
+- save keeps the newest MAX_DEVICES (10) subscriptions of the user and deletes older ones, so a script cannot make every reminder fan out to thousands of endpoints. [push.py:MAX_DEVICES] [push.py:SqlPushSubscriptions.save]
 - message must contain the key en; it is used as the body. All languages are sent together in texts. `[push.py:WebPushSender.__call__]`
 - Devices are sent to one after another. Each message lives 12 hours at the push service and each request has a 10 second timeout. `[push.py:WebPushSender.__call__]`
 

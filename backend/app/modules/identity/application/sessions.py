@@ -98,10 +98,14 @@ async def account_of(users: UserRepository, identities: IdentityRepository, emai
 
 
 async def new_reset_code(users: UserRepository, identities: IdentityRepository, sessions: SessionRepository, email: str) -> str | None:
-    """A 6-digit code to send to this address; None when no mail should go out (no such account, or the demo account
-    everyone shares). The caller answers the same either way."""
+    """A 6-digit code to send to this address; None when no mail should go out (no such account, the demo account
+    everyone shares, or a code for a sign-up or a Settings change still open: anyone may ask for a reset, and it would
+    void that code). The caller answers the same either way."""
     user = await account_of(users, identities, email.lower())
     if user is None or user.email == settings.demo_user_email:
+        return None
+    waiting = await sessions.get_code(user.id)
+    if waiting and waiting.purpose != "reset" and waiting.is_open(datetime.now(UTC)):
         return None
     return await new_code(sessions, user.id, "reset")
 

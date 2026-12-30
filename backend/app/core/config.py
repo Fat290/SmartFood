@@ -48,10 +48,12 @@ class Settings(BaseSettings):
     scan_daily_limit: int = 30
     chat_daily_limit: int = 50  # kitchen assistant messages; one message can take several model calls (tools)
     meal_daily_limit: int = 30  # dish photos read by Gemini for the meal log, per user per 24 h
-    # Whole server per 24 h: new accounts would otherwise multiply the per-user limits above (a chat message is 2-3
-    # Gemini requests, so the defaults stay under the free tier's 500 a day; raise them with billing)
+    # Whole server per 24 h: new accounts would otherwise multiply the per-user limits above. Together they exceed the
+    # free tier's 500 a day (dish photos share the scans' number), so AI_SERVER_DAILY_LIMIT caps them all; raise with billing
     scan_server_daily_limit: int = 200
     chat_server_daily_limit: int = 100
+    # All Gemini requests of the server per 24 h, on top of the limits above (app/core/rate_limit.py AI_CALLS)
+    ai_server_daily_limit: int = 450
     register_hourly_limit: int = 5  # new accounts per client IP an hour (behind Caddy: set FORWARDED_ALLOW_IPS)
     # Requests per client IP a minute (app/core/rate_limit.py): sign-in / register, the AI calls, everything else
     rate_limit_auth_per_minute: int = 5

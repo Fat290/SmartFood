@@ -153,6 +153,28 @@ async def test_shopping_flow_report_and_barcode(client: httpx.AsyncClient, monke
         await delete_accounts(email)
 
 
+async def test_ideas_filtered_to_nothing_still_use_the_day(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """Every idea an allergen: nothing is stored, so the stored batch cannot say "asked today"; the model is still called
+    at most 3 times a day (a failed call may be tried again)."""
+    email = f"i-{uuid.uuid4().hex[:10]}@example.com"
+    asked: list[str] = []
+
+    class OnlyPeanuts:
+        async def ideas(self, context: str, people: int, language: str) -> list[Idea]:
+            asked.append(context)
+            return [Idea("Đậu phộng", Decimal(200), "g", "Pantry", "Dry Goods", "Ăn vặt")]
+
+    monkeypatch.setattr("app.modules.advisory.interfaces.ideas_router.get_idea_writer", lambda: OnlyPeanuts())
+    try:
+        r = await sign_up(client, {"full_name": "Id", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        assert (await client.patch("/users/me/kitchen-profile", headers=auth, json={"allergies": ["đậu phộng"]})).status_code == 200
+        codes = [(await client.post("/shopping/ideas", headers=auth)).status_code for _ in range(5)]
+        assert codes == [200, 200, 200, 429, 429] and len(asked) == 3
+    finally:
+        await delete_accounts(email)
+
+
 async def test_ai_ideas_once_a_day_then_added_or_dismissed(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     email = f"i-{uuid.uuid4().hex[:10]}@example.com"
     asked: list[str] = []

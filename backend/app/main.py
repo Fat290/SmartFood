@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import settings
+from app.core.db import SessionLocal
 from app.core.deps import SessionDep
 from app.core.exceptions import (
     DomainError,
@@ -44,6 +45,8 @@ from app.modules.inventory.interfaces.shopping_router import (
     shopping_router,
 )
 from app.modules.notification.interfaces.router import router as notifications_router
+from app.modules.recognition.application.use_cases import fail_interrupted
+from app.modules.recognition.infrastructure.repository import SqlScanRepository
 from app.modules.recognition.interfaces.router import router as vision_router
 
 
@@ -55,8 +58,12 @@ def operation_id(route: APIRoute) -> str:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    # Hourly reminders (UC4); not under tests, which call the use case directly
-    jobs = scheduler.start() if settings.env != "test" else None
+    # Hourly reminders (UC4) and the scans the last process left unfinished; not under tests, which call the use cases
+    jobs = None
+    if settings.env != "test":
+        async with SessionLocal() as session:
+            await fail_interrupted(SqlScanRepository(session))
+        jobs = scheduler.start()
     yield
     if jobs:
         jobs.shutdown(wait=False)

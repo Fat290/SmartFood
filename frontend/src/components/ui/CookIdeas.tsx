@@ -49,7 +49,7 @@ import {
   usersReadKitchenProfileOptions,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import { inventoryConsumeEntry, shoppingAddItem } from "@/lib/api/generated/sdk.gen";
-import type { CookAsk, CookDishRead, CookIdeasRead, CookIngredientRead, LibraryCardRead, PickAsk, PickCardRead, PicksRead } from "@/lib/api/generated/types.gen";
+import type { CookDishRead, CookIdeasRead, CookIngredientRead, LibraryCardRead, PickAsk, PickCardRead, PicksRead } from "@/lib/api/generated/types.gen";
 import { errorText } from "@/lib/auth";
 import { preparePhoto } from "@/lib/image";
 import { quietly } from "@/lib/notices";
@@ -75,8 +75,8 @@ const STYLE: Record<Style, [LucideIcon, string]> = {
   other: [ChefHat, "bg-tile text-body"],
 };
 // Tool and wanted-style ids come from the backend schema (POST /cook/ideas), so they cannot drift
-type Tool = NonNullable<CookAsk["equipment"]>[number];
-type Wanted = NonNullable<CookAsk["styles"]>[number];
+type Tool = NonNullable<PickAsk["equipment"]>[number];
+type Wanted = NonNullable<PickAsk["styles"]>[number];
 const TOOL_OPTIONS: [Tool, LucideIcon][] = [
   ["pan", Flame],
   ["airfryer", Wind],

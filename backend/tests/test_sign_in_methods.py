@@ -190,8 +190,6 @@ async def test_a_google_account_adds_a_password_with_another_email(
     assert r.status_code == 200, r.text
     assert r.json()["email"] == gmail and r.json()["has_password"]
     assert {(m["provider"], m["email"]) for m in r.json()["methods"]} == {("google", gmail), ("password", other)}
-    await confirm(client, other)  # the main account's email gets the codes for changes, not Google's
-    assert SENT[-1][:2] == (other, "confirm")
 
     async with browser() as phone:  # the added email signs in to this account, and its password can be reset
         r = await phone.post("/auth/login", json={"email": other, "password": "secret123"})
@@ -199,6 +197,10 @@ async def test_a_google_account_adds_a_password_with_another_email(
         assert (await phone.post("/auth/forgot-password", json={"email": other})).status_code == 204
         r = await phone.post("/auth/reset-password", json={"email": other, "code": code_for(other, "reset"), "password": "newpass123"})
         assert r.status_code == 200 and r.json()["user"]["id"] == me["id"]
+    await confirm(client, other)  # the main account's email gets the codes for changes, not Google's
+    assert SENT[-1][:2] == (other, "confirm")
+    assert (await client.post("/auth/forgot-password", json={"email": other})).status_code == 204
+    assert SENT[-1][:2] == (other, "confirm")  # a reset asked by anyone does not void the open code
     await client.post("/auth/register", json={**BODY, "email": other})
     assert SENT[-1][:2] == (other, "exists")  # one email, one account
     tokens["d" * 20] = GoogleIdentity(sub=uuid.uuid4().hex, email=other, name="Gia")

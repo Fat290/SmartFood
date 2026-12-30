@@ -5,8 +5,10 @@ import uuid
 import httpx
 import pytest
 
+from app.core import events
 from app.modules.identity.domain.entities import GoogleIdentity
 from app.modules.identity.infrastructure import google
+from app.modules.identity.interfaces import router as identity_router
 from tests.accounts import SENT, delete_accounts, sign_up, unverify
 from tests.test_api_flow import client  # noqa: F401  # the shared HTTP fixture
 
@@ -27,7 +29,7 @@ async def _names(http: httpx.AsyncClient, auth: dict[str, str]) -> set[str]:
     return {e["name"] for e in (await http.get("/inventory/entries", headers=auth)).json()}
 
 
-async def test_join_share_and_remove(client: httpx.AsyncClient) -> None:  # noqa: F811
+async def test_join_share_and_remove(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     tag = uuid.uuid4().hex[:8]
     a_email, b_email = f"a-{tag}@example.com", f"b-{tag}@example.com"
     try:
@@ -73,8 +75,16 @@ async def test_join_share_and_remove(client: httpx.AsyncClient) -> None:  # noqa
         assert new_code != code
         assert (await client.post("/households/join", headers=a, json={"code": code})).status_code == 404
 
+        # B's live feed of the kitchen, open while the owner removes B: it ends at its next check
+        monkeypatch.setattr(events, "PING_SECONDS", 0.01)
+        b_id = (await client.get("/users/me", headers=b)).json()["id"]
+        feed = (await identity_router.household_events(uuid.UUID(home["id"]), uuid.UUID(b_id))).body_iterator
+        assert [await anext(feed), await anext(feed)] == [": connected\n\n", ": ping\n\n"]  # type: ignore[call-overload]
+
         # The owner removes B: B gets an empty kitchen of their own, the shared stock stays
-        r = await client.delete(f"/households/me/members/{(await client.get('/users/me', headers=b)).json()['id']}", headers=a)
+        r = await client.delete(f"/households/me/members/{b_id}", headers=a)
+        with pytest.raises(StopAsyncIteration):
+            await anext(feed)  # type: ignore[call-overload]
         assert [m["full_name"] for m in r.json()["members"]] == ["Anna"]
         assert await _names(client, b) == set() and await _names(client, a) == {"Soup", "Dumplings"}
         assert (await client.get("/households/me", headers=b)).json()["members"][0]["role"] == "owner"

@@ -57,10 +57,26 @@ describe("fetchSignedIn", () => {
       "POST /auth/refresh": () => void (good = true),
       "GET /auth/sessions": () => (good ? [] : status(401)),
       "POST /auth/login": status(401),
+      "POST /auth/google": status(401),
     });
     expect((await api.fetchSignedIn(`${URL_}/auth/login`, { method: "POST" })).status).toBe(401);
-    expect(calls).toHaveLength(1);
+    expect((await api.fetchSignedIn(`${URL_}/auth/google`, { method: "POST" })).status).toBe(401);
+    expect(calls).toHaveLength(2);
     expect((await api.fetchSignedIn(`${URL_}/auth/sessions`)).status).toBe(200);
+  });
+
+  it("renews for the Settings changes that take a mailed code (a sheet left open past 15 minutes)", async () => {
+    for (const path of ["/auth/confirm-code", "/auth/google/link", "/auth/password", "/auth/password/confirm", "/auth/methods/google/remove"]) {
+      vi.resetModules();
+      api = await import("./client-config");
+      let good = false;
+      const calls = mockApi({
+        "POST /auth/refresh": () => void (good = true),
+        [`POST ${path}`]: () => (good ? {} : status(401)),
+      });
+      expect((await api.fetchSignedIn(`${URL_}${path}`, { method: "POST", body: "{}" })).status, path).toBe(200);
+      expect(calls.filter((c) => c.path === "/auth/refresh"), path).toHaveLength(1);
+    }
   });
 
   it("passes the 401 on when the session is over, and only then", async () => {

@@ -107,24 +107,6 @@ export type AddPasswordRequest = {
 };
 
 /**
- * AiDishRequest
- */
-export type AiDishRequest = {
-    /**
-     * Servings
-     *
-     * People to cook for
-     */
-    servings?: number;
-    /**
-     * Entry Id
-     *
-     * Kitchen food the dish should use
-     */
-    entry_id?: string | null;
-};
-
-/**
  * AllergyRead
  */
 export type AllergyRead = {
@@ -202,12 +184,6 @@ export type ArrangedRead = {
      * Meals still free
      */
     empty: number;
-    /**
-     * Ai
-     *
-     * Whether the AI made up for missing dishes
-     */
-    ai: 'not_needed' | 'used' | 'failed' | 'unavailable';
 };
 
 /**
@@ -885,36 +861,6 @@ export type ConversationRead = {
      * Last message time; the list is newest first
      */
     updated_at: string;
-};
-
-/**
- * CookAsk
- */
-export type CookAsk = {
-    /**
-     * Servings
-     *
-     * People to cook for
-     */
-    servings?: number;
-    /**
-     * Max Minutes
-     *
-     * Longest total time; null: any
-     */
-    max_minutes?: number | null;
-    /**
-     * Equipment
-     *
-     * Tools for this meal; null: those in the kitchen profile
-     */
-    equipment?: Array<'pan' | 'airfryer' | 'microwave' | 'steamer' | 'ricecooker' | 'hob' | 'oven'> | null;
-    /**
-     * Styles
-     *
-     * Kinds of dish wanted this time; empty: any
-     */
-    styles?: Array<'quick' | 'light' | 'soup' | 'stirfry' | 'snack'>;
 };
 
 /**
@@ -2853,6 +2799,24 @@ export type PickCardRead = {
      * The AI's one line on why it suits the user now; empty: none
      */
     reason: string;
+};
+
+/**
+ * PickDishRequest
+ */
+export type PickDishRequest = {
+    /**
+     * Servings
+     *
+     * People to cook for
+     */
+    servings?: number;
+    /**
+     * Entry Id
+     *
+     * Kitchen food the dish should use
+     */
+    entry_id?: string | null;
 };
 
 /**
@@ -6098,6 +6062,12 @@ export type VisionCreateScanResponse = VisionCreateScanResponses[keyof VisionCre
 
 export type VisionGetScanData = {
     body?: never;
+    headers?: {
+        /**
+         * Accept-Language
+         */
+        'accept-language'?: string;
+    };
     path: {
         /**
          * Scan Id
@@ -6908,37 +6878,6 @@ export type CookListCookIdeasResponses = {
 
 export type CookListCookIdeasResponse = CookListCookIdeasResponses[keyof CookListCookIdeasResponses];
 
-export type CookAskCookIdeasData = {
-    body: CookAsk;
-    headers?: {
-        /**
-         * Accept-Language
-         */
-        'accept-language'?: string | null;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v1/cook/ideas';
-};
-
-export type CookAskCookIdeasErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type CookAskCookIdeasError = CookAskCookIdeasErrors[keyof CookAskCookIdeasErrors];
-
-export type CookAskCookIdeasResponses = {
-    /**
-     * Successful Response
-     */
-    200: CookIdeasRead;
-};
-
-export type CookAskCookIdeasResponse = CookAskCookIdeasResponses[keyof CookAskCookIdeasResponses];
-
 export type CookListLibraryData = {
     body?: never;
     path?: never;
@@ -7278,14 +7217,8 @@ export type CookPutMealResponses = {
 
 export type CookPutMealResponse = CookPutMealResponses[keyof CookPutMealResponses];
 
-export type CookAskOneDishData = {
-    body: AiDishRequest;
-    headers?: {
-        /**
-         * Accept-Language
-         */
-        'accept-language'?: string | null;
-    };
+export type CookPickOneDishData = {
+    body: PickDishRequest;
     path: {
         /**
          * Day
@@ -7297,35 +7230,29 @@ export type CookAskOneDishData = {
         slot: 'breakfast' | 'lunch' | 'dinner';
     };
     query?: never;
-    url: '/api/v1/cook/plan/{day}/{slot}/ai';
+    url: '/api/v1/cook/plan/{day}/{slot}/pick';
 };
 
-export type CookAskOneDishErrors = {
+export type CookPickOneDishErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
 
-export type CookAskOneDishError = CookAskOneDishErrors[keyof CookAskOneDishErrors];
+export type CookPickOneDishError = CookPickOneDishErrors[keyof CookPickOneDishErrors];
 
-export type CookAskOneDishResponses = {
+export type CookPickOneDishResponses = {
     /**
      * Successful Response
      */
     200: PlanRead;
 };
 
-export type CookAskOneDishResponse = CookAskOneDishResponses[keyof CookAskOneDishResponses];
+export type CookPickOneDishResponse = CookPickOneDishResponses[keyof CookPickOneDishResponses];
 
 export type CookArrangeData = {
     body: ArrangeRequest;
-    headers?: {
-        /**
-         * Accept-Language
-         */
-        'accept-language'?: string | null;
-    };
     path?: never;
     query?: never;
     url: '/api/v1/cook/plan/arrange';

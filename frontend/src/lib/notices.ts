@@ -55,7 +55,7 @@ export function successNotice(method: string, path: string, body: unknown, data:
   if (is("POST", /^\/shopping\/ideas$/)) return { tone: "info", key: "toast.ideasReady", values: { count: data?.ideas?.length ?? 0 } };
   if (is("POST", /^\/meals\/analyze$/)) return { tone: "info", key: "toast.mealRead", values: { name } };
   if (is("POST", /^\/meals$/)) return ok("mealSaved");
-  if (is("PUT", /^\/cook\/plan\//) || is("POST", /^\/cook\/plan\/.+\/ai$/)) return ok("planned");
+  if (is("PUT", /^\/cook\/plan\//) || is("POST", /^\/cook\/plan\/.+\/pick$/)) return ok("planned");
   if (is("PATCH", /^\/cook\/plan\//)) return ok("planMoved");
   if (is("DELETE", /^\/cook\/plan\//)) return ok("planRemoved");
   if (is("POST", /^\/cook\/plan\/arrange$/)) return data?.filled ? ok("arranged", { count: data.filled }) : null;

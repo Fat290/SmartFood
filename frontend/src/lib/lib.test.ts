@@ -140,7 +140,7 @@ describe("notices", () => {
     expect(n("POST", "/meals/analyze", null, { dish_name: "Pho" })?.values).toEqual({ name: "Pho" });
     expect(n("POST", "/meals")?.key).toBe("toast.mealSaved");
     expect(n("PUT", "/cook/plan/2026-12-09/dinner")?.key).toBe("toast.planned");
-    expect(n("POST", "/cook/plan/2026-12-09/dinner/ai")?.key).toBe("toast.planned");
+    expect(n("POST", "/cook/plan/2026-12-09/dinner/pick")?.key).toBe("toast.planned");
     expect(n("PATCH", "/cook/plan/1")?.key).toBe("toast.planMoved");
     expect(n("DELETE", "/cook/plan/1")?.key).toBe("toast.planRemoved");
     expect(n("POST", "/cook/plan/1/cooked")?.key).toBe("toast.cooked");

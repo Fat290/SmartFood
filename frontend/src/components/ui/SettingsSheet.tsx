@@ -22,7 +22,7 @@ import { errorText, setSignedIn } from "@/lib/auth";
 import { gsap, motionDuration, POP, useGSAP } from "@/lib/motion";
 import { useInstallWay } from "@/lib/pwa";
 import { setTheme, THEMES, useTheme } from "@/lib/theme";
-import { PushToggle } from "@/components/ui/PushToggle";
+import { dropPush, PushToggle } from "@/components/ui/PushToggle";
 import { ConsumptionChart } from "@/components/ui/OverviewBento";
 import { useSceneStore } from "@/store/useSceneStore";
 
@@ -125,12 +125,16 @@ function Security() {
         <Devices />
         <button
           type="button"
-          // The cookie is httpOnly: only the backend can clear it. Signed out here even if that call fails (offline)
+          // The cookie is httpOnly: only the backend can clear it. Signed out here even if that call fails (offline).
+          // The push subscription goes first, while the session still allows it
           onClick={() => {
-            void authLogout().finally(() => {
-              queryClient.clear();
-              setSignedIn(false);
-            });
+            void dropPush()
+              .catch(() => undefined)
+              .then(() => authLogout())
+              .finally(() => {
+                queryClient.clear();
+                setSignedIn(false);
+              });
           }}
           className={`${SMALL_BTN} w-fit bg-pill hover:bg-ink/10`}
         >

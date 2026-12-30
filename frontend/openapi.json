@@ -1165,7 +1165,7 @@
           "households"
         ],
         "summary": "Household Events",
-        "description": "Live changes of the kitchen (server-sent events): one `data:` JSON line {area, action, name, count, by} each time\na member adds, scans, uses or throws away food or edits the shared cart. The app reloads that part and, when\nsomeone else did it, says so. Reconnect after joining or leaving a kitchen.",
+        "description": "Live changes of the kitchen (server-sent events): one `data:` JSON line {area, action, name, count, by} each time\na member adds, scans, uses or throws away food or edits the shared cart. The app reloads that part and, when\nsomeone else did it, says so. Reconnect after joining or leaving a kitchen: the stream ends within a minute of it.",
         "operationId": "households_household_events",
         "responses": {
           "200": {
@@ -2822,7 +2822,7 @@
           "vision"
         ],
         "summary": "Get Scan",
-        "description": "One scan with its detections, once done.",
+        "description": "One scan with its detections, once done; a failed one with its reason in the app's language.",
         "operationId": "vision_get_scan",
         "security": [
           {
@@ -2838,6 +2838,16 @@
               "type": "string",
               "format": "uuid",
               "title": "Scan Id"
+            }
+          },
+          {
+            "name": "accept-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Accept-Language"
             }
           }
         ],
@@ -4198,11 +4208,6 @@
         "summary": "List Cook Ideas",
         "description": "The user's dishes checked against the kitchen now (what is at home, what to buy), and whether the kitchen changed\nsince they were made (the app then asks for new ones).",
         "operationId": "cook_list_cook_ideas",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -4221,73 +4226,15 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "cook"
-        ],
-        "summary": "Ask Cook Ideas",
-        "description": "New dishes in place of those not saved: food to use soon first, spoiled food never, the user's tools, diet,\ntastes and allergies (allergens are also filtered out by code). Each ingredient is matched to a USDA food so a\ncooked dish can be logged with figures from USDA, never from the model.",
-        "operationId": "cook_ask_cook_ideas",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "accept-language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Accept-Language"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CookAsk"
               }
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CookIdeasRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+        "security": [
+          {
+            "HTTPBearer": []
           }
-        }
+        ]
       }
     },
     "/api/v1/cook/library": {
@@ -4943,14 +4890,14 @@
         }
       }
     },
-    "/api/v1/cook/plan/{day}/{slot}/ai": {
+    "/api/v1/cook/plan/{day}/{slot}/pick": {
       "post": {
         "tags": [
           "cook"
         ],
-        "summary": "Ask One Dish",
-        "description": "One AI dish for a meal, from the food still free that day, in place of the one there. Returns that week.",
-        "operationId": "cook_ask_one_dish",
+        "summary": "Pick One Dish",
+        "description": "One library recipe for a meal, in place of the one there (user decision 2026-12-30, in place of a dish the AI\nwrote): the best fit for the food still free that day, one using the food asked for when one is. Returns that week.",
+        "operationId": "cook_pick_one_dish",
         "security": [
           {
             "HTTPBearer": []
@@ -4980,22 +4927,6 @@
               "type": "string",
               "title": "Slot"
             }
-          },
-          {
-            "name": "accept-language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Accept-Language"
-            }
           }
         ],
         "requestBody": {
@@ -5003,7 +4934,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AiDishRequest"
+                "$ref": "#/components/schemas/PickDishRequest"
               }
             }
           }
@@ -5038,40 +4969,17 @@
           "cook"
         ],
         "summary": "Arrange",
-        "description": "Fill the free meals: the user's own dishes first (food to use soon today, food with a date before it), then one\nAI call for the meals still free. Meals already there are left alone, and a failed AI call keeps what was filled.",
+        "description": "Fill the free meals: the user's own dishes first (food to use soon today, food with a date before it), then\nrecipes of the library that fit the kitchen's tools and nobody's allergies (user decision 2026-12-30, in place of\ndishes the AI wrote). By code only. Meals already there are left alone.",
         "operationId": "cook_arrange",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "accept-language",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Accept-Language"
-            }
-          }
-        ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ArrangeRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -5094,7 +5002,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/cook/plan/{meal_id}": {
@@ -5606,33 +5519,6 @@
         ],
         "title": "AddPasswordRequest"
       },
-      "AiDishRequest": {
-        "properties": {
-          "servings": {
-            "type": "integer",
-            "maximum": 12.0,
-            "minimum": 1.0,
-            "title": "Servings",
-            "description": "People to cook for",
-            "default": 2
-          },
-          "entry_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Entry Id",
-            "description": "Kitchen food the dish should use"
-          }
-        },
-        "type": "object",
-        "title": "AiDishRequest"
-      },
       "AllergyRead": {
         "properties": {
           "user_id": {
@@ -5731,17 +5617,6 @@
             "type": "integer",
             "title": "Empty",
             "description": "Meals still free"
-          },
-          "ai": {
-            "type": "string",
-            "enum": [
-              "not_needed",
-              "used",
-              "failed",
-              "unavailable"
-            ],
-            "title": "Ai",
-            "description": "Whether the AI made up for missing dishes"
           }
         },
         "type": "object",
@@ -5749,8 +5624,7 @@
           "meals",
           "unplanned",
           "filled",
-          "empty",
-          "ai"
+          "empty"
         ],
         "title": "ArrangedRead"
       },
@@ -6817,74 +6691,6 @@
           "updated_at"
         ],
         "title": "ConversationRead"
-      },
-      "CookAsk": {
-        "properties": {
-          "servings": {
-            "type": "integer",
-            "maximum": 12.0,
-            "minimum": 1.0,
-            "title": "Servings",
-            "description": "People to cook for",
-            "default": 2
-          },
-          "max_minutes": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 240.0,
-                "minimum": 10.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Minutes",
-            "description": "Longest total time; null: any"
-          },
-          "equipment": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "pan",
-                    "airfryer",
-                    "microwave",
-                    "steamer",
-                    "ricecooker",
-                    "hob",
-                    "oven"
-                  ]
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Equipment",
-            "description": "Tools for this meal; null: those in the kitchen profile"
-          },
-          "styles": {
-            "items": {
-              "type": "string",
-              "enum": [
-                "quick",
-                "light",
-                "soup",
-                "stirfry",
-                "snack"
-              ]
-            },
-            "type": "array",
-            "maxItems": 2,
-            "title": "Styles",
-            "description": "Kinds of dish wanted this time; empty: any"
-          }
-        },
-        "type": "object",
-        "title": "CookAsk"
       },
       "CookDishRead": {
         "properties": {
@@ -10030,6 +9836,33 @@
           "reason"
         ],
         "title": "PickCardRead"
+      },
+      "PickDishRequest": {
+        "properties": {
+          "servings": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Servings",
+            "description": "People to cook for",
+            "default": 2
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id",
+            "description": "Kitchen food the dish should use"
+          }
+        },
+        "type": "object",
+        "title": "PickDishRequest"
       },
       "PicksRead": {
         "properties": {

@@ -7,6 +7,7 @@ import uuid
 from collections.abc import AsyncIterator
 
 import httpx
+import pytest
 from PIL import Image
 from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
@@ -15,8 +16,10 @@ from starlette.routing import Route
 from app.core import rate_limit
 from app.core.body_limit import DEFAULT_MAX, MULTIPART_SLACK, max_body
 from app.core.config import settings
+from app.core.exceptions import TooManyRequests
 from app.core.messages_vi import translate
 from app.main import app
+from app.modules.identity.interfaces import router as identity_router
 from app.modules.inventory.domain.entities import Unit
 from app.modules.inventory.infrastructure.models import UNITS
 from app.modules.recognition.infrastructure.images import MAX_SIDE, clean_image
@@ -48,7 +51,8 @@ def test_rate_limit_buckets() -> None:
     assert rate_limit.bucket("POST", "/api/v1/vision/scans") == "heavy"
     assert rate_limit.bucket("POST", "/api/v1/vision/freshness") == "default"  # no daily quota, runs on our CPU (2026-12-15)
     assert rate_limit.bucket("POST", f"/api/v1/assistant/conversations/{uuid.uuid4()}/messages") == "heavy"
-    assert rate_limit.bucket("POST", "/api/v1/recipes/suggest") == "heavy"
+    assert rate_limit.bucket("POST", "/api/v1/cook/picks") == rate_limit.bucket("POST", "/api/v1/shopping/ideas") == "heavy"
+    assert rate_limit.bucket("POST", "/api/v1/recipes/suggest") == "default"  # code only since the library
     assert rate_limit.bucket("GET", "/api/v1/vision/scans") == "default"  # polling a scan is not an AI call
     assert rate_limit.bucket("GET", "/api/v1/health") is None
     assert rate_limit.bucket("OPTIONS", "/api/v1/auth/login") is None
@@ -135,6 +139,27 @@ async def test_units_quantities_and_paging(client: httpx.AsyncClient) -> None:  
         await delete_accounts(email)
 
 
+async def test_an_entry_edit_cannot_empty_a_required_field(client: httpx.AsyncClient) -> None:  # noqa: F811
+    """null for a field that must have a value is a readable 422, not a 500 from the database; a finished entry stays."""
+    email = f"limits-{uuid.uuid4().hex[:8]}@example.com"
+    try:
+        r = await sign_up(client, {"full_name": "Lim", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        section = (await client.get("/storage/locations", headers=auth)).json()[0]["sections"][0]["id"]
+        new = {"storage_section_id": section, "quantity": 2, "custom_name": "Soup", "unit": "pcs"}
+        url = f"/inventory/entries/{(await client.post('/inventory/entries', headers=auth, json=new)).json()['id']}"
+        for field in ("quantity", "unit", "storage_section_id"):
+            r = await client.patch(url, headers={**auth, "Accept-Language": "vi"}, json={field: None})
+            assert r.status_code == 422 and r.json()["detail"][0]["msg"] == "Không được để trống", field
+        assert (await client.patch(url, headers=auth, json={"custom_name": None})).status_code == 422  # typed by hand: needs a name
+        assert (await client.patch(url, headers=auth, json={"expiry_date": None})).status_code == 200  # may be emptied
+        assert (await client.post(f"{url}/consume", headers=auth, json={"quantity_used": 2})).status_code == 200
+        r = await client.patch(url, headers=auth, json={"freshness_state": "Rotten"})
+        assert r.status_code == 422 and r.json()["detail"] == "This entry is already consumed"
+    finally:
+        await delete_accounts(email)
+
+
 async def test_domain_errors_speak_the_language_asked_for(client: httpx.AsyncClient) -> None:  # noqa: F811
     wrong = {"email": f"nobody-{uuid.uuid4().hex[:8]}@example.com", "password": "wrong-pass-1"}
     r = await client.post("/auth/login", json=wrong, headers={"accept-language": "vi"})
@@ -142,3 +167,43 @@ async def test_domain_errors_speak_the_language_asked_for(client: httpx.AsyncCli
     assert (await client.post("/auth/login", json=wrong)).json()["detail"] == "Wrong email or password"
     assert translate("Cá hồi is spoiled: throw it away", "vi") == "Cá hồi đã hỏng: bỏ đi nhé"  # a name inside
     assert translate("Something new", "vi") == "Something new"  # not in the table: stays English
+
+
+def test_a_refusal_uses_up_no_limit() -> None:
+    mine, everyone = rate_limit.Limit(5, 60, "mine"), rate_limit.Limit(1, 60, "everyone")
+    rate_limit.spend((mine, "me", 1), (everyone, "all", 1))
+    with pytest.raises(TooManyRequests, match="everyone"):
+        rate_limit.spend((mine, "me", 1), (everyone, "all", 1))
+    assert mine._hits["me"][1] == 1  # the server-wide 429 did not take one of the user's own
+    calls = rate_limit.Limit(rate_limit.CHAT_CALLS + 1, 60, "calls")
+    calls.hit("all", rate_limit.CHAT_CALLS)  # a chat message costs several model calls
+    with pytest.raises(TooManyRequests):
+        calls.hit("all", rate_limit.CHAT_CALLS)
+    calls.hit("all")  # one still fits
+
+
+async def test_one_address_cannot_lock_an_email_out(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """10 tries per email and address; wrong passwords from every address together have their own, larger cap."""
+
+    def from_ip(ip: str) -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=(ip, 1)), base_url="http://test/api/v1")
+
+    email = f"lock-{uuid.uuid4().hex[:8]}@example.com"
+    owner = client  # from 127.0.0.1
+    async with from_ip("10.7.0.1") as attacker:
+        try:
+            assert (await sign_up(owner, {"full_name": "Lock", "email": email, "password": "secret123"})).status_code == 200
+            wrong = {"email": email, "password": "wrong-pass-1"}
+            codes = [(await attacker.post("/auth/login", json=wrong)).status_code for _ in range(11)]
+            assert codes == [401] * 10 + [429]
+            assert (await owner.post("/auth/login", json={**wrong, "password": "secret123"})).status_code == 200
+
+            monkeypatch.setattr(identity_router, "LOGIN_FAILS", rate_limit.Limit(2, 60, "Too many wrong passwords"))
+            for _ in range(3):  # a right password is not a failure
+                assert (await owner.post("/auth/login", json={**wrong, "password": "secret123"})).status_code == 200
+            async with from_ip("10.7.0.3") as other, from_ip("10.7.0.4") as third:
+                assert (await other.post("/auth/login", json=wrong)).status_code == 401
+                assert (await third.post("/auth/login", json=wrong)).status_code == 401
+                assert (await owner.post("/auth/login", json={**wrong, "password": "secret123"})).status_code == 429
+        finally:
+            await delete_accounts(email)

@@ -6,9 +6,10 @@ project runs); with several workers or servers, carry the events over Postgres L
 
 import asyncio
 import json
+import time
 import uuid
 from collections import defaultdict
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Literal
 
 PING_SECONDS = 25  # a comment line now and then, so proxies do not close an idle stream
@@ -26,17 +27,24 @@ def publish(household_id: uuid.UUID, by: uuid.UUID, area: Area, action: str, nam
             queue.put_nowait(data)
 
 
-async def stream(household_id: uuid.UUID) -> AsyncGenerator[str]:
-    """The event-stream text for one open app: `data:` lines for changes, comment lines to keep it alive."""
+async def stream(household_id: uuid.UUID, allowed: Callable[[], Awaitable[bool]]) -> AsyncGenerator[str]:
+    """The event-stream text for one open app: `data:` lines for changes, comment lines to keep it alive. `allowed`
+    is asked again every PING_SECONDS: someone removed from the kitchen, or whose account is gone, stops hearing it."""
     queue: asyncio.Queue[str] = asyncio.Queue(maxsize=100)
     _subscribers[household_id].add(queue)
+    checked = time.monotonic()
     try:
         yield ": connected\n\n"
         while True:
             try:
-                yield f"data: {await asyncio.wait_for(queue.get(), PING_SECONDS)}\n\n"
+                line = f"data: {await asyncio.wait_for(queue.get(), PING_SECONDS)}\n\n"
             except TimeoutError:
-                yield ": ping\n\n"
+                line = ": ping\n\n"
+            if time.monotonic() - checked >= PING_SECONDS:
+                if not await allowed():
+                    return
+                checked = time.monotonic()
+            yield line
     finally:
         _subscribers[household_id].discard(queue)
         if not _subscribers[household_id]:

@@ -6,7 +6,7 @@ import { ArrowLeftRight, Check, ChefHat, Heart, Minus, Plus, RefreshCw, Trash2, 
 import { useFormatter, useTranslations } from "next-intl";
 import {
   cookArrangeMutation,
-  cookAskOneDishMutation,
+  cookPickOneDishMutation,
   cookListCookIdeasOptions,
   cookListEatenOptions,
   cookMealCookedMutation,
@@ -164,8 +164,8 @@ const usePeople = () => {
   return Math.min(12, Math.max(1, profile.data?.household_size ?? 2));
 };
 
-type Source = "dishes" | "eaten" | "ai";
-/** Put a dish on one meal: a name typed in, a dish of the Cook tab, one logged in Meals before, or one the AI makes. */
+type Source = "dishes" | "eaten" | "library";
+/** Put a dish on one meal: a name typed in, a dish of the Cook tab, one logged in Meals before, or the recipe library's best fit. */
 function AddMeal({ day, slot, food, loose, onDone }: { day: string; slot: Slot; food: { id: string; name: string } | null; loose: UnplannedFoodRead[]; onDone: () => void }) {
   const t = useTranslations("week");
   const c = useTranslations("cook");
@@ -179,8 +179,8 @@ function AddMeal({ day, slot, food, loose, onDone }: { day: string; slot: Slot; 
   const eaten = useQuery(cookListEatenOptions());
   const saved = { onSuccess: () => (void queryClient.invalidateQueries(), onDone()) };
   const { put, ask } = usePutMeal(saved.onSuccess);
-  const ai = useMutation({ ...cookAskOneDishMutation(), ...saved });
-  const busy = put.isPending || ai.isPending;
+  const pick = useMutation({ ...cookPickOneDishMutation(), ...saved });
+  const busy = put.isPending || pick.isPending;
   const path = { day, slot };
 
   // Whether the kitchen has it on that day: food to use soon is only for today, dated food up to its date
@@ -237,7 +237,7 @@ function AddMeal({ day, slot, food, loose, onDone }: { day: string; slot: Slot; 
       </form>
       <div role="group" aria-label={t("source")} className="well relative flex rounded-full bg-ink/6 p-1">
         <PillMark active={source} />
-        {(["dishes", "eaten", "ai"] as const).map((s) => (
+        {(["dishes", "eaten", "library"] as const).map((s) => (
           <button key={s} type="button" aria-pressed={source === s} onClick={() => setSource(s)} className="relative h-9 flex-1 cursor-pointer rounded-full px-2 text-[13px] font-medium">
             {t(`from.${s}`)}
           </button>
@@ -270,12 +270,12 @@ function AddMeal({ day, slot, food, loose, onDone }: { day: string; slot: Slot; 
             )}
           </ul>
         ) : empty(t("noEaten"))
-      ) : ideas.data && !ideas.data.available ? empty(c("unavailable")) : (
+      ) : (
         <>
-          <p className="text-[13px] leading-5 text-body">{food ? t("aiForFood", { name: food.name }) : t("aiLead")}</p>
-          <button type="button" disabled={busy} onClick={() => ai.mutate({ path, body: { servings: people, entry_id: food?.id } })} className={`${BTN} ${DARK}`}>
-            {ai.isPending ? <RefreshCw size={16} strokeWidth={1.5} aria-hidden className="animate-spin" /> : <ChefHat size={16} strokeWidth={1.5} aria-hidden />}
-            <span role="status">{ai.isPending ? c("thinking") : t("aiAsk")}</span>
+          <p className="text-[13px] leading-5 text-body">{food ? t("pickForFood", { name: food.name }) : t("pickLead")}</p>
+          <button type="button" disabled={busy} onClick={() => pick.mutate({ path, body: { servings: people, entry_id: food?.id } })} className={`${BTN} ${DARK}`}>
+            {pick.isPending ? <RefreshCw size={16} strokeWidth={1.5} aria-hidden className="animate-spin" /> : <ChefHat size={16} strokeWidth={1.5} aria-hidden />}
+            <span role="status">{t("pickAsk")}</span>
           </button>
         </>
       )}
@@ -283,7 +283,7 @@ function AddMeal({ day, slot, food, loose, onDone }: { day: string; slot: Slot; 
   );
 }
 
-/** "Arrange for me": which meals and for how many people; the server fills them with the user's own dishes, then the AI. */
+/** "Arrange for me": which meals and for how many people; the server fills them with the user's own dishes, then the library. */
 function Arrange({ plan, days, onDone }: { plan: PlanRead; days: string[]; onDone: () => void }) {
   const t = useTranslations("week");
   const queryClient = useQueryClient();
@@ -333,7 +333,7 @@ function Arrange({ plan, days, onDone }: { plan: PlanRead; days: string[]; onDon
       {todayFull ? <p className="rounded-2xl bg-semi/10 p-3 text-[13px] leading-5 text-semi-ink">{t("todayFull", { names: urgent.map((f) => f.name).join(", ") })}</p> : null}
       {done?.empty ? (
         <p role="status" className={`p-3 text-[13px] leading-5 text-body ${TILE}`}>
-          {t("stillFree", { count: done.empty })} {done.ai === "failed" ? t("aiFailed") : done.ai === "unavailable" ? t("aiOff") : ""}
+          {t("stillFree", { count: done.empty })}
         </p>
       ) : null}
       <button

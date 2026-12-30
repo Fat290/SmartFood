@@ -69,8 +69,11 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
     () => {
       if (!open || !total) return;
       popIn(".report-in", { stagger: 0.06, delay: motionDuration(0.1) });
-      gsap.from(".bar-x", { width: 0, duration: motionDuration(0.8), ease: POP, stagger: 0.04, delay: motionDuration(0.25) });
-      gsap.from(".bar-y", { height: 0, duration: motionDuration(0.8), ease: POP, stagger: 0.05, delay: motionDuration(0.3) });
+      // fromTo to the bar's own size, killing the last run: a `from` started while one still runs (new data within the
+      // second) takes the half-grown size as its end and leaves the bar stuck there
+      const to = (_: number, el: HTMLElement) => el.dataset.size!;
+      gsap.fromTo(".bar-x", { width: 0 }, { width: to, overwrite: true, duration: motionDuration(0.8), ease: POP, stagger: 0.04, delay: motionDuration(0.25) });
+      gsap.fromTo(".bar-y", { height: 0 }, { height: to, overwrite: true, duration: motionDuration(0.8), ease: POP, stagger: 0.05, delay: motionDuration(0.3) });
     },
     { dependencies: [open, r], scope: dialog }, // r, not month: the old month stays on screen until the new one loads
   );
@@ -156,8 +159,8 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
                     <li key={c.category} className="grid grid-cols-[7rem_1fr_auto] items-center gap-2 text-[12px]">
                       <span className="truncate">{L.category(c.category)}</span>
                       <span aria-hidden className="flex h-2 overflow-hidden rounded-full bg-ink/6">
-                        <span className="bar-x bg-fresh" style={{ width: `${(c.used / maxCat) * 100}%` }} />
-                        <span className="bar-x bg-rotten" style={{ width: `${(c.discarded / maxCat) * 100}%` }} />
+                        <Bar axis="x" value={c.used} max={maxCat} className="bg-fresh" />
+                        <Bar axis="x" value={c.discarded} max={maxCat} className="bg-rotten" />
                       </span>
                       <span className="tabular-nums text-body">
                         {t("usedN", { count: c.used })} · <span className={c.discarded ? "text-rotten-ink" : ""}>{t("thrownN", { count: c.discarded })}</span>
@@ -179,8 +182,8 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
                           <span className="truncate">{m.name}</span>
                         </span>
                         <span aria-hidden className="flex h-2 overflow-hidden rounded-full bg-ink/6">
-                          <span className="bar-x bg-fresh" style={{ width: `${(m.used / maxMember) * 100}%` }} />
-                          <span className="bar-x bg-rotten" style={{ width: `${(m.discarded / maxMember) * 100}%` }} />
+                          <Bar axis="x" value={m.used} max={maxMember} className="bg-fresh" />
+                          <Bar axis="x" value={m.discarded} max={maxMember} className="bg-rotten" />
                         </span>
                         <span className="tabular-nums text-body">
                           {t("usedN", { count: m.used })} · <span className={m.discarded ? "text-rotten-ink" : ""}>{t("thrownN", { count: m.discarded })}</span>
@@ -212,8 +215,8 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
                   {r.weeks.map((w) => (
                     <div key={w.week_start} className="flex flex-1 flex-col items-center gap-1">
                       <div className="flex w-full max-w-8 flex-1 flex-col justify-end overflow-hidden rounded-md">
-                        <span className="bar-y bg-rotten" style={{ height: `${(w.discarded / maxWeek) * 100}%` }} />
-                        <span className="bar-y bg-fresh" style={{ height: `${(w.used / maxWeek) * 100}%` }} />
+                        <Bar axis="y" value={w.discarded} max={maxWeek} className="bg-rotten" />
+                        <Bar axis="y" value={w.used} max={maxWeek} className="bg-fresh" />
                       </div>
                       <span className="text-[12px] tabular-nums text-body">{format.dateTime(new Date(`${w.week_start}T12:00:00`), { day: "numeric", month: "short" })}</span>
                     </div>
@@ -241,4 +244,10 @@ export function WasteReport({ open, onClose }: { open: boolean; onClose: () => v
       ) : null}
     </dialog>
   );
+}
+
+/** One part of a chart bar; `data-size` is what the opening tween grows it to */
+function Bar({ axis, value, max, className }: { axis: "x" | "y"; value: number; max: number; className: string }) {
+  const size = `${(value / max) * 100}%`;
+  return <span className={`bar-${axis} ${className}`} data-size={size} style={axis === "x" ? { width: size } : { height: size }} />;
 }

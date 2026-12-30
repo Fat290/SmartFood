@@ -37,7 +37,7 @@ Depends on: app.core.config (settings); app.core.db (Base, UUIDPk, created_at, o
 - save_results writes one detection plus one assessment per item, computes needs_confirmation from the domain rule, and leaves crop_image_url empty. [repository.py:SqlScanRepository.save_results]
 - get filters on scan id and user id. Items are ordered by bbox_x, left to right. [repository.py:SqlScanRepository.get]
 - list returns only the user's scans, newest first. [repository.py:SqlScanRepository.list]
-- confirm sets is_confirmed and adds a correction row only when the name or state changed. The predicted values on the assessment are not overwritten. It does no ownership check: the caller must check. [repository.py:SqlScanRepository.confirm]
+- confirm sets is_confirmed only where it is still false and returns False when it was already set (another request came first); it adds a correction row only when the name or state changed. The predicted values on the assessment are not overwritten. It does no ownership check: the caller must check. [repository.py:SqlScanRepository.confirm]
 - set_status always overwrites error_message, so a call without an error clears it. [repository.py:SqlScanRepository.set_status]
 - A CLOUDINARY_URL without the cloudinary scheme, key, secret or cloud name raises ValueError. [storage.py:CloudinaryImageStorage]
 - Cloudinary delete also clears the delivery cache (invalidate), or a deleted photo would stay readable at its URL. It ignores a URL without /sfg/ in its path. [storage.py:CloudinaryImageStorage.delete]

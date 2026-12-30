@@ -1,4 +1,4 @@
-"""Cook tab (2026-12-05): AI dishes from the kitchen, checked by code; spoiled food is never an ingredient."""
+"""Cook tab: dishes from the recipe library (2026-12-19), checked by code; spoiled food is never an ingredient."""
 
 import uuid
 from dataclasses import replace
@@ -29,43 +29,29 @@ def dish(name: str, *uses: tuple[str, uuid.UUID | None], summary: str = "") -> D
 
 
 def test_spoiled_food_is_never_an_ingredient() -> None:
-    shown = cook.usable(STOCK)
-    assert [s.name for s in shown] == ["Cà chua", "Trứng"]  # the model never sees the spoiled milk; use-soon first
-    raw = [
-        dish("Trứng sữa", ("Trứng", EGGS), ("Sữa", MILK)),  # points at the spoiled milk anyway
-        dish("Bánh sữa", ("Sữa", MILK)),  # only spoiled food from the kitchen: nothing usable left
-        dish("Gỏi tôm", ("Tôm", None), ("Cà chua", TOMATO)),  # allergen
-        dish("Trứng xào cà chua", ("Trứng", EGGS), ("Cà chua", TOMATO), summary="Giàu protein, 300 kcal"),
-        dish("trứng xào cà chua", ("Trứng", EGGS)),  # same name again
-    ]
-    out = cook.clean(raw, shown, ["tôm"], set())
-    assert [d.name for d in out] == ["Trứng sữa", "Trứng xào cà chua"]
-    assert out[0].ingredients[1].entry_id is None  # the milk becomes one to buy, never taken from the fridge
-    assert out[1].summary == ""  # a nutrition claim from the model never reaches the user
+    assert [s.name for s in cook.usable(STOCK)] == ["Cà chua", "Trứng"]  # never the spoiled milk; use-soon first
+    eggs_and_tomato = dish("Trứng xào cà chua", ("Trứng", EGGS), ("Cà chua", TOMATO))
+    assert [c.entry_id for c in cook.check(eggs_and_tomato, cook.Kitchen(STOCK))] == [EGGS, TOMATO]
+    assert cook.check(dish("Bánh sữa", ("Sữa", MILK)), cook.Kitchen(STOCK))[0].entry_id is None  # spoiled: to buy
 
     # Later the tomato spoils and the eggs are used up: neither counts as at home any more
     later = cook.Kitchen([replace(STOCK[0], freshness="Rotten"), Stock(uuid.uuid4(), None, "Fresh", 7, "trứng")])
-    checked = cook.check(out[1], later)
+    checked = cook.check(eggs_and_tomato, later)
     assert checked[0].entry_id == later.stock[1].entry_id  # eggs bought again: matched by name
     assert checked[1].entry_id is None  # the spoiled tomato is not used
     assert cook.stock_key(STOCK) != cook.stock_key([replace(STOCK[0], freshness="Rotten"), *STOCK[1:]])
 
 
-async def test_ideas_and_saved(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
-    email = f"c-{uuid.uuid4().hex[:10]}@example.com"
-    prompts: list[str] = []
-
-    class Fake:
-        async def dishes(self, prompt: str, shown: list[Stock], servings: int) -> list[Dish]:
-            prompts.append(prompt)
-            n = len(prompts)
-            return [
-                Dish(f"Món {n}a", "soup", 15, servings, "", [CookIngredient(s.name, Decimal(1), "pcs", s.entry_id, usda_name="Tomatoes, red, ripe, raw", grams=120) for s in shown], ["Nấu"]),
-                Dish(f"Món {n}c", "soup", 50, servings, "", [CookIngredient(shown[0].name, Decimal(1), "pcs", shown[0].entry_id)], ["Nấu"]),  # slow
-                Dish(f"Món {n}b", "bogus", 999, servings, "", [CookIngredient("Thịt", Decimal(200), "g", None)], ["Nấu"]),  # nothing from the kitchen
-            ]
-
-    monkeypatch.setattr("app.modules.advisory.interfaces.cook_router.get_cook_writer", lambda: Fake())
+async def test_a_copied_dish_and_its_heart(client: httpx.AsyncClient) -> None:  # noqa: F811
+    """A library dish once opened: checked against the kitchen, kept with the heart, flagged when the kitchen changes."""
+    email, tag = f"c-{uuid.uuid4().hex[:10]}@example.com", uuid.uuid4().hex[:6]
+    async with SessionLocal() as s:
+        row = Recipe(name=f"Canh {tag}", prep_time_minutes=15, difficulty="easy", base_servings=3, instructions=["Nấu."], source="gemini")
+        s.add(row)
+        await s.flush()
+        s.add(RecipeIngredient(recipe_id=row.id, name="Cà chua", quantity=Decimal(1), unit="pcs", grams=Decimal(360)))
+        await s.commit()
+        recipe = row.id
     try:
         r = await sign_up(client, {"full_name": "Co", "email": email, "password": "secret123"})
         auth = {"Authorization": f"Bearer {r.json()['access_token']}", "Accept-Language": "vi"}
@@ -77,30 +63,28 @@ async def test_ideas_and_saved(client: httpx.AsyncClient, monkeypatch: pytest.Mo
 
         tomato = await add("Cà chua", "Semi-Fresh")
         await add("Sữa", "Rotten")
-        assert (await client.get("/cook/ideas", headers=auth)).json() == {"dishes": [], "stale": True, "available": True}
+        got = (await client.get("/cook/ideas", headers=auth)).json()
+        assert got["dishes"] == [] and got["stale"] is True
 
-        got = (await client.post("/cook/ideas", headers=auth, json={"servings": 3, "max_minutes": 30, "equipment": ["steamer"], "styles": ["soup"]})).json()
-        assert "use no other): steamer" in prompts[0] and "wanted this time: soup or broth" in prompts[0]
-        assert "Sữa" not in prompts[0] and "Cà chua" in prompts[0] and "Vietnamese" in prompts[0]
-        assert [d["name"] for d in got["dishes"]] == ["Món 1a"] and got["stale"] is False
-        first = got["dishes"][0]
+        first = (await client.post(f"/cook/library/{recipe}", headers=auth)).json()
         assert first["servings"] == 3 and first["ingredients"][0]["entry_id"] == tomato and first["ingredients"][0]["use_soon"]
         assert first["ingredients"][0]["quantity_left"] == 3
         assert first["ingredients"][0]["take"] == 1 and first["ingredients"][0]["entry_unit"] == "pcs"
+        assert (await client.get("/cook/ideas", headers=auth)).json()["stale"] is False
 
         saved = await client.patch(f"/cook/ideas/{first['id']}", headers=auth, json={"saved": True})
         assert saved.status_code == 200 and saved.json()["saved"] is True
         await add("Trứng", "Fresh")
         assert (await client.get("/cook/ideas", headers=auth)).json()["stale"] is True  # the kitchen changed
-        again = (await client.post("/cook/ideas", headers=auth, json={})).json()
-        assert [d["name"] for d in again["dishes"]] == ["Món 1a", "Món 2a", "Món 2c"]  # the saved dish stays, saved first
-        assert "Món 1a" in prompts[1]  # and the model is told not to propose it again
 
         draft = (await client.get(f"/cook/ideas/{first['id']}/meal", headers=auth)).json()
-        assert draft["dish"] == "Món 1a" and draft["ingredients"][0]["grams"] == 120  # one portion, edited in Meals
+        assert draft["dish"] == f"Canh {tag}" and draft["ingredients"][0]["grams"] == 120  # one portion, edited in Meals
         assert (await client.patch(f"/cook/ideas/{uuid.uuid4()}", headers=auth, json={"saved": True})).status_code == 404
     finally:
         await delete_accounts(email)
+        async with SessionLocal() as s:
+            await s.execute(delete(Recipe).where(Recipe.id == recipe))
+            await s.commit()
 
 
 async def test_recipe_library_and_copies(client: httpx.AsyncClient) -> None:  # noqa: F811

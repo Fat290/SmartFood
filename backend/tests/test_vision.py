@@ -1,6 +1,7 @@
 import asyncio
 import io
 import json
+import time
 import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -16,9 +17,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core import gemini as core_gemini
 from app.core.db import SessionLocal
 from app.core.exceptions import InvalidInput, NotFound
+from app.core.rate_limit import Limit
 from app.main import app
 from app.modules.advisory.domain.shelf_life import FoodKeeperRecord, find_foods
 from app.modules.inventory.domain.entities import CatalogItem
+from app.modules.recognition.application import use_cases
 from app.modules.recognition.domain import rules
 from app.modules.recognition.domain.entities import Box, DetectedFood, Freshness
 from app.modules.recognition.domain.freshness import GUIDE, judge
@@ -33,6 +36,8 @@ from app.modules.recognition.infrastructure.ai.onnx import OnnxClassifier, softm
 from app.modules.recognition.infrastructure.ai.prompts import GeminiScan
 from app.modules.recognition.infrastructure.images import clean_image, framed
 from app.modules.recognition.infrastructure.models import AssessmentCorrection
+from app.modules.recognition.infrastructure.repository import SqlScanRepository
+from app.modules.recognition.interfaces import router as vision_router
 from app.modules.recognition.interfaces.router import _match
 from tests.accounts import delete_accounts, sign_up
 
@@ -287,6 +292,37 @@ async def test_the_analysis_does_not_wait_for_the_upload(client: httpx.AsyncClie
         await delete_accounts(email)
 
 
+async def test_a_scan_never_stays_processing(client: httpx.AsyncClient) -> None:
+    """A failure while storing the results, or a restart in the middle of a job, ends the scan as failed."""
+
+    class BrokenSave(SqlScanRepository):
+        async def save_results(self, *_: object) -> None:
+            await super().save_results(*_)  # type: ignore[arg-type]
+            raise SQLAlchemyError("disk full")
+
+    email = f"scan-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await sign_up(client, {"full_name": "Scan", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        user_id = uuid.UUID((await client.get("/users/me", headers=auth)).json()["id"])
+        async with SessionLocal() as s:
+            scans = SqlScanRepository(s)
+            broken, left = await scans.create(user_id, "x.jpg"), await scans.create(user_id, "y.jpg")
+            await scans.commit()
+
+            async def found() -> list[DetectedFood]:
+                return await InstantMock().analyse(b"")
+
+            await use_cases.run_scan(BrokenSave(s), InstantMock(), broken, found())
+            assert await use_cases.fail_interrupted(scans) >= 1  # `left` was never picked up: the server went down
+        scan = (await client.get(f"/vision/scans/{broken}", headers=auth)).json()
+        assert scan["status"] == "failed" and scan["items"] == []  # nothing stored halfway
+        scan = (await client.get(f"/vision/scans/{left}", headers={**auth, "Accept-Language": "vi"})).json()
+        assert scan["status"] == "failed" and scan["error_message"] == "Máy chủ vừa khởi động lại giữa lúc phân tích, thử lại nhé"
+    finally:
+        await delete_accounts(email)
+
+
 async def test_scan_review_confirm(client: httpx.AsyncClient) -> None:
     email = f"scan-{uuid.uuid4().hex[:10]}@example.com"
     try:
@@ -362,6 +398,53 @@ async def test_merged_detections_become_one_entry(client: httpx.AsyncClient) -> 
         await delete_accounts(email)
 
 
+async def test_two_confirms_at_once_store_the_food_once(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A second tap or another tab may read the scan before the first confirm commits: it gets 409, not a second entry."""
+    email = f"scan-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await sign_up(client, {"full_name": "Scan", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        user_id = uuid.UUID((await client.get("/users/me", headers=auth)).json()["id"])
+        section = (await client.get("/storage/locations", headers=auth)).json()[0]["sections"][0]["id"]
+        scan_id = (await client.post("/vision/scans", headers=auth, files={"file": ("f.jpg", jpeg_with_gps(), "image/jpeg")})).json()["id"]
+        for _ in range(20):
+            scan = (await client.get(f"/vision/scans/{scan_id}", headers=auth)).json()
+            if scan["status"] == "done":
+                break
+            await asyncio.sleep(0.1)
+        async with SessionLocal() as s:
+            before = await use_cases.get_scan(SqlScanRepository(s), user_id, uuid.UUID(scan_id))  # read before any confirm
+        row = {"assessment_id": scan["items"][0]["assessment_id"], "name": "Lemon", "storage_section_id": section, "unit": "pcs"}
+        url = f"/vision/scans/{scan_id}/confirm"
+        assert (await client.post(url, headers=auth, json={"items": [row]})).status_code == 201
+
+        async def as_read_before(*_: object) -> object:
+            return before
+
+        monkeypatch.setattr(SqlScanRepository, "get", as_read_before)
+        assert (await client.post(url, headers=auth, json={"items": [row]})).status_code == 409
+        monkeypatch.undo()
+        assert len((await client.get("/inventory/entries", headers=auth)).json()) == 1
+    finally:
+        await delete_accounts(email)
+
+
+async def test_a_file_that_is_no_photo_uses_up_no_scan(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(vision_router, "SCANS", Limit(1, 60, "You have used today's 1 scans; try again tomorrow"))
+    email = f"scan-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await sign_up(client, {"full_name": "Scan", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+        async def send(data: bytes) -> int:
+            return (await client.post("/vision/scans", headers=auth, files={"file": ("f.jpg", data, "image/jpeg")})).status_code
+
+        assert [await send(b"not a photo"), await send(b"not a photo")] == [422, 422]
+        assert [await send(jpeg_with_gps()), await send(jpeg_with_gps())] == [202, 429]  # refused before decoding
+    finally:
+        await delete_accounts(email)
+
+
 async def test_items_typed_by_hand(client: httpx.AsyncClient) -> None:
     """The shopping tab without a photo: names offered as the user types, then the typed items stored like a scan."""
     email = f"hand-{uuid.uuid4().hex[:10]}@example.com"
@@ -429,6 +512,32 @@ class FakeClassifier:
         with Image.open(io.BytesIO(crop)) as img:
             self.sizes.append(img.size)
         return self.answers.pop(0)
+
+
+async def test_freshness_checks_take_turns_on_the_cpu(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """At most INFERENCE_CONCURRENCY checks decode and judge at once; the others wait instead of being refused."""
+    running, most = [0], [0]
+
+    class Slow(FakeClassifier):
+        def classify(self, crop: bytes) -> tuple[str | None, float, dict[Freshness, float]]:
+            running[0] += 1
+            most[0] = max(most[0], running[0])
+            time.sleep(0.05)
+            running[0] -= 1
+            return ("banana", 0.99, {"Fresh": 0.9, "Rotten": 0.1})
+
+    monkeypatch.setattr(ai, "get_classifier", lambda group="produce": Slow())
+    monkeypatch.setattr(vision_router, "_CHECKS", asyncio.Semaphore(1))
+    email = f"fresh-{uuid.uuid4().hex[:10]}@example.com"
+    try:
+        r = await sign_up(client, {"full_name": "Fresh", "email": email, "password": "secret123"})
+        auth = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        answers = await asyncio.gather(
+            *(client.post("/vision/freshness", headers=auth, files={"file": ("f.jpg", jpeg_with_gps(), "image/jpeg")}) for _ in range(3))
+        )
+        assert [a.status_code for a in answers] == [200, 200, 200] and most[0] == 1
+    finally:
+        await delete_accounts(email)
 
 
 async def test_the_freshness_tab(client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:

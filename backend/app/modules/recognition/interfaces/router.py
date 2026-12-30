@@ -1,11 +1,20 @@
 import asyncio
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, File, Form, Query, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    File,
+    Form,
+    Header,
+    Query,
+    UploadFile,
+    status,
+)
 
 from app.core import events
 from app.core.config import settings
@@ -18,7 +27,8 @@ from app.core.deps import (
     SessionDep,
 )
 from app.core.exceptions import InvalidInput, PayloadTooLarge
-from app.core.rate_limit import Limit
+from app.core.messages_vi import translate
+from app.core.rate_limit import AI_CALLS, Limit, check_all, spend
 from app.modules.advisory.application.use_cases import calculate_predictions
 from app.modules.advisory.domain.shelf_life import (
     find_foods,
@@ -70,6 +80,9 @@ from app.modules.recognition.interfaces.schemas import (
 router = APIRouter(prefix="/vision", tags=["vision"])
 SCANS = Limit(settings.scan_daily_limit, 24 * 3600, f"You have used today's {settings.scan_daily_limit} scans; try again tomorrow")
 SERVER_SCANS = Limit(settings.scan_server_daily_limit, 24 * 3600, "The app has used today's scans for everyone; try again tomorrow")
+# Freshness checks decoding and judging at once, on this server's CPU: the rest wait their turn instead of all
+# competing for it (no daily quota, user decision 2026-12-15; the heavy per-minute bucket would cut off frame drags)
+_CHECKS = asyncio.Semaphore(settings.inference_concurrency)
 
 
 def _match(name: str, catalog: list[CatalogItem]) -> CatalogItem | None:
@@ -145,9 +158,10 @@ async def create_scan(
 ) -> ScanRead:
     """Upload a photo. EXIF is stripped before it is stored or sent to the model; the analysis runs in the background,
     so poll GET /vision/scans/{id} until status is done or failed. At most SCAN_DAILY_LIMIT scans per user a day."""
-    SCANS.hit(str(user_id))
-    SERVER_SCANS.hit("all")  # after the user's own limit, so one user's spam does not use up everyone's
+    uses = ((SCANS, str(user_id), 1), (SERVER_SCANS, "all", 1), (AI_CALLS, "all", 1))
+    check_all(*uses)  # refused before seconds of decoding
     image = await _photo(file)
+    spend(*uses)  # a file that is not a photo used up no scan
     scans = SqlScanRepository(session)
     inference = ai.get_inference()
     analysis = asyncio.create_task(use_cases.analyse(inference, image))  # does not wait for the photo's upload
@@ -173,9 +187,14 @@ async def list_scans(
 
 
 @router.get("/scans/{scan_id}", response_model=ScanRead)
-async def get_scan(scan_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> ScanRead:
-    """One scan with its detections, once done."""
-    return await _read(session, await use_cases.get_scan(SqlScanRepository(session), user_id, scan_id))
+async def get_scan(
+    scan_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId, accept_language: Annotated[str, Header()] = ""
+) -> ScanRead:
+    """One scan with its detections, once done; a failed one with its reason in the app's language."""
+    scan = await use_cases.get_scan(SqlScanRepository(session), user_id, scan_id)
+    if scan.error_message:
+        scan = replace(scan, error_message=translate(scan.error_message, accept_language))
+    return await _read(session, scan)
 
 
 @router.post("/scans/{scan_id}/confirm", response_model=ConfirmResponse, status_code=status.HTTP_201_CREATED)
@@ -322,8 +341,9 @@ async def check_freshness(
     model = ai.get_classifier(group)
     if model is None:
         raise InvalidInput(f"No freshness model for {group} on this server")
-    image = await _photo(file)
-    food, food_confidence, probabilities = await asyncio.to_thread(lambda: model.classify(framed(image, freshness.GUIDE, x, y, width, height, freshness.SMALLEST)))
+    async with _CHECKS:
+        image = await _photo(file)
+        food, food_confidence, probabilities = await asyncio.to_thread(lambda: model.classify(framed(image, freshness.GUIDE, x, y, width, height, freshness.SMALLEST)))
     check = freshness.judge(freshness.shown(group, food), food_confidence, probabilities, model.version)
     return FreshnessCheckRead(
         food=check.food,

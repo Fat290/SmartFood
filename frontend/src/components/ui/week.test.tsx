@@ -69,9 +69,9 @@ describe("WeekMenu", () => {
     await waitFor(() => expect(sent(calls, "PUT")?.body).toMatchObject({ meal_id: fx.eaten[0].meal_id }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     pane = await add();
-    await user.click(await pane.findByRole("button", { name: "Ask AI" }));
-    await user.click(await pane.findByRole("button", { name: "Make a dish" }));
-    await waitFor(() => expect(sent(calls, "POST")?.path).toBe("/cook/plan/2026-12-10/dinner/ai"));
+    await user.click(await pane.findByRole("button", { name: "From the library" }));
+    await user.click(await pane.findByRole("button", { name: "Pick a dish" }));
+    await waitFor(() => expect(sent(calls, "POST")?.path).toBe("/cook/plan/2026-12-10/dinner/pick"));
   });
 
   it("asks before putting a dish with a member's allergen on the menu, and marks the meal", async () => {
@@ -109,7 +109,7 @@ describe("WeekMenu", () => {
   });
 
   it("arranges the free meals ticked, for as many people as set", async () => {
-    const { calls, user } = await board({ "POST /cook/plan/arrange": { ...fx.cookPlan, filled: 4, empty: 2, ai: "failed" } });
+    const { calls, user } = await board({ "POST /cook/plan/arrange": { ...fx.cookPlan, filled: 4, empty: 2 } });
     await user.click(await screen.findByRole("button", { name: "Arrange for me" }));
     const pane = within(await screen.findByRole("dialog"));
     await user.click(await pane.findByRole("checkbox", { name: /Breakfast/ }));

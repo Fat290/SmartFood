@@ -32,7 +32,7 @@ Depends on: app.core.exceptions (InvalidInput, NotFound); app.modules.inventory.
 - Purchase date defaults to today. A missing expiry date becomes purchase date plus the catalogue default shelf life when there is one; otherwise it stays empty. [use_cases.py:create_entry]
 - An entry created with a freshness state gets a check time and a history event. The source is scan when source_assessment_id is set, else user. [use_cases.py:create_entry]
 - On update, a history event and new check time are written only when a state is sent and it differs from the old one, or rechecked is true. The source is recheck or user. [use_cases.py:update_entry]
-- A re-check without a freshness_state raises InvalidInput. [use_cases.py:update_entry]
+- A re-check without a freshness_state raises InvalidInput. So does an edit of an entry that is no longer active, and removing custom_name from an entry without a catalogue food. [use_cases.py:update_entry]
 - take_outcome must read the entry with lock=True, so concurrent takes queue instead of both reading the old quantity. [use_cases.py:take_outcome]
 - Only an active entry can be taken from; otherwise InvalidInput. The amount must be above 0 and at most what is left, enforced by rules.take. [use_cases.py:take_outcome]
 - The entry stays active while some is left. At exactly zero its status becomes the outcome kind, consumed or discarded. [use_cases.py:take_outcome]

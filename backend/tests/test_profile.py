@@ -204,6 +204,16 @@ async def test_the_shared_demo_account_keeps_its_password_and_devices(client: ht
     r = await client.post("/auth/change-password", headers=auth, json={"code": "123456", "new_password": "new-secret-1"})
     assert r.status_code == 403
     assert (await client.post("/auth/confirm-code", headers=auth)).status_code == 403
+    # Nor who is in its kitchen, its invite code, or the name and picture the other visitors see
+    assert (await client.patch("/households/me", headers=auth, json={"name": "Mine"})).status_code == 403
+    assert (await client.post("/households/me/invite-code", headers=auth)).status_code == 403
+    assert (await client.post("/households/me/leave", headers=auth)).status_code == 403
+    assert (await client.delete(f"/households/me/members/{uuid.uuid4()}", headers=auth)).status_code == 403
+    assert (await client.patch("/users/me", headers=auth, json={"full_name": "Someone"})).status_code == 403
+    assert (await client.delete("/users/me/avatar", headers=auth)).status_code == 403
+    photo = {"file": ("a.jpg", b"not read", "image/jpeg")}
+    assert (await client.post("/users/me/avatar", headers=auth, files=photo)).status_code == 403
+    assert (await client.patch("/users/me", headers=auth, json={"reminder_hour": 8})).status_code == 200  # its settings still work
 
 
 async def test_used_up_rate_counts_how_each_food_ended(client: httpx.AsyncClient, me: tuple[str, dict[str, str]]) -> None:  # noqa: F811

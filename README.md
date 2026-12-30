@@ -122,6 +122,7 @@ Sao chép từ `backend/.env.example`. Không bao giờ commit file `.env`.
 |---|---|---|
 | `SCAN_DAILY_LIMIT`, `CHAT_DAILY_LIMIT` | 30, 50 | Số lần quét ảnh và tin nhắn chat mỗi người mỗi ngày |
 | `SCAN_SERVER_DAILY_LIMIT`, `CHAT_SERVER_DAILY_LIMIT` | 200, 100 | Tổng của cả server mỗi ngày |
+| `AI_SERVER_DAILY_LIMIT` | 450 | Mọi lời gọi Gemini của cả server mỗi ngày (quét, ảnh món, chat tính 4, gợi ý nấu, gợi ý mua) |
 | `RATE_LIMIT_AUTH_PER_MINUTE` | 5 | Đăng nhập, đăng ký mỗi IP mỗi phút |
 | `RATE_LIMIT_HEAVY_PER_MINUTE` | 10 | Quét ảnh, gợi ý món, trợ lý bếp mỗi IP mỗi phút |
 | `RATE_LIMIT_DEFAULT_PER_MINUTE` | 300 | Các API còn lại mỗi IP mỗi phút |

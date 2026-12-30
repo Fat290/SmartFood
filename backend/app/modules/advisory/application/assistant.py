@@ -278,7 +278,8 @@ class Toolbox:
             if m := _MENU_BUY.match(line):
                 missing.setdefault(m[1], m[2].split(", "))
         said = reply.lower()
-        items = list(dict.fromkeys(i for dish, need in missing.items() if dish.lower() in said for i in need))
+        # The dish by its name, or the food it lacks by its own (2026-12-30: "bánh xèo chay" for "Bánh xèo miền Nam")
+        items = list(dict.fromkeys(i for dish, need in missing.items() for i in need if dish.lower() in said or i.lower() in said))
         if items:
             await self._propose_shopping_items({"items": items})
 
